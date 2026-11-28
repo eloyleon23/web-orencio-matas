@@ -59,6 +59,46 @@ EXCLUSIONES = {
 EXCLUSIONES_DATA = {'catalogos'}
 
 
+#: Prefijo de preview del Área de Clientes usado en todos los enlaces
+#: desde la web pública (navbar, profesionales.html, los dos puentes
+#: desde "Acceso profesional") — ver la propuesta validada por Eloy el
+#: 28/11/2026. Debe coincidir EXACTO con lo que hay hoy en el
+#: repositorio para que la sustitución de abajo lo encuentre.
+PREFIJO_AREA_CLIENTES_DEMO = 'https://eloyleon23.github.io/web-orencio-matas-preview/area-clientes/'
+PREFIJO_AREA_CLIENTES_PRODUCCION = 'https://clientes.orenciomatas.es/'
+
+
+def apuntar_enlaces_area_clientes_a_produccion(salida: Path) -> None:
+    """Sustituye, en TODOS los .html de la copia de salida, el prefijo
+    de preview del Área de Clientes por el de su subdominio de
+    producción — mismo patrón que desactivar_entorno_preproduccion:
+    un único cambio aquí, nunca a mano en cada página. El repositorio
+    (rama main) se queda siempre con los enlaces de preview.
+
+    Falla en seco si no encuentra ninguna ocurrencia — mejor que el
+    build se detenga a que una release en IONOS enlace calladamente al
+    preview de demo en vez de a producción.
+    """
+    total = 0
+    for html_file in salida.rglob('*.html'):
+        contenido = html_file.read_text(encoding='utf-8')
+        if PREFIJO_AREA_CLIENTES_DEMO not in contenido:
+            continue
+        nuevo = contenido.replace(PREFIJO_AREA_CLIENTES_DEMO, PREFIJO_AREA_CLIENTES_PRODUCCION)
+        total += contenido.count(PREFIJO_AREA_CLIENTES_DEMO)
+        html_file.write_text(nuevo, encoding='utf-8')
+
+    if total == 0:
+        raise SystemExit(
+            '✗ ERROR: ningún .html de la copia de salida enlaza al preview del Área de '
+            'Clientes (prefijo esperado: "' + PREFIJO_AREA_CLIENTES_DEMO + '") — puede que '
+            'el enlace se haya reescrito con otra redacción. Ajusta este script antes de '
+            'publicar, o la release de IONOS podría quedarse sin ningún enlace al Área de '
+            'Clientes, o seguir apuntando al preview de demo. Aborta el build.'
+        )
+    print(f'✓ {total} enlace(s) al Área de Clientes apuntados a producción ({PREFIJO_AREA_CLIENTES_PRODUCCION}).')
+
+
 def desactivar_entorno_preproduccion(salida: Path) -> None:
     """Cambia a false el ÚNICO flag central (assets/js/entorno.js) del
     que derivan todos los window.MOSTRAR_X de administración (gestión de
@@ -195,6 +235,7 @@ def main():
     # assets/js/entorno.js ya exista en la salida) y ANTES de dar la
     # release por lista.
     desactivar_entorno_preproduccion(salida)
+    apuntar_enlaces_area_clientes_a_produccion(salida)
 
     # Añadir .htaccess para IONOS: redirigir /defaultsite a raíz,
     # forzar index.html como documento por defecto y evitar listado
