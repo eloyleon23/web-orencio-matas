@@ -160,18 +160,18 @@
                 <div id="tablaPedidos" class="tabla-scroll tabla-adaptativa">
                 <table>
                     <thead><tr>
-                        <th>ID</th>
-                        <th>Cliente</th>
-                        <th>Comercial</th>
-                        <th>Enviado</th>
-                        <th>Días</th>
-                        <th>Productos</th>
-                        <th>Total</th>
-                        <th>Estado</th>
-                        <th>Albarán</th>
-                        <th>Factura</th>
+                        <th data-campo="id">ID <span class="icono-orden">▾</span></th>
+                        <th data-campo="clienteNombre">Cliente <span class="icono-orden">▾</span></th>
+                        <th data-campo="comercialNombre">Comercial <span class="icono-orden">▾</span></th>
+                        <th data-campo="fechaInicio">Enviado <span class="icono-orden">▾</span></th>
+                        <th data-campo="dias">Días <span class="icono-orden">▾</span></th>
+                        <th data-campo="numLineas">Productos <span class="icono-orden">▾</span></th>
+                        <th data-campo="totalImporte">Total <span class="icono-orden">▾</span></th>
+                        <th data-campo="estado">Estado <span class="icono-orden">▾</span></th>
+                        <th data-campo="albaran">Albarán <span class="icono-orden">▾</span></th>
+                        <th data-campo="factura">Factura <span class="icono-orden">▾</span></th>
                         <th>Equipo (por fase)</th>
-                        <th>Última edición</th>
+                        <th data-campo="actualizado_en">Última edición <span class="icono-orden">▾</span></th>
                         <th></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
@@ -309,7 +309,7 @@
     const { data: pedidosBrutos, error } = await cliente
         .from('propuestas_pedido')
         .select(
-            'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, transportista, numero_seguimiento, albaran, factura, ' +
+            'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, actualizado_en, transportista, numero_seguimiento, albaran, factura, ' +
             'clientes(empresa, crm_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
             'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
             'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
@@ -351,6 +351,7 @@
     }
     function marcarEditadoPorMi_(p) {
         p.editorNombre = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : p.editorNombre;
+        p.actualizado_en = new Date().toISOString();
     }
 
     const pedidos_ = pedidosBrutos.map(function (p) {
@@ -369,10 +370,11 @@
         const fechaInicio = p.enviado_en || p.creado_en;
         return {
             id: p.id, clienteId: p.cliente_id, estado: p.estado, notas: p.notas, creado_en: p.creado_en,
-            enviado_en: p.enviado_en, entregado_en: p.entregado_en,
+            enviado_en: p.enviado_en, entregado_en: p.entregado_en, actualizado_en: p.actualizado_en,
             transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
             albaran: p.albaran || '', factura: p.factura || '',
-            lineas: lineas, totalImporte: totalImporte,
+            lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
+            fechaInicio: fechaInicio,
             clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
             clienteEmail: perfilCliente.email || '',
             clienteEmpresa: clienteInfo.empresa || '',
@@ -393,6 +395,8 @@
     let filtroTexto_ = '';
     let filtroEstado_ = '';
     let filtroClienteId_ = clienteIdFiltro || '';
+    let ordenCampo_ = null;
+    let ordenAsc_ = true;
     const cuerpo = document.getElementById('cuerpoTabla');
     const filtroInput = document.getElementById('filtroPedidos');
     const estadoSelect = document.getElementById('filtroEstado');
@@ -423,6 +427,63 @@
         });
     }
 
+    // Comparador genérico para el clic en cabeceras — texto sin
+    // mayúsculas/acentos raros con localeCompare, fechas y números tal
+    // cual (undefined/null quedan siempre al final, da igual el orden).
+    const CAMPOS_FECHA_ = ['fechaInicio', 'actualizado_en'];
+    const CAMPOS_NUMERO_ = ['dias', 'numLineas', 'totalImporte'];
+    function comparar_(a, b, campo) {
+        if (CAMPOS_FECHA_.includes(campo)) {
+            const ta = a[campo] ? new Date(a[campo]).getTime() : -Infinity;
+            const tb = b[campo] ? new Date(b[campo]).getTime() : -Infinity;
+            return ta - tb;
+        }
+        if (CAMPOS_NUMERO_.includes(campo)) {
+            const na = a[campo] === null || a[campo] === undefined ? -Infinity : Number(a[campo]);
+            const nb = b[campo] === null || b[campo] === undefined ? -Infinity : Number(b[campo]);
+            return na - nb;
+        }
+        return String(a[campo] || '').localeCompare(String(b[campo] || ''), 'es', { sensitivity: 'base' });
+    }
+
+    // Orden por defecto (sin columna elegida a mano): primero los
+    // pedidos en curso (no entregados), y entre ellos el que lleva más
+    // tiempo esperando primero (fechaInicio más antigua). Los ya
+    // entregados van después, con el entregado más recientemente arriba
+    // (son los que acaban de dejar de estar "en curso").
+    function compararDefecto_(a, b) {
+        const aEnCurso = a.estado !== 'entregada' ? 1 : 0;
+        const bEnCurso = b.estado !== 'entregada' ? 1 : 0;
+        if (aEnCurso !== bEnCurso) return bEnCurso - aEnCurso;
+        if (aEnCurso) {
+            const ta = a.fechaInicio ? new Date(a.fechaInicio).getTime() : Infinity;
+            const tb = b.fechaInicio ? new Date(b.fechaInicio).getTime() : Infinity;
+            return ta - tb;
+        }
+        const ta = a.entregado_en ? new Date(a.entregado_en).getTime() : -Infinity;
+        const tb = b.entregado_en ? new Date(b.entregado_en).getTime() : -Infinity;
+        return tb - ta;
+    }
+
+    function listaFiltradaYOrdenada_() {
+        const lista = listaFiltrada_();
+        return lista.slice().sort(function (a, b) {
+            if (ordenCampo_) {
+                const resultado = comparar_(a, b, ordenCampo_);
+                if (resultado !== 0) return ordenAsc_ ? resultado : -resultado;
+            }
+            return compararDefecto_(a, b);
+        });
+    }
+
+    function actualizarCabecerasOrden_() {
+        document.querySelectorAll('#tablaPedidos th[data-campo]').forEach(function (th) {
+            const activo = th.dataset.campo === ordenCampo_;
+            th.toggleAttribute('data-orden-activo', activo);
+            th.querySelector('.icono-orden').textContent = activo ? (ordenAsc_ ? '▲' : '▼') : '▾';
+        });
+    }
+
     function textoDias_(p) {
         if (p.dias === null) return '—';
         return p.estado === 'entregada' ? p.dias + ' d. (entregado)' : p.dias + ' d. en curso';
@@ -447,22 +508,36 @@
                 'Cerrado: ' + escapar_(p.cerradoPorNombre) + '<br>' +
                 'Entregado: ' + escapar_(p.entregadoPorNombre) +
             '</td>' +
-            '<td>' + escapar_(p.editorNombre) + '</td>' +
+            '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + '</span></td>' +
             '<td><button type="button" class="boton-fila" data-id="' + p.id + '">Ver detalle</button></td>';
         fila.querySelector('button').addEventListener('click', function () { abrirModal_(p.id); });
         return fila;
     }
 
     function repintar_() {
-        const filtrada = listaFiltrada_();
+        const filtrada = listaFiltradaYOrdenada_();
         cuerpo.innerHTML = '';
         filtrada.forEach(function (p) { cuerpo.appendChild(pintarFila_(p)); });
         ayuda.textContent = filtrada.length + ' pedido(s)' + (filtrada.length !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
+        actualizarCabecerasOrden_();
     }
 
     document.getElementById('bloqueTabla').style.display = 'block';
     pintarChipCliente_();
     repintar_();
+
+    document.querySelectorAll('#tablaPedidos th[data-campo]').forEach(function (th) {
+        th.addEventListener('click', function () {
+            const campo = th.dataset.campo;
+            if (ordenCampo_ === campo) {
+                ordenAsc_ = !ordenAsc_;
+            } else {
+                ordenCampo_ = campo;
+                ordenAsc_ = true;
+            }
+            repintar_();
+        });
+    });
 
     let temporizadorFiltro_ = null;
     filtroInput.addEventListener('input', function () {

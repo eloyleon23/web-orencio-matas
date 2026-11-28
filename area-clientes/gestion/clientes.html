@@ -103,13 +103,34 @@
         window.location.href = '../index.html';
     });
 
-    const { data: clientesBrutos, error } = await cliente
-        .from('clientes')
-        // "clientes" tiene DOS referencias a "profiles" (id y
-        // comercial_id) — hay que decirle a PostgREST cuál de las dos
-        // seguir aquí (la del propio cliente, no la del comercial).
-        .select('id, crm_id, empresa, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email)')
-        .order('created_at', { ascending: false });
+    const [{ data: clientesBrutos, error }, { data: pedidosPendientesBrutos, error: errorPedidos }] = await Promise.all([
+        cliente
+            .from('clientes')
+            // "clientes" tiene DOS referencias a "profiles" (id y
+            // comercial_id) — hay que decirle a PostgREST cuál de las dos
+            // seguir aquí (la del propio cliente, no la del comercial).
+            .select('id, crm_id, empresa, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email)')
+            .order('created_at', { ascending: false }),
+        // Pedidos en curso (ni borrador ni ya entregados) de todos los
+        // clientes — solo para calcular, por cliente, el más antiguo sin
+        // servir y así poder ordenar la tabla con ese criterio.
+        cliente
+            .from('propuestas_pedido')
+            .select('cliente_id, enviado_en, creado_en')
+            .in('estado', ['recibida', 'en_preparacion', 'lista_para_enviar', 'en_reparto']),
+    ]);
+
+    // Si falla esta segunda consulta no se bloquea la pantalla — la
+    // tabla simplemente se queda con el orden de antes (por fecha de
+    // alta), sin el criterio de "pendientes primero".
+    const fechaPendienteMasAntiguaPorCliente_ = {};
+    if (!errorPedidos && pedidosPendientesBrutos) {
+        pedidosPendientesBrutos.forEach(function (p) {
+            const fecha = new Date(p.enviado_en || p.creado_en).getTime();
+            const actual = fechaPendienteMasAntiguaPorCliente_[p.cliente_id];
+            if (actual === undefined || fecha < actual) fechaPendienteMasAntiguaPorCliente_[p.cliente_id] = fecha;
+        });
+    }
 
     if (error) {
         ayuda.textContent = '';
@@ -145,6 +166,7 @@
     }
 
     const clientesPreparados_ = clientesBrutos.map(function (c, indiceOriginal) {
+        const fechaPendienteMasAntigua = fechaPendienteMasAntiguaPorCliente_[c.id];
         const datos = {
             id: c.id,
             nombre: [c.profiles.nombre, c.profiles.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
@@ -155,6 +177,8 @@
             activo: c.activo !== false,
             ultimo_acceso: c.ultimo_acceso ? new Date(c.ultimo_acceso).getTime() : -1,
             ultimoAccesoTexto: formatearUltimoAcceso_(c.ultimo_acceso),
+            tienePendiente: fechaPendienteMasAntigua !== undefined,
+            fechaPendienteMasAntigua: fechaPendienteMasAntigua,
             indiceOriginal: indiceOriginal,
         };
         datos.textoBusqueda = construirTextoBusqueda_(datos);
@@ -210,6 +234,19 @@
         return String(a[campo] || '').localeCompare(String(b[campo] || ''), 'es', { sensitivity: 'base' });
     }
 
+    // Orden por defecto (sin columna elegida a mano): primero los
+    // clientes con algún pedido pendiente (en curso, ni borrador ni
+    // entregado), y entre ellos el que tenga el pedido sin servir más
+    // antiguo primero — son los que más urgen. El resto, sin pedidos
+    // pendientes, mantiene el orden original (alta más reciente primero).
+    function compararDefecto_(a, b) {
+        const aPend = a.tienePendiente ? 1 : 0;
+        const bPend = b.tienePendiente ? 1 : 0;
+        if (aPend !== bPend) return bPend - aPend;
+        if (a.tienePendiente) return a.fechaPendienteMasAntigua - b.fechaPendienteMasAntigua;
+        return a.indiceOriginal - b.indiceOriginal;
+    }
+
     function listaFiltradaYOrdenada_() {
         let lista = clientesPreparados_;
         if (filtroTexto_) {
@@ -220,9 +257,7 @@
                 const resultado = comparar_(a, b, ordenCampo_);
                 if (resultado !== 0) return ordenAsc_ ? resultado : -resultado;
             }
-            // Sin orden elegido (o empate): se respeta el orden original
-            // de carga (más reciente primero).
-            return a.indiceOriginal - b.indiceOriginal;
+            return compararDefecto_(a, b);
         });
         return lista;
     }
