@@ -34,6 +34,7 @@
         <div class="panel-tarjeta">
             <h1>Clientes</h1>
             <p class="ayuda" id="ayuda">Cargando…</p>
+            <div id="chipFiltroCliente" style="display:none;"></div>
 
             <div id="bloqueTabla" style="display:none;">
                 <div class="tabla-herramientas">
@@ -85,6 +86,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
 <script>
 (async function () {
     const resultado = await window.exigirRolAreaClientes_(
@@ -97,6 +99,7 @@
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');
     const avisoError = document.getElementById('avisoError');
+    const notificaciones = await window.iniciarNotificaciones_(cliente, resultado.sesion.user.id);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {
         await cliente.auth.signOut();
@@ -165,6 +168,12 @@
             .join(' ').toLowerCase();
     }
 
+    // Filtro exacto por cliente concreto (llegado desde el enlace "Ver
+    // cliente" de una notificación) — ?cliente=<id>. Distinto del
+    // buscador de texto libre: este nunca cambia por lo que teclee el
+    // usuario, solo con el botón de quitar filtro del chip.
+    let filtroClienteId_ = new URLSearchParams(window.location.search).get('cliente') || '';
+
     const clientesPreparados_ = clientesBrutos.map(function (c, indiceOriginal) {
         const fechaPendienteMasAntigua = fechaPendienteMasAntiguaPorCliente_[c.id];
         const datos = {
@@ -204,8 +213,9 @@
     function pintarFilaCliente_(c) {
         const fila = document.createElement('tr');
         fila.dataset.id = c.id;
+        if (notificaciones.clientesSinLeer.has(c.id)) fila.classList.add('fila-con-aviso');
         fila.innerHTML =
-            '<td>' + c.nombre + '</td>' +
+            '<td>' + c.nombre + (notificaciones.clientesSinLeer.has(c.id) ? '<span class="insignia-sin-leer" title="Tiene un aviso sin leer"></span>' : '') + '</td>' +
             '<td>' + c.email + '</td>' +
             '<td>' + (c.empresa || '—') + '</td>' +
             '<td>' + (c.direccion || '—') + '</td>' +
@@ -249,6 +259,9 @@
 
     function listaFiltradaYOrdenada_() {
         let lista = clientesPreparados_;
+        if (filtroClienteId_) {
+            lista = lista.filter(function (c) { return c.id === filtroClienteId_; });
+        }
         if (filtroTexto_) {
             lista = lista.filter(function (c) { return c.textoBusqueda.includes(filtroTexto_); });
         }
@@ -299,8 +312,29 @@
         actualizarCabecerasOrden_();
     }
 
+    const chipFiltroCliente = document.getElementById('chipFiltroCliente');
+    function escaparChip_(s) { return String(s || '').replace(/</g, '&lt;'); }
+    function pintarChipCliente_() {
+        if (!filtroClienteId_) { chipFiltroCliente.style.display = 'none'; return; }
+        const c = clientesPreparados_.find(function (c) { return c.id === filtroClienteId_; });
+        const nombre = c ? (c.empresa || c.nombre) : 'este cliente';
+        chipFiltroCliente.style.display = 'block';
+        chipFiltroCliente.innerHTML =
+            '<span class="filtro-cliente-chip">Mostrando solo: <strong>' + escaparChip_(nombre) + '</strong>' +
+            '<button type="button" id="botonQuitarFiltroCliente" title="Quitar filtro">✕</button></span>';
+        document.getElementById('botonQuitarFiltroCliente').addEventListener('click', function () {
+            filtroClienteId_ = '';
+            history.replaceState(null, '', 'clientes.html');
+            pintarChipCliente_();
+            paginaActual_ = 1;
+            repintar_();
+        });
+    }
+
     document.getElementById('bloqueTabla').style.display = 'block';
+    pintarChipCliente_();
     repintar_();
+    notificaciones.onCambio(function () { repintar_(); });
 
     let temporizadorFiltro_ = null;
     filtroInput.addEventListener('input', function () {

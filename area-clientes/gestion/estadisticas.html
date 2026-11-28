@@ -99,6 +99,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
 <script>
 (async function () {
     const resultado = await window.exigirRolAreaClientes_(
@@ -119,6 +120,7 @@
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');
     const avisoError = document.getElementById('avisoError');
+    window.iniciarNotificaciones_(cliente, miId);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {
         await cliente.auth.signOut();

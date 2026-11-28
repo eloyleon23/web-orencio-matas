@@ -386,6 +386,77 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 .tabla-adaptativa th .icono-orden { display: inline-block; width: 1em; opacity: 0.4; }
 .tabla-adaptativa th[data-orden-activo] .icono-orden { opacity: 1; color: var(--blue); }
 
+/* ── Notificaciones (campana + modal) ───────────────────────────────
+   Inyectadas por assets/notificaciones.js en cualquier página del
+   panel de gestión que tenga ".navbar-om__usuario" en el DOM. */
+.campana-notificaciones {
+    position: relative; width: auto; margin: 0; padding: 6px;
+    background: none; border: none; cursor: pointer; color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.campana-notificaciones svg { width: 21px; height: 21px; }
+.campana-notificaciones:hover { color: var(--dark); }
+.campana-notificaciones--con-avisos { color: var(--blue); }
+.campana-notificaciones__badge {
+    position: absolute; top: 0; right: 0; background: var(--danger); color: #fff;
+    font-size: 0.64rem; font-weight: 800; min-width: 15px; height: 15px; line-height: 15px;
+    border-radius: 999px; text-align: center; padding: 0 3px; box-shadow: 0 0 0 2px var(--white);
+}
+
+.modal-notificaciones-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+    align-items: flex-start; justify-content: center; z-index: 300; padding: 60px 16px 16px;
+}
+.modal-notificaciones-overlay.activo { display: flex; }
+.modal-notificaciones {
+    background: var(--white); border-radius: var(--radius); max-width: 560px; width: 100%;
+    max-height: 80vh; overflow-y: auto; box-shadow: var(--sombra);
+}
+.modal-notificaciones__cabecera {
+    position: sticky; top: 0; background: var(--white); display: flex; align-items: center;
+    justify-content: space-between; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--border);
+}
+.modal-notificaciones__cabecera h2 { margin: 0; font-size: 1.05rem; }
+.modal-notificaciones__cerrar {
+    width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--light);
+    color: var(--muted); cursor: pointer; margin: 0; padding: 0;
+}
+.modal-notificaciones__cerrar:hover { background: var(--danger-soft); color: var(--danger); }
+.modal-notificaciones__lista { padding: 0; }
+.modal-notificaciones__vacio { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+
+.item-notificacion { display: flex; gap: 10px; padding: 12px 18px; border-bottom: 1px dashed var(--border); align-items: flex-start; }
+.item-notificacion:last-child { border-bottom: none; }
+.item-notificacion--sin-leer { background: rgba(25, 118, 210, 0.06); }
+.item-notificacion__punto { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); margin-top: 6px; flex: none; visibility: hidden; }
+.item-notificacion--sin-leer .item-notificacion__punto { visibility: visible; }
+.item-notificacion__cuerpo { flex: 1; font-size: 0.85rem; min-width: 0; }
+.item-notificacion__texto { line-height: 1.4; }
+.item-notificacion__meta { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+.item-notificacion__meta a { color: var(--blue); text-decoration: none; font-weight: 600; margin-right: 10px; }
+.item-notificacion__marcar {
+    width: auto; margin: 0; padding: 4px 8px; background: none; border: none;
+    cursor: pointer; font-size: 0.95rem; color: var(--muted); flex: none;
+}
+.item-notificacion__marcar:hover { color: var(--blue); }
+
+/* Chip de "filtro por cliente concreto" — pedidos.html y clientes.html,
+   llegado desde "Ver pedidos"/"Ver cliente" en la otra tabla o desde el
+   enlace de una notificación. */
+.filtro-cliente-chip {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem;
+    background: rgba(25, 118, 210, 0.1); color: var(--blue); border-radius: 999px;
+    padding: 5px 12px; margin-bottom: 10px;
+}
+.filtro-cliente-chip button { width: auto; margin: 0; padding: 0 4px; background: none; border: none; color: inherit; font-weight: 700; cursor: pointer; }
+
+/* Resaltado de filas con avisos sin leer, en pedidos.html/clientes.html. */
+.fila-con-aviso { background: rgba(25, 118, 210, 0.05); }
+.insignia-sin-leer {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--danger); margin-left: 6px; vertical-align: middle;
+}
+
 /* ── Paginación ──────────────────────────────────────────────────── */
 .paginacion {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;

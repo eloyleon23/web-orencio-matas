@@ -92,6 +92,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
 <script>
 (async function () {
     const resultado = await window.exigirRolAreaClientes_(
@@ -100,6 +101,7 @@
     if (!resultado) return;
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
     if (resultado.perfil.rol === 'administrador') document.getElementById('enlaceUsuarios').style.display = 'block';
+    window.iniciarNotificaciones_(window.obtenerClienteSupabase_(), resultado.sesion.user.id);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {
         await window.obtenerClienteSupabase_().auth.signOut();

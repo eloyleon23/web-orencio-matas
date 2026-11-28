@@ -63,12 +63,6 @@
         font-size: 0.82rem; color: var(--muted); background: var(--light); border-radius: 8px;
         padding: 8px 10px; margin-top: 10px;
     }
-    .filtro-cliente-chip {
-        display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem;
-        background: rgba(25, 118, 210, 0.1); color: var(--blue); border-radius: 999px;
-        padding: 5px 12px; margin-bottom: 10px;
-    }
-    .filtro-cliente-chip button { width: auto; margin: 0; padding: 0 4px; background: none; border: none; color: inherit; font-weight: 700; cursor: pointer; }
 
     .bloque-seguimiento {
         margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
@@ -192,6 +186,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
 <script src="../assets/pedido-pdf.js"></script>
 <script>
 (async function () {
@@ -213,6 +208,7 @@
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');
     const avisoError = document.getElementById('avisoError');
+    const notificaciones = await window.iniciarNotificaciones_(cliente, resultado.sesion.user.id);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {
         await cliente.auth.signOut();
@@ -302,9 +298,11 @@
     }
 
     // Filtro opcional por cliente concreto (llegado desde "Ver pedidos"
-    // en gestion/clientes.html) — ?cliente=<id>.
+    // en gestion/clientes.html) — ?cliente=<id>. "?pedido=<id>" (llegado
+    // de una notificación) abre directamente el detalle de ese pedido.
     const parametrosUrl = new URLSearchParams(window.location.search);
     const clienteIdFiltro = parametrosUrl.get('cliente');
+    const pedidoIdDestacado = parametrosUrl.get('pedido');
 
     const { data: pedidosBrutos, error } = await cliente
         .from('propuestas_pedido')
@@ -491,8 +489,10 @@
 
     function pintarFila_(p) {
         const fila = document.createElement('tr');
+        const sinLeer = notificaciones.pedidosSinLeer.has(p.id);
+        if (sinLeer) fila.classList.add('fila-con-aviso');
         fila.innerHTML =
-            '<td title="' + p.id + '" style="font-family:monospace; font-size:0.78rem;">' + p.id.slice(0, 8) + '</td>' +
+            '<td title="' + p.id + '" style="font-family:monospace; font-size:0.78rem;">' + p.id.slice(0, 8) + (sinLeer ? '<span class="insignia-sin-leer" title="Tiene un aviso sin leer"></span>' : '') + '</td>' +
             '<td>' + escapar_(p.clienteNombre) + (p.clienteEmpresa ? ' <span style="color:var(--muted);">(' + escapar_(p.clienteEmpresa) + ')</span>' : '') + '</td>' +
             '<td>' + escapar_(p.comercialNombre) + '</td>' +
             '<td>' + formatearFecha_(p.enviado_en || p.creado_en) + '</td>' +
@@ -525,6 +525,10 @@
     document.getElementById('bloqueTabla').style.display = 'block';
     pintarChipCliente_();
     repintar_();
+    notificaciones.onCambio(function () { repintar_(); });
+    if (pedidoIdDestacado && pedidos_.some(function (p) { return p.id === pedidoIdDestacado; })) {
+        abrirModal_(pedidoIdDestacado);
+    }
 
     document.querySelectorAll('#tablaPedidos th[data-campo]').forEach(function (th) {
         th.addEventListener('click', function () {
