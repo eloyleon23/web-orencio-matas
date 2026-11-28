@@ -95,8 +95,8 @@
 
         // Mismo criterio para comercial/almacén/administrador —
         // profiles.activo (panel de Usuarios, solo administrador).
-        const { data: perfilActivo } = await cliente.from('profiles').select('activo').eq('id', data.user.id).maybeSingle();
-        if (perfilActivo && perfilActivo.activo === false) {
+        const { data: perfil } = await cliente.from('profiles').select('activo, rol').eq('id', data.user.id).maybeSingle();
+        if (perfil && perfil.activo === false) {
             await cliente.auth.signOut();
             mostrarError_('Tu acceso está desactivado. Contacta con el administrador.');
             boton.disabled = false;
@@ -104,7 +104,21 @@
             return;
         }
 
-        window.location.href = 'app.html';
+        // En móvil, redirigir justo después de cerrarse el teclado (tras
+        // enviar el formulario) deja a veces la página "congelada" hasta
+        // que el usuario toca la pantalla. Quitar el foco del campo
+        // explícitamente, antes de navegar, evita esa carrera. Además,
+        // se va directo al destino final según el rol en vez de pasar
+        // por app.html (que solo añadía un salto intermedio).
+        document.activeElement && document.activeElement.blur();
+
+        let destino = 'app.html';
+        if (perfil) {
+            if (['comercial', 'oficina', 'administrador'].includes(perfil.rol)) destino = 'gestion/clientes.html';
+            else if (perfil.rol === 'almacen') destino = 'gestion/pedidos.html';
+            else if (perfil.rol === 'cliente') destino = 'catalogo.html';
+        }
+        window.location.href = destino;
     });
 })();
 </script>
