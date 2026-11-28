@@ -215,7 +215,15 @@ para administrador).
     `set search_path`; ninguna tabla del área de clientes sin RLS
     activado; sin recursión RLS nueva; las 6 Edge Functions validan
     el rol del llamante antes de usar `service_role`.
-- Pruebas con el volumen real esperado (~100 clientes).
+- Pruebas con el volumen real esperado (~100 clientes). ✅ Hecho el
+  28/11/2026 con datos sintéticos (`area_clientes_fase7_volumen_carga.sql`
+  / `_limpieza.sql`, ya deshecho) — 102 clientes y 39 pedidos
+  repartidos por los 5 estados en curso. Resultado en el preview
+  (GitHub Pages + Supabase): Clientes ~2,6 s (paginado 10/25/50/100,
+  buscador ~0,4 s), Pedidos ~1,7 s, Estadísticas ~1,75 s, sin errores
+  de JavaScript ni bloqueos con 100 filas por página. Margen de sobra
+  para el volumen real esperado, sin necesidad de optimizar nada antes
+  de producción.
 - Validación funcional completa por Eloy sobre la previsualización.
 - **Secretos por entorno (demo/producción) — pendiente, anotado
   explícitamente por Eloy el 27/11/2026 para no olvidarlo.** Ahora
