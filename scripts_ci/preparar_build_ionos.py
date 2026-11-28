@@ -37,6 +37,17 @@ EXCLUSIONES = {
     'zaphiro_config.json', 'marcas_dominios.json',
     'requirements.txt', 'CLAUDE.md',
     'generar_informe_pdf.py', 'generate_informe_pdf_v3.ps1',  # herramientas internas de informes de horas
+    # Área de Clientes (28/11/2026): tiene su PROPIO pipeline de
+    # publicación, en su propio subdominio y apuntando a su propio
+    # proyecto de Supabase de producción (ver
+    # scripts_ci/preparar_build_ionos_area_clientes.py y
+    # supabase/PRODUCCION.md) — nunca debe colarse bajo el dominio
+    # principal a través de ESTE script, ni aunque feature/area-clientes
+    # se fusione algún día en main. Red de seguridad explícita, no un
+    # descuido: si area-clientes/ apareciera aquí publicado, estaría
+    # sirviendo de nuevo los datos de DEMO bajo un dominio que se
+    # supone de producción.
+    'area-clientes',
 }
 
 # Dentro de data/ (que SÍ se publica ahora, para el respaldo estático de
@@ -159,6 +170,22 @@ def main():
             if subcarpeta.exists():
                 shutil.rmtree(subcarpeta)
                 print(f'✓ data/{nombre}: quitado de la copia de salida (se sirve directo desde Drive).')
+
+    # Red de seguridad EXPLÍCITA (no solo confiar en EXCLUSIONES de
+    # arriba): area-clientes/ tiene su propio proyecto de Supabase de
+    # producción y su propio pipeline — si algún día alguien quita la
+    # exclusión por error (o la fusión con main trae una carpeta con
+    # otro nombre que contenga lo mismo), esto para el build en seco en
+    # vez de publicar silenciosamente el Área de Clientes (con las
+    # credenciales de DEMO) bajo el dominio principal.
+    if (salida / 'area-clientes').exists():
+        raise SystemExit(
+            '✗ ERROR: area-clientes/ ha llegado a la copia de salida de IONOS (dominio '
+            'principal) — el Área de Clientes tiene su PROPIO pipeline de publicación, '
+            'en su propio subdominio (ver scripts_ci/preparar_build_ionos_area_clientes.py '
+            'y supabase/PRODUCCION.md). Revisa EXCLUSIONES antes de continuar: publicarlo '
+            'aquí serviría los datos de DEMO bajo un dominio de producción. Aborta el build.'
+        )
 
     # Desactivar TODA la administración (gestión de imágenes, asistente de
     # imágenes, precio mayor, actualizar/validar/buscar imagen, gestionar

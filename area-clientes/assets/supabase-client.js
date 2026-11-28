@@ -1,12 +1,16 @@
 // Cliente Supabase compartido por todas las páginas del área de
-// clientes. Mismo proyecto que la analítica del buscador
-// (supabase/schema.sql) — decisión explícita de Eloy — pero
-// completamente aislado por tablas y RLS propias (ver
-// supabase/area_clientes_schema.sql). La clave "anon" es pública por
-// diseño de Supabase: lo que protege los datos es Row Level Security,
-// nunca el secreto de esta clave.
-window.SUPABASE_URL = 'https://ptuwaqfrphmsmaadedta.supabase.co';
-window.SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0dXdhcWZycGhtc21hYWRlZHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4NzYwOTEsImV4cCI6MjEwNjQ1MjA5MX0.-NgRcVCBe0JGIt7FqGGAXhtgQicsoM2rGsePGdATA1k';
+// clientes. La clave "anon" es pública por diseño de Supabase: lo que
+// protege los datos es Row Level Security, nunca el secreto de esta
+// clave.
+//
+// window.SUPABASE_URL/SUPABASE_ANON_KEY NUNCA se hardcodean aquí — los
+// define assets/entorno.js (que tiene que cargarse ANTES que este
+// archivo en cada página), para poder apuntar a demo o a producción
+// sin tocar ni una línea de este archivo. Si faltan, falla ruidosamente
+// en vez de intentar seguir con un cliente roto o sin definir.
+if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) {
+    throw new Error('Falta assets/entorno.js (o no se cargó antes que supabase-client.js) — SUPABASE_URL/SUPABASE_ANON_KEY sin definir.');
+}
 
 // "simulacion", si se pasa true, usa una clave de almacenamiento
 // distinta ('sb-simulacion-auth') — así la sesión de simulación de un
