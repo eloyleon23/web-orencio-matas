@@ -44,13 +44,36 @@ pasa con los de demo en `area-clientes/assets/supabase-client.js`.
       fallado por faltarle el permiso de lectura de Edge Functions al
       primer token, ya corregido).
 
-## Lo que queda pendiente, fuera de esta nota
+## Frontend — subdominio propio en IONOS (✅ montado el 28/11/2026)
 
-Cuándo y cómo el FRONTEND del Área de Clientes empieza a apuntar a este
-proyecto en vez de al de demo (sustituir
-`area-clientes/assets/supabase-client.js` en la build de
-producción/IONOS, de forma análoga a `assets/js/entorno.js` para el
-catálogo) es una decisión todavía no tomada — depende de cuándo se
-decida llevar `feature/area-clientes` a producción de verdad. Esta nota
-solo deja listo el backend (base de datos + Edge Functions) para
-cuando llegue ese momento.
+`clientes.orenciomatas.es`, como carpeta "area_clientes" HERMANA de la
+del dominio principal en el mismo espacio web (nunca anidada dentro de
+ella — el despliegue del sitio principal hace `mirror -R` con borrado
+de SU carpeta; si el área de clientes estuviera dentro, un despliegue
+normal de la web la borraría entera sin querer).
+
+- `area-clientes/assets/entorno.js` — ÚNICO punto de verdad de a qué
+  proyecto de Supabase habla el frontend. El repositorio
+  (`feature/area-clientes`) se queda siempre con los valores de DEMO.
+- `scripts_ci/preparar_build_ionos_area_clientes.py` — genera la copia
+  de PRODUCCIÓN, cambiando esas dos líneas al proyecto de arriba.
+  Falla en seco si algo no cuadra (nunca publica en silencio apuntando
+  a demo).
+- `scripts_ci/preparar_build_ionos.py` (el del sitio PRINCIPAL) excluye
+  `area-clientes/` explícitamente, con una comprobación que aborta el
+  build si alguna vez se colara — así nunca puede publicarse por
+  accidente bajo el dominio principal.
+- Workflows (en `main`, disparo solo manual):
+  **"Preparar release del Área de Clientes para IONOS"** (genera la
+  rama `release-area-clientes` desde `feature/area-clientes`) y
+  **"Desplegar release del Área de Clientes en IONOS (SFTP)"** (la sube).
+
+### Checklist pendiente para el primer despliegue real
+
+- [ ] Añadir el secreto de GitHub `IONOS_SFTP_DIR_AREA_CLIENTES` con la
+      ruta exacta de la carpeta "area_clientes" que te haya dado IONOS
+      (las demás credenciales SFTP —usuario/host/puerto/contraseña—
+      son las mismas que ya usa el sitio principal, mismo espacio web).
+- [ ] Lanzar "Preparar release del Área de Clientes para IONOS".
+- [ ] Lanzar "Desplegar release del Área de Clientes en IONOS (SFTP)".
+- [ ] Comprobar `https://clientes.orenciomatas.es/` en el navegador.
