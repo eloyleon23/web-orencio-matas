@@ -25,13 +25,14 @@ pasa con los de demo en `area-clientes/assets/supabase-client.js`.
       anon/authenticated sobre `public`, ver
       `area_clientes_produccion_grants.sql`, también ya aplicado);
       tras corregirlo, ambos devuelven `200 []` igual.
-- [ ] **Secretos de las Edge Functions** (Edge Functions → Secrets, en
-      ESTE proyecto — completamente independientes de los de demo):
-      `BREVO_API_KEY`, `PEDIDOS_EMAIL_REMITENTE`,
-      `PEDIDOS_EMAIL_DESTINO` (el correo real de gestión, no uno de
-      pruebas), `PEDIDOS_ACTIVAR_CLIENTES_REALES=true` (al revés que en
-      demo), `AREA_CLIENTES_URL` (pendiente hasta tener el dominio
-      definitivo).
+- [x] **Secretos de las Edge Functions** puestos (28/11/2026):
+      `BREVO_API_KEY`, `PEDIDOS_EMAIL_REMITENTE`, `PEDIDOS_EMAIL_DESTINO`,
+      `PEDIDOS_ACTIVAR_CLIENTES_REALES=true`. `AREA_CLIENTES_URL`
+      queda sin definir a propósito (ver más abajo) — nunca pongas ahí
+      el texto "none" ni nada parecido: el código comprueba si la
+      variable está vacía/sin definir, no si vale la palabra "none";
+      con ese valor el botón del correo saldría con un enlace roto en
+      vez de omitirse.
 - [x] **Token de acceso**: generado en
       https://supabase.com/dashboard/account/tokens, limitado a este
       proyecto (Edge Functions: Read-write; Project Settings/API
