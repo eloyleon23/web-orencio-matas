@@ -1439,53 +1439,61 @@ textarea.form-input {
   color: var(--primary-white);
 }
 
+/* CONTACTAR: contorno — a petición de Eloy (28/11/2026), para dejarle
+   el protagonismo relleno a "Área de Clientes" (justo a su izquierda).
+   Sobrescribe el relleno/sombra que .btn-primary pone por defecto
+   (la combinación de clases en el HTML es "btn-primary navbar__cta"). */
 .navbar__cta {
   flex: 0 0 auto;
-  /* El rojo de alarma de .btn-primary no es el tono adecuado para un
-     botón de "Contactar" (invita, no advierte) — se sustituye aquí por
-     el azul de marca, reservando el rojo para los CTAs que sí necesitan
-     urgencia. */
-  background: var(--primary-blue);
-  border-bottom-color: var(--primary-yellow);
-  box-shadow: 0 14px 30px rgba(0, 109, 174, 0.28);
+  border: 1.5px solid var(--primary-black);
+  background: var(--primary-white);
+  color: var(--primary-black);
+  box-shadow: none;
+  transition: border-color 0.2s ease, color 0.2s ease;
 }
 
 .navbar__cta:hover,
 .navbar__cta:focus-visible {
-  background: color-mix(in srgb, var(--primary-blue) 86%, #000000);
-  box-shadow: 0 18px 38px rgba(0, 109, 174, 0.34);
+  border-color: var(--primary-blue);
+  color: var(--primary-blue);
+  background: var(--primary-white);
+  transform: none;
+  box-shadow: none;
 }
 
-/* Enlace al Área de Clientes (28/11/2026) — ver el mismo comentario en
-   src/css/navbar.css, que este bloque mantiene equivalente selector a
-   selector. Aquí autocontenido (no depende de .btn-primary) por el
-   mismo motivo que .navbar__cta ya lo es en navbar.css. */
+/* Enlace al Área de Clientes — relleno, con el mismo tratamiento que
+   tenía CONTACTAR antes del cambio de arriba: es el botón con más
+   protagonismo del navbar. Autocontenido (no depende de .btn-primary)
+   por el mismo motivo que .navbar__cta ya lo era antes en navbar.css. */
 .navbar__client {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   min-height: 48px;
-  padding: 0 18px;
+  padding: 0 20px;
   border-radius: var(--radius-small);
-  border: 1.5px solid var(--primary-black);
-  background: var(--primary-white);
-  color: var(--primary-black);
+  color: var(--primary-white);
+  background: var(--primary-blue);
+  border-bottom: 4px solid var(--primary-yellow);
   font-family: 'Inter', sans-serif;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 800;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   text-decoration: none;
   white-space: nowrap;
-  transition: border-color 0.2s ease, color 0.2s ease;
+  box-shadow: 0 14px 30px rgba(0, 109, 174, 0.28);
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .navbar__client svg { flex: none; }
 
 .navbar__client:hover,
 .navbar__client:focus-visible {
-  border-color: var(--primary-blue);
-  color: var(--primary-blue);
+  background: color-mix(in srgb, var(--primary-blue) 86%, #000000);
+  transform: translateY(-2px);
+  box-shadow: 0 18px 38px rgba(0, 109, 174, 0.34);
 }
 
 .navbar__toggle {
