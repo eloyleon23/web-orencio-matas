@@ -1,0 +1,63 @@
+name: Desplegar Edge Functions de Supabase (Área de Clientes) — PRODUCCIÓN
+
+# Hermano de "desplegar-supabase-functions.yml" (demo/preproducción),
+# pero apuntando al proyecto de Supabase de PRODUCCIÓN
+# (xexdfyvrtrbctzcioogs) — a petición de Eloy (28/11/2026), para tener
+# un modelo de datos separado y no desarrollar nunca directamente
+# contra producción.
+#
+# A PROPÓSITO solo se dispara a mano ("Run workflow", nunca con cada
+# push) — el día a día de desarrollo sigue yendo solo contra demo; este
+# despliegue a producción se lanza cuando de verdad toca, nunca antes.
+#
+# Necesita UN secreto configurado una sola vez en este repositorio
+# (Settings → Secrets and variables → Actions → New repository
+# secret):
+#   SUPABASE_ACCESS_TOKEN_PRODUCCION — un token de acceso personal de
+#   Supabase, generado en https://supabase.com/dashboard/account/tokens
+#   y limitado a este proyecto en concreto (nunca el mismo token que ya
+#   se use para demo, para que uno no pueda tocar el otro).
+#
+# Los secretos propios de cada función (BREVO_API_KEY,
+# PEDIDOS_EMAIL_DESTINO…) se ponen a mano en el panel de ESTE proyecto
+# (Edge Functions → Secrets) — desplegar el código no los toca, y son
+# completamente independientes de los de demo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rama:
+        description: 'Rama a desplegar (vacío = feature/area-clientes, que es donde vive hoy el código).'
+        required: false
+        default: 'feature/area-clientes'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.rama || 'feature/area-clientes' }}
+
+      - name: Instalar Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Vincular con el proyecto de producción
+        run: supabase link --project-ref xexdfyvrtrbctzcioogs
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_PRODUCCION }}
+
+      - name: Desplegar cada función
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_PRODUCCION }}
+        run: |
+          set -e
+          for dir in supabase/functions/*/; do
+            nombre="$(basename "$dir")"
+            echo "::group::Desplegando $nombre"
+            supabase functions deploy "$nombre" --yes
+            echo "::endgroup::"
+          done
