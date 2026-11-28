@@ -1,0 +1,92 @@
+name: Preparar release del Área de Clientes para IONOS
+
+# Hermano de "Preparar release para IONOS" (el del sitio principal),
+# pero para el Área de Clientes — a petición de Eloy (28/11/2026),
+# separado por completo: su propia rama de release, su propio
+# subdominio (clientes.orenciomatas.es) y su propio proyecto de
+# Supabase de producción (xexdfyvrtrbctzcioogs — ver
+# supabase/PRODUCCION.md).
+#
+# Genera la copia de PRODUCCIÓN del Área de Clientes (ver
+# scripts_ci/preparar_build_ionos_area_clientes.py, que apunta
+# assets/entorno.js al proyecto de Supabase de producción) a partir
+# del estado actual de "feature/area-clientes" — esa rama sigue siendo
+# la de desarrollo activo y sigue publicándose sin cambios en el
+# preview (GitHub Pages); este workflow no la toca en absoluto, solo
+# LEE su contenido.
+#
+# Este workflow NO despliega nada a IONOS por sí solo — solo prepara y
+# etiqueta la release. Para publicarla de verdad, usar después
+# "Desplegar release del Área de Clientes en IONOS (SFTP)".
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión a etiquetar (ej. v1.0.0) — vacío para autoincrementar el número de parche'
+        required: false
+        default: ''
+
+jobs:
+  preparar_release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout feature/area-clientes (con historial y tags completos)
+        uses: actions/checkout@v4
+        with:
+          ref: feature/area-clientes
+          fetch-depth: 0
+
+      - name: Preparar contenido de producción desde feature/area-clientes
+        run: python3 scripts_ci/preparar_build_ionos_area_clientes.py --origen area-clientes --salida /tmp/ionos_build_area_clientes
+
+      - name: Determinar versión
+        id: version
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            ULTIMA=$(git tag -l 'ionos-area-clientes-v*' | sort -V | tail -1)
+            if [ -z "$ULTIMA" ]; then
+              VERSION="v1.0.0"
+            else
+              NUM=$(echo "$ULTIMA" | sed -E 's/ionos-area-clientes-v[0-9]+\.[0-9]+\.([0-9]+)/\1/')
+              BASE=$(echo "$ULTIMA" | sed -E 's/ionos-area-clientes-(v[0-9]+\.[0-9]+\.)[0-9]+/\1/')
+              VERSION="${BASE}$((NUM+1))"
+            fi
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=ionos-area-clientes-$VERSION" >> "$GITHUB_OUTPUT"
+          echo "→ Versión a publicar: $VERSION (tag: ionos-area-clientes-$VERSION)"
+
+      - name: Publicar contenido en la rama "release-area-clientes"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin release-area-clientes > /dev/null 2>&1; then
+            git fetch origin release-area-clientes
+            git checkout -B release-area-clientes origin/release-area-clientes
+          else
+            git checkout --orphan release-area-clientes
+          fi
+
+          git rm -rf . > /dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          cp -r /tmp/ionos_build_area_clientes/. .
+
+          git add -A
+          git commit -m "Release Área de Clientes ${{ steps.version.outputs.version }} — publicación para IONOS" \
+            -m "Generado automáticamente desde feature/area-clientes en el commit ${{ github.sha }}." \
+            --allow-empty
+          git tag -a "${{ steps.version.outputs.tag }}" -m "Release Área de Clientes ${{ steps.version.outputs.version }} para IONOS"
+
+          git push origin release-area-clientes
+          git push origin "${{ steps.version.outputs.tag }}"
+
+      - name: Resumen
+        run: |
+          echo "✓ Release Área de Clientes ${{ steps.version.outputs.version }} preparada en la rama 'release-area-clientes', etiquetada como ${{ steps.version.outputs.tag }}."
+          echo "  Para publicarla en IONOS, lanza ahora el workflow 'Desplegar release del Área de Clientes en IONOS (SFTP)'."
