@@ -225,33 +225,32 @@ para administrador).
   para el volumen real esperado, sin necesidad de optimizar nada antes
   de producción.
 - Validación funcional completa por Eloy sobre la previsualización.
-- **Secretos por entorno (demo/producción) — pendiente, anotado
-  explícitamente por Eloy el 27/11/2026 para no olvidarlo.** Ahora
-  mismo todo (Supabase, Edge Functions, sus secretos) es un único
-  proyecto/entorno compartido por el preview y lo que más adelante
-  sea producción. Antes de abrir el Área de Clientes a clientes reales
-  hace falta decidir y montar cómo conviven DEMO y PROD sin pisarse,
-  como mínimo para:
-    - `notificar-pedido` (ver supabase/functions/notificar-pedido/
-      CONFIGURACION.md): `PEDIDOS_EMAIL_DESTINO`,
-      `PEDIDOS_ACTIVAR_CLIENTES_REALES`, `PEDIDOS_EMAIL_PRUEBA_CLIENTE`,
-      `AREA_CLIENTES_URL` tienen que poder ser distintos en demo y en
-      producción (en demo, todo a un correo de pruebas y clientes
-      reales desactivados; en producción, al revés).
-    - Backup de Supabase (`SUPABASE_DB_URL`, `BACKUP_GPG_PASSPHRASE` —
-      ver supabase/BACKUPS.md): si hay un proyecto de Supabase por
-      entorno, cada uno necesita su propio backup configurado aparte.
-    - Cualquier Edge Function nueva que se añada en fases siguientes
-      (Fase 5/6) con esta misma necesidad.
-
-      Dos caminos posibles a valorar entonces (no decidido todavía):
-      (a) un proyecto de Supabase separado por entorno (más limpio,
-      más aislado, pero hay que duplicar esquema/RLS y mantener los
-      dos sincronizados), o (b) un solo proyecto con secretos
-      duplicados por sufijo (`_DEMO`/`_PROD`) y la función decidiendo
-      cuál usar según de dónde llega la petición. Se decide y se monta
-      en esta fase, antes de la puesta en producción — no antes,
-      porque hasta entonces no hay "producción" real que proteger.
+- **Secretos por entorno (demo/producción) — ✅ decidido y montado el
+  28/11/2026.** Eloy decidió el camino (a): un proyecto de Supabase
+  completamente separado por entorno, para no desarrollar nunca
+  directamente contra producción — no (b) (secretos `_DEMO`/`_PROD`
+  en un único proyecto).
+  - Demo/preproducción: el proyecto de siempre (`ptuwaqfrphmsmaadedta`),
+    sin cambios, sigue siendo donde se desarrolla y se prueba.
+  - Producción: proyecto nuevo y limpio (`xexdfyvrtrbctzcioogs`),
+    documentado en `supabase/PRODUCCION.md` (project ref, URL, anon/
+    publishable key, y el checklist completo de la puesta en marcha).
+    Esquema aplicado (las 21 migraciones hasta la fecha, en 3 paquetes
+    por la restricción del enum), permisos base de `anon`/
+    `authenticated` corregidos (un proyecto nuevo no los trae
+    automáticamente — verificado comparando `GET /rest/v1/clientes`
+    con la anon key contra demo y contra el nuevo: al principio
+    `42501 permission denied`, corregido con
+    `area_clientes_produccion_grants.sql`, ahora `200 []` igual que
+    demo), las 6 Edge Functions desplegadas (workflow aparte,
+    `desplegar-supabase-functions-produccion.yml`, disparo SOLO manual,
+    nunca automático) y sus secretos propios puestos
+    (`PEDIDOS_ACTIVAR_CLIENTES_REALES=true`, al revés que en demo).
+  - Pendiente, fuera de esta nota: (1) backup de Supabase propio para
+    el proyecto de producción (hoy `supabase/BACKUPS.md` solo cubre
+    demo); (2) cuándo y cómo el FRONTEND empieza a apuntar a este
+    proyecto en vez de al de demo — depende de cuándo se decida llevar
+    `feature/area-clientes` a producción de verdad, todavía sin fecha.
 - Solo tras esta fase: planificación de la puesta en producción
   (subdominio IONOS, DNS, primer alta real).
 
