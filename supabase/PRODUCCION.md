@@ -18,10 +18,16 @@ pasa con los de demo en `area-clientes/assets/supabase-client.js`.
 
 ## Checklist de puesta en marcha (ver conversación del 28/11/2026)
 
-- [ ] **SQL aplicado**: `produccion_paquete_1_enum.sql` (solo, primero)
-      y `produccion_paquete_2_resto.sql` (todo lo demás) pegados en el
-      SQL Editor de este proyecto — son la concatenación, en orden, de
-      las 21 migraciones ya aplicadas en demo a fecha de esta nota.
+- [ ] **SQL aplicado**, en este orden (son la concatenación de las 21
+      migraciones ya aplicadas en demo a fecha de esta nota, partidas
+      en 3 porque el tipo `rol_area_clientes` no existe todavía en un
+      proyecto nuevo y el valor 'oficina' no se puede añadir y usar en
+      la misma transacción):
+      1. `produccion_paquete_1_base.sql` — esquema base, hasta justo
+         antes de que exista el rol "oficina".
+      2. `produccion_paquete_2_enum.sql` — SOLO añade el valor
+         'oficina' al enum. Él solo.
+      3. `produccion_paquete_3_resto.sql` — todo lo que falta.
 - [ ] **Secretos de las Edge Functions** (Edge Functions → Secrets, en
       ESTE proyecto — completamente independientes de los de demo):
       `BREVO_API_KEY`, `PEDIDOS_EMAIL_REMITENTE`,
