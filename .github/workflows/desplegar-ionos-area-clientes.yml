@@ -1,0 +1,43 @@
+name: Desplegar release del Área de Clientes en IONOS (SFTP)
+
+# Hermano de "Desplegar release en IONOS (SFTP)" (el del sitio
+# principal), pero sube el contenido de la rama "release-area-clientes"
+# a su PROPIO directorio en el mismo espacio web de IONOS
+# (clientes.orenciomatas.es, carpeta "area_clientes" — hermana de la
+# del dominio principal, nunca anidada dentro de ella, para que un
+# despliegue del sitio principal no pueda borrarla sin querer: ver
+# "Desplegar release en IONOS (SFTP)", que hace mirror -R/con borrado
+# de SU directorio).
+#
+# Necesita un secreto propio con la ruta de ESTE directorio
+# (IONOS_SFTP_DIR_AREA_CLIENTES) — el resto de credenciales SFTP
+# (usuario/host/puerto/contraseña) son las mismas del espacio web ya
+# configuradas para el sitio principal.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout rama release-area-clientes
+        uses: actions/checkout@v4
+        with:
+          ref: release-area-clientes
+
+      - name: Instalar lftp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp
+
+      - name: Subir a IONOS por SFTP con lftp
+        env:
+          IONOS_SFTP_USER: ${{ secrets.IONOS_SFTP_USER }}
+          IONOS_SFTP_HOST: ${{ secrets.IONOS_SFTP_HOST }}
+          IONOS_SFTP_PORT: ${{ secrets.IONOS_SFTP_PORT }}
+          IONOS_SFTP_PASSWORD: ${{ secrets.IONOS_SFTP_PASSWORD }}
+          IONOS_SFTP_DIR_AREA_CLIENTES: ${{ secrets.IONOS_SFTP_DIR_AREA_CLIENTES }}
+        run: |
+          lftp -u "$IONOS_SFTP_USER","$IONOS_SFTP_PASSWORD" -p "$IONOS_SFTP_PORT" "sftp://$IONOS_SFTP_HOST" \
+            -e "set sftp:auto-confirm yes; set net:timeout 20; set net:max-retries 2; set cmd:fail-exit yes; mirror -R -v . \"$IONOS_SFTP_DIR_AREA_CLIENTES\"; bye"
