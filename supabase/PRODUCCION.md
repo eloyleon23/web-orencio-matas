@@ -32,15 +32,16 @@ pasa con los de demo en `area-clientes/assets/supabase-client.js`.
       pruebas), `PEDIDOS_ACTIVAR_CLIENTES_REALES=true` (al revés que en
       demo), `AREA_CLIENTES_URL` (pendiente hasta tener el dominio
       definitivo).
-- [ ] **Token de acceso**: generado en
+- [x] **Token de acceso**: generado en
       https://supabase.com/dashboard/account/tokens, limitado a este
-      proyecto, añadido como secreto de GitHub
-      `SUPABASE_ACCESS_TOKEN_PRODUCCION` (nunca el mismo token que el
-      de demo).
-- [ ] Una vez los tres anteriores estén hechos: lanzar a mano el
-      workflow **"Desplegar Edge Functions de Supabase (Área de
-      Clientes) — PRODUCCIÓN"** desde la pestaña Actions (nunca se
-      dispara solo).
+      proyecto (Edge Functions: Read-write; Project Settings/API
+      Keys/API Key Secrets: Read), añadido como secreto de GitHub
+      `SUPABASE_ACCESS_TOKEN_PRODUCCION`.
+- [x] **Edge Functions desplegadas** — workflow "Desplegar Edge
+      Functions de Supabase (Área de Clientes) — PRODUCCIÓN" lanzado a
+      mano el 28/11/2026, `conclusion: success` (run #2; el #1 había
+      fallado por faltarle el permiso de lectura de Edge Functions al
+      primer token, ya corregido).
 
 ## Lo que queda pendiente, fuera de esta nota
 
