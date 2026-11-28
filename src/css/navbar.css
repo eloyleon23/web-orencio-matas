@@ -234,6 +234,40 @@
   transform: translateY(-2px);
 }
 
+/* Enlace al Área de Clientes (28/11/2026) — mismo sitio en el navbar
+   que CONTACTAR (justo a su izquierda), pero con contorno en vez de
+   relleno para no competir con él: son dos acciones distintas
+   ("contactar con nosotros" vs "entrar a mi cuenta"). La URL cambia
+   entre preproducción y producción vía scripts_ci/
+   preparar_build_ionos.py — nunca se edita aquí a mano. */
+.navbar__client {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--radius-small);
+  border: 1.5px solid var(--primary-black);
+  background: var(--primary-white);
+  color: var(--primary-black);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.navbar__client svg { flex: none; }
+
+.navbar__client:hover,
+.navbar__client:focus-visible {
+  border-color: var(--primary-blue);
+  color: var(--primary-blue);
+}
+
 .navbar__toggle {
   display: none;
   width: 46px;
@@ -321,6 +355,7 @@
 
   .navbar__menu a::after { display: none; }
   .navbar__cta { width: 100%; }
+  .navbar__client { width: 100%; justify-content: center; }
 
   /* En móvil el submenú no depende de hover (no funciona con el dedo):
      cuando el menú móvil está realmente abierto (.navbar__nav.is-open),
