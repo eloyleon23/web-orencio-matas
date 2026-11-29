@@ -86,9 +86,13 @@ h1, h2, .marca__nombre {
    Montado solo (sin tocar cada página) por supabase-client.js en
    cualquier página que tenga esa clase en el DOM. En vez de amontonar
    la insignia de rol, "Mis pedidos", la campana de avisos y "Cerrar
-   sesión" envueltos en varias líneas, se recogen en un desplegable —
+   sesión" envueltos en varias líneas, se recogen en un panel propio —
    que además sirve de sitio único para lo que se añada en el futuro,
-   sin que vuelva a pasar lo mismo. */
+   sin que vuelva a pasar lo mismo. El botón (☰ / ✕) es un hermano del
+   panel, NUNCA el propio panel: se queda siempre en su sitio y solo
+   cambia de icono al abrir/cerrar, en vez de pasar a formar parte del
+   desplegable. */
+.navbar-om__menu-panel { display: contents; } /* escritorio: invisible, sus hijos cuelgan de .navbar-om__usuario igual que antes */
 .navbar-om__menu-boton {
     display: none; width: 38px; height: 38px; margin: 0; padding: 0; flex: none;
     border: none; background: none; color: var(--dark); border-radius: 8px;
@@ -98,25 +102,24 @@ h1, h2, .marca__nombre {
 .navbar-om__menu-boton:hover { background: var(--light); }
 
 @media (max-width: 640px) {
-    .navbar-om__usuario { flex-wrap: nowrap; }
-    /* !important: algunos de estos elementos (p. ej. "Mis pedidos" en
-       catalogo.html) llevan su propio style="display:..." puesto por
-       JS, que de otra forma ganaría a esta regla. */
-    .navbar-om__usuario > :not(.navbar-om__menu-boton) { display: none !important; }
+    .navbar-om__usuario { flex-wrap: nowrap; position: relative; }
     .navbar-om__menu-boton { display: inline-flex; }
+    .navbar-om__menu-panel { display: none; } /* cerrado por defecto */
 
-    .navbar-om__usuario--abierto {
-        position: absolute; top: 100%; right: 14px; z-index: 55;
+    .navbar-om__menu-panel--abierto {
+        display: flex !important; position: absolute; top: 100%; right: 14px; z-index: 55;
         margin-top: 6px; flex-direction: column; align-items: stretch; gap: 2px;
         background: var(--white); border: 1px solid var(--border); border-radius: 10px;
         box-shadow: var(--sombra); padding: 8px; min-width: 200px;
     }
-    .navbar-om__usuario--abierto > :not(.navbar-om__menu-boton) {
+    /* !important: algunos de estos elementos (p. ej. "Mis pedidos" en
+       catalogo.html) llevan su propio style="display:..." puesto por
+       JS, que de otra forma ganaría a esta regla. */
+    .navbar-om__menu-panel--abierto > * {
         display: flex !important; align-items: center; gap: 8px;
         width: 100%; margin: 0 !important; justify-content: flex-start; text-align: left;
         border-radius: 6px; padding: 9px 10px; box-sizing: border-box;
     }
-    .navbar-om__usuario--abierto .navbar-om__menu-boton { align-self: flex-end; margin-bottom: 2px; }
 }
 
 /* ── Páginas de una sola tarjeta centrada (login, solicitar acceso...) */

@@ -117,37 +117,56 @@ window.confirmarModal_ = function (titulo, texto, textoBotonConfirmar, peligroso
 // Menú de hamburguesa de ".navbar-om__usuario" en móvil — se monta
 // solo, sin que cada página tenga que llamarlo ni tocar su HTML: en
 // cuanto el DOM está listo, si hay un ".navbar-om__usuario" (lo tienen
-// todas las páginas del área de clientes), le añade el botón de
-// hamburguesa delante de lo que ya hubiera ahí (insignia de rol,
-// "Mis pedidos", campana de avisos, "Cerrar sesión"...). En escritorio
-// no se nota (el CSS lo deja oculto); en móvil, ese botón es lo único
-// visible hasta que se pulsa, y entonces se despliega como menú — ver
-// ".navbar-om__usuario--abierto" en estilos.css. También sirve de
-// sitio único para alojar lo que se añada ahí en el futuro, sin volver
-// a amontonar botones envueltos en varias líneas.
+// todas las páginas del área de clientes), envuelve todo lo que ya
+// hubiera ahí (insignia de rol, "Mis pedidos", campana de avisos,
+// "Cerrar sesión"...) en un panel propio y le añade delante el botón
+// de hamburguesa. En escritorio no se nota (el panel es
+// "display:contents" — sus hijos se comportan como si colgaran
+// directamente de ".navbar-om__usuario", igual que antes). En móvil,
+// el botón es lo único que se ve siempre EN SU SITIO (nunca se mueve
+// ni pasa a formar parte del desplegable) y solo cambia de icono
+// (☰ / ✕); el panel es lo único que se abre y cierra debajo. También
+// sirve de sitio único para alojar lo que se añada ahí en el futuro,
+// sin volver a amontonar botones envueltos en varias líneas.
 document.addEventListener('DOMContentLoaded', function () {
     const contenedor = document.querySelector('.navbar-om__usuario');
     if (!contenedor || contenedor.querySelector('.navbar-om__menu-boton')) return;
 
+    const panel = document.createElement('div');
+    panel.className = 'navbar-om__menu-panel';
+    while (contenedor.firstChild) panel.appendChild(contenedor.firstChild);
+
+    const ICONO_MENU_ =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line>' +
+        '</svg>';
+    const ICONO_CERRAR_MENU_ =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>' +
+        '</svg>';
     const boton = document.createElement('button');
     boton.type = 'button';
     boton.className = 'navbar-om__menu-boton';
     boton.setAttribute('aria-label', 'Menú');
-    boton.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line>' +
-        '</svg>';
-    contenedor.insertBefore(boton, contenedor.firstChild);
+    boton.innerHTML = ICONO_MENU_;
+
+    contenedor.appendChild(boton);
+    contenedor.appendChild(panel);
+
+    function alternar_(abrir) {
+        panel.classList.toggle('navbar-om__menu-panel--abierto', abrir);
+        boton.innerHTML = abrir ? ICONO_CERRAR_MENU_ : ICONO_MENU_;
+    }
 
     boton.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        contenedor.classList.toggle('navbar-om__usuario--abierto');
+        alternar_(!panel.classList.contains('navbar-om__menu-panel--abierto'));
     });
     document.addEventListener('click', function (ev) {
-        if (!contenedor.classList.contains('navbar-om__usuario--abierto')) return;
-        if (!ev.target.closest('.navbar-om__usuario')) contenedor.classList.remove('navbar-om__usuario--abierto');
+        if (!panel.classList.contains('navbar-om__menu-panel--abierto')) return;
+        if (!ev.target.closest('.navbar-om__usuario')) alternar_(false);
     });
     window.addEventListener('resize', function () {
-        if (window.innerWidth > 640) contenedor.classList.remove('navbar-om__usuario--abierto');
+        if (window.innerWidth > 640) alternar_(false);
     });
 });
