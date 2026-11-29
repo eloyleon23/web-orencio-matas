@@ -64,11 +64,25 @@
         aviso.classList.add('activo');
     }
 
+    // Enlace profundo al que volver tras iniciar sesión (ver el
+    // comentario de exigirSesionAreaClientes_ en assets/supabase-client.js)
+    // — solo si es del propio sitio, nunca una URL externa a la que
+    // alguien pudiera intentar redirigir manipulando el enlace.
+    function destinoTrasLogin_(porDefecto) {
+        const next = new URLSearchParams(window.location.search).get('next');
+        if (!next) return porDefecto;
+        try {
+            const url = new URL(next, window.location.href);
+            if (url.origin === window.location.origin) return url.href;
+        } catch (e) { /* next inválido — se ignora */ }
+        return porDefecto;
+    }
+
     // Si ya hay sesión activa, no tiene sentido mostrar el login.
     (async function comprobarSesionExistente_() {
         const cliente = window.obtenerClienteSupabase_();
         const { data } = await cliente.auth.getSession();
-        if (data.session) window.location.href = 'app.html';
+        if (data.session) window.location.href = destinoTrasLogin_('app.html');
     })();
 
     // Si el navegador ya ha rellenado email y contraseña solas (usuario
@@ -151,7 +165,7 @@
             else if (perfil.rol === 'almacen') destino = 'gestion/pedidos.html';
             else if (perfil.rol === 'cliente') destino = 'catalogo.html';
         }
-        window.location.href = destino;
+        window.location.href = destinoTrasLogin_(destino);
     });
 })();
 </script>

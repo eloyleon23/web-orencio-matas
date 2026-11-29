@@ -34,11 +34,23 @@ window.obtenerClienteSupabase_ = function (simulacion) {
 // Usarlo al principio de cualquier página que requiera estar logueado.
 // "rutaLogin" varía según la profundidad de la página (p. ej.
 // '../index.html' desde dentro de gestion/).
+//
+// Se añade "?next=<URL completa de esta página>" al login — así, tras
+// iniciar sesión, index.html puede volver exactamente a donde se
+// quería ir (p. ej. el enlace "Ver chat" de un aviso por correo,
+// gestion/clientes.html?cliente=...&chat=1) en vez de acabar siempre
+// en la pantalla por defecto de su rol, que no llevaba ningún parámetro.
+// Sin esto, cualquier enlace profundo abierto sin sesión activa en ese
+// navegador (el caso típico: el correo se abre en el móvil, no en el
+// ordenador donde ya se había iniciado sesión) se perdía en el salto
+// por el login.
 window.exigirSesionAreaClientes_ = async function (rutaLogin) {
     const cliente = window.obtenerClienteSupabase_();
     const { data } = await cliente.auth.getSession();
     if (!data.session) {
-        window.location.href = rutaLogin || 'index.html';
+        const base = rutaLogin || 'index.html';
+        const separador = base.indexOf('?') === -1 ? '?' : '&';
+        window.location.href = base + separador + 'next=' + encodeURIComponent(window.location.href);
         return null;
     }
     return data.session;
