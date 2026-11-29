@@ -451,6 +451,19 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 @media (max-width: 640px) {
     .tabla-herramientas > .boton-principal { flex: 1 1 100%; }
 }
+/* Botón "Recargar" de las tablas de gestión (clientes/usuarios/pedidos)
+   — mismo icono y mismo giro mientras carga que el del chat
+   (.modal-chat__recargar en la modal de chat). */
+.boton-recargar-tabla {
+    width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--white);
+    color: var(--muted); cursor: pointer; margin: 0; padding: 0; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.boton-recargar-tabla svg { width: 17px; height: 17px; }
+.boton-recargar-tabla:hover { background: rgba(25, 118, 210, 0.08); color: var(--blue); border-color: var(--blue); }
+.boton-recargar-tabla:disabled { cursor: default; }
+.boton-recargar-tabla--girando svg { animation: girar-recargar_ 0.7s linear infinite; }
 
 /* Cabeceras ordenables — click para ordenar, de nuevo para invertir. */
 .tabla-adaptativa th[data-campo] { cursor: pointer; user-select: none; }
@@ -600,6 +613,18 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     display: flex; align-items: center; justify-content: center;
 }
 .modal-chat__cabecera-icono-burbuja svg { width: 10px; height: 10px; }
+.modal-chat__cabecera-acciones { display: flex; align-items: center; gap: 8px; flex: none; }
+.modal-chat__recargar {
+    width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--light);
+    color: var(--muted); cursor: pointer; margin: 0; padding: 0; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.modal-chat__recargar svg { width: 17px; height: 17px; }
+.modal-chat__recargar:hover { background: rgba(25, 118, 210, 0.12); color: var(--blue); }
+.modal-chat__recargar:disabled { cursor: default; }
+.modal-chat__recargar--girando svg { animation: girar-recargar_ 0.7s linear infinite; }
+@keyframes girar-recargar_ { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 /* Aspecto parecido a WhatsApp: fondo con un tinte suave para que las
    burbujas (blancas / verdes) resalten, y un esquinazo recto hacia el
    lado de origen en vez de las cuatro esquinas iguales. */

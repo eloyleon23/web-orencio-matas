@@ -47,6 +47,7 @@
                             <option value="100">100</option>
                         </select>
                     </div>
+                    <button type="button" class="boton-recargar-tabla" id="botonRecargarClientes" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
                     <button type="button" class="boton-principal" id="botonNuevoCliente" style="width:auto;">+ Nuevo cliente</button>
                 </div>
 
@@ -143,45 +144,70 @@
         window.location.href = '../index.html';
     });
 
-    const [{ data: clientesBrutos, error }, { data: pedidosPendientesBrutos, error: errorPedidos }] = await Promise.all([
-        cliente
-            .from('clientes')
-            // "clientes" tiene DOS referencias a "profiles" (id y
-            // comercial_id) — hay que decirle a PostgREST cuál de las dos
-            // seguir aquí (la del propio cliente, no la del comercial).
-            .select('id, crm_id, empresa, telefono, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email)')
-            .order('created_at', { ascending: false }),
-        // Pedidos en curso (ni borrador ni ya entregados) de todos los
-        // clientes — solo para calcular, por cliente, el más antiguo sin
-        // servir y así poder ordenar la tabla con ese criterio.
-        cliente
-            .from('propuestas_pedido')
-            .select('cliente_id, enviado_en, creado_en')
-            .in('estado', ['recibida', 'en_preparacion', 'lista_para_enviar', 'en_reparto']),
-    ]);
+    // Trae clientes + pedidos pendientes (para el criterio de orden
+    // "pendientes primero") y arma la lista de objetos que usan el
+    // filtrado/orden/pintado — en una función aparte para poder
+    // repetir exactamente la misma carga desde el botón "Recargar".
+    async function obtenerClientesPreparados_() {
+        const [{ data: clientesBrutos, error }, { data: pedidosPendientesBrutos, error: errorPedidos }] = await Promise.all([
+            cliente
+                .from('clientes')
+                // "clientes" tiene DOS referencias a "profiles" (id y
+                // comercial_id) — hay que decirle a PostgREST cuál de las dos
+                // seguir aquí (la del propio cliente, no la del comercial).
+                .select('id, crm_id, empresa, telefono, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email)')
+                .order('created_at', { ascending: false }),
+            // Pedidos en curso (ni borrador ni ya entregados) de todos los
+            // clientes — solo para calcular, por cliente, el más antiguo sin
+            // servir y así poder ordenar la tabla con ese criterio.
+            cliente
+                .from('propuestas_pedido')
+                .select('cliente_id, enviado_en, creado_en')
+                .in('estado', ['recibida', 'en_preparacion', 'lista_para_enviar', 'en_reparto']),
+        ]);
 
-    // Si falla esta segunda consulta no se bloquea la pantalla — la
-    // tabla simplemente se queda con el orden de antes (por fecha de
-    // alta), sin el criterio de "pendientes primero".
-    const fechaPendienteMasAntiguaPorCliente_ = {};
-    if (!errorPedidos && pedidosPendientesBrutos) {
-        pedidosPendientesBrutos.forEach(function (p) {
-            const fecha = new Date(p.enviado_en || p.creado_en).getTime();
-            const actual = fechaPendienteMasAntiguaPorCliente_[p.cliente_id];
-            if (actual === undefined || fecha < actual) fechaPendienteMasAntiguaPorCliente_[p.cliente_id] = fecha;
+        if (error) return { ok: false, error: error.message };
+
+        // Si falla esta segunda consulta no se bloquea la pantalla — la
+        // tabla simplemente se queda con el orden de antes (por fecha de
+        // alta), sin el criterio de "pendientes primero".
+        const fechaPendienteMasAntiguaPorCliente_ = {};
+        if (!errorPedidos && pedidosPendientesBrutos) {
+            pedidosPendientesBrutos.forEach(function (p) {
+                const fecha = new Date(p.enviado_en || p.creado_en).getTime();
+                const actual = fechaPendienteMasAntiguaPorCliente_[p.cliente_id];
+                if (actual === undefined || fecha < actual) fechaPendienteMasAntiguaPorCliente_[p.cliente_id] = fecha;
+            });
+        }
+
+        const datos = (clientesBrutos || []).map(function (c, indiceOriginal) {
+            const fechaPendienteMasAntigua = fechaPendienteMasAntiguaPorCliente_[c.id];
+            const item = {
+                id: c.id,
+                nombre: [c.profiles.nombre, c.profiles.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
+                // Campos en bruto (sin combinar) — para el formulario de
+                // "Editar", que necesita cada uno por separado.
+                nombrePerfil: c.profiles.nombre || '',
+                apellidosPerfil: c.profiles.apellidos || '',
+                telefono: c.telefono || '',
+                direccionCalle: c.direccion_calle || '',
+                direccionCp: c.direccion_cp || '',
+                direccionPoblacion: c.direccion_poblacion || '',
+                email: c.profiles.email || '',
+                empresa: c.empresa || '',
+                direccion: direccionTexto_(c),
+                crm: c.crm_id || '',
+                activo: c.activo !== false,
+                ultimo_acceso: c.ultimo_acceso ? new Date(c.ultimo_acceso).getTime() : -1,
+                ultimoAccesoTexto: formatearUltimoAcceso_(c.ultimo_acceso),
+                tienePendiente: fechaPendienteMasAntigua !== undefined,
+                fechaPendienteMasAntigua: fechaPendienteMasAntigua,
+                indiceOriginal: indiceOriginal,
+            };
+            item.textoBusqueda = construirTextoBusqueda_(item);
+            return item;
         });
-    }
-
-    if (error) {
-        ayuda.textContent = '';
-        avisoError.textContent = 'No se ha podido cargar el listado: ' + error.message;
-        avisoError.classList.add('activo');
-        return;
-    }
-
-    if (!clientesBrutos || clientesBrutos.length === 0) {
-        ayuda.textContent = 'Todavía no hay clientes. Puedes dar de alta el primero con el botón "+ Nuevo cliente".';
-        return;
+        return { ok: true, datos: datos };
     }
 
     function formatearUltimoAcceso_(valor) {
@@ -211,33 +237,18 @@
     // usuario, solo con el botón de quitar filtro del chip.
     let filtroClienteId_ = new URLSearchParams(window.location.search).get('cliente') || '';
 
-    const clientesPreparados_ = clientesBrutos.map(function (c, indiceOriginal) {
-        const fechaPendienteMasAntigua = fechaPendienteMasAntiguaPorCliente_[c.id];
-        const datos = {
-            id: c.id,
-            nombre: [c.profiles.nombre, c.profiles.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
-            // Campos en bruto (sin combinar) — para el formulario de
-            // "Editar", que necesita cada uno por separado.
-            nombrePerfil: c.profiles.nombre || '',
-            apellidosPerfil: c.profiles.apellidos || '',
-            telefono: c.telefono || '',
-            direccionCalle: c.direccion_calle || '',
-            direccionCp: c.direccion_cp || '',
-            direccionPoblacion: c.direccion_poblacion || '',
-            email: c.profiles.email || '',
-            empresa: c.empresa || '',
-            direccion: direccionTexto_(c),
-            crm: c.crm_id || '',
-            activo: c.activo !== false,
-            ultimo_acceso: c.ultimo_acceso ? new Date(c.ultimo_acceso).getTime() : -1,
-            ultimoAccesoTexto: formatearUltimoAcceso_(c.ultimo_acceso),
-            tienePendiente: fechaPendienteMasAntigua !== undefined,
-            fechaPendienteMasAntigua: fechaPendienteMasAntigua,
-            indiceOriginal: indiceOriginal,
-        };
-        datos.textoBusqueda = construirTextoBusqueda_(datos);
-        return datos;
-    });
+    const cargaInicial_ = await obtenerClientesPreparados_();
+    if (!cargaInicial_.ok) {
+        ayuda.textContent = '';
+        avisoError.textContent = 'No se ha podido cargar el listado: ' + cargaInicial_.error;
+        avisoError.classList.add('activo');
+        return;
+    }
+    if (!cargaInicial_.datos.length) {
+        ayuda.textContent = 'Todavía no hay clientes. Puedes dar de alta el primero con el botón "+ Nuevo cliente".';
+        return;
+    }
+    const clientesPreparados_ = cargaInicial_.datos;
 
     let filtroTexto_ = '';
     let ordenCampo_ = null;
@@ -597,6 +608,25 @@
     }
 
     document.getElementById('botonNuevoCliente').addEventListener('click', abrirModalNuevoCliente_);
+
+    document.getElementById('botonRecargarClientes').addEventListener('click', async function () {
+        const boton = this;
+        boton.disabled = true;
+        boton.classList.add('boton-recargar-tabla--girando');
+        const recarga = await obtenerClientesPreparados_();
+        boton.disabled = false;
+        boton.classList.remove('boton-recargar-tabla--girando');
+        if (!recarga.ok) {
+            avisoError.textContent = 'No se ha podido recargar el listado: ' + recarga.error;
+            avisoError.classList.add('activo');
+            return;
+        }
+        avisoError.classList.remove('activo');
+        clientesPreparados_.length = 0;
+        Array.prototype.push.apply(clientesPreparados_, recarga.datos);
+        pintarChipCliente_();
+        repintar_();
+    });
 
     function pintarChipCliente_() {
         if (!filtroClienteId_) { chipFiltroCliente.style.display = 'none'; return; }

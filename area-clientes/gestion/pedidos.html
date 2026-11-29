@@ -156,6 +156,7 @@
                         <option value="en_reparto">En reparto</option>
                         <option value="entregada">Entregada</option>
                     </select>
+                    <button type="button" class="boton-recargar-tabla" id="botonRecargarPedidos" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
                 </div>
 
                 <div id="tablaPedidos" class="tabla-scroll tabla-adaptativa">
@@ -311,33 +312,6 @@
     const clienteIdFiltro = parametrosUrl.get('cliente');
     const pedidoIdDestacado = parametrosUrl.get('pedido');
 
-    const { data: pedidosBrutos, error } = await cliente
-        .from('propuestas_pedido')
-        .select(
-            'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, ' +
-            'clientes(empresa, crm_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
-            'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
-            'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
-            'preparador:profiles!propuestas_pedido_preparado_por_fkey(nombre, apellidos), ' +
-            'cerrador:profiles!propuestas_pedido_cerrado_por_fkey(nombre, apellidos), ' +
-            'entregador:profiles!propuestas_pedido_entregado_por_fkey(nombre, apellidos), ' +
-            'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
-        )
-        .neq('estado', 'borrador')
-        .order('enviado_en', { ascending: false });
-
-    if (error) {
-        ayuda.textContent = '';
-        avisoError.textContent = 'No se ha podido cargar el listado: ' + error.message;
-        avisoError.classList.add('activo');
-        return;
-    }
-
-    if (!pedidosBrutos || pedidosBrutos.length === 0) {
-        ayuda.textContent = 'Todavía no hay ningún pedido recibido.';
-        return;
-    }
-
     function desenvolver_(x) { return Array.isArray(x) ? x[0] : x; }
 
     // Días entre el envío y hoy (pedido todavía en curso) o entre el
@@ -454,44 +428,79 @@
         }
     }
 
-    const pedidos_ = pedidosBrutos.map(function (p) {
-        const clienteInfo = desenvolver_(p.clientes) || {};
-        const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
-        const perfilComercial = desenvolver_(clienteInfo.comercial) || {};
-        const perfilEditor = desenvolver_(p.editor) || {};
-        const perfilConfirmador = desenvolver_(p.confirmador) || {};
-        const perfilPreparador = desenvolver_(p.preparador) || {};
-        const perfilCerrador = desenvolver_(p.cerrador) || {};
-        const perfilEntregador = desenvolver_(p.entregador) || {};
-        const lineas = p.propuesta_pedido_lineas || [];
-        const totalImporte = lineas.reduce(function (acc, l) {
-            return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
-        }, 0);
-        const fechaInicio = p.enviado_en || p.creado_en;
-        return {
-            id: p.id, clienteId: p.cliente_id, estado: p.estado, notas: p.notas, creado_en: p.creado_en,
-            enviado_en: p.enviado_en, entregado_en: p.entregado_en, actualizado_en: p.actualizado_en,
-            editadoPorNombre: p.editado_por_nombre || '',
-            transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
-            albaran: p.albaran || '', factura: p.factura || '',
-            lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
-            fechaInicio: fechaInicio,
-            clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
-            clienteEmail: perfilCliente.email || '',
-            clienteEmpresa: clienteInfo.empresa || '',
-            clienteCrm: clienteInfo.crm_id || '',
-            comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
-            editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
-            confirmadoPorNombre: [perfilConfirmador.nombre, perfilConfirmador.apellidos].filter(Boolean).join(' ') || '—',
-            preparadoPorNombre: [perfilPreparador.nombre, perfilPreparador.apellidos].filter(Boolean).join(' ') || '—',
-            cerradoPorNombre: [perfilCerrador.nombre, perfilCerrador.apellidos].filter(Boolean).join(' ') || '—',
-            entregadoPorNombre: [perfilEntregador.nombre, perfilEntregador.apellidos].filter(Boolean).join(' ') || '—',
-            dias: diasEntre_(fechaInicio, p.entregado_en || new Date()),
-            textoBusqueda: [perfilCliente.nombre, perfilCliente.apellidos, perfilCliente.email, clienteInfo.empresa, perfilComercial.nombre, perfilComercial.apellidos]
-                .concat(lineas.map(function (l) { return l.ref + ' ' + l.nombre; }))
-                .join(' ').toLowerCase(),
-        };
-    });
+    // En una función aparte para poder repetir exactamente la misma
+    // carga desde el botón "Recargar".
+    async function obtenerPedidosPreparados_() {
+        const { data: pedidosBrutos, error } = await cliente
+            .from('propuestas_pedido')
+            .select(
+                'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, ' +
+                'clientes(empresa, crm_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
+                'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
+                'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
+                'preparador:profiles!propuestas_pedido_preparado_por_fkey(nombre, apellidos), ' +
+                'cerrador:profiles!propuestas_pedido_cerrado_por_fkey(nombre, apellidos), ' +
+                'entregador:profiles!propuestas_pedido_entregado_por_fkey(nombre, apellidos), ' +
+                'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
+            )
+            .neq('estado', 'borrador')
+            .order('enviado_en', { ascending: false });
+
+        if (error) return { ok: false, error: error.message };
+
+        const datos = (pedidosBrutos || []).map(function (p) {
+            const clienteInfo = desenvolver_(p.clientes) || {};
+            const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
+            const perfilComercial = desenvolver_(clienteInfo.comercial) || {};
+            const perfilEditor = desenvolver_(p.editor) || {};
+            const perfilConfirmador = desenvolver_(p.confirmador) || {};
+            const perfilPreparador = desenvolver_(p.preparador) || {};
+            const perfilCerrador = desenvolver_(p.cerrador) || {};
+            const perfilEntregador = desenvolver_(p.entregador) || {};
+            const lineas = p.propuesta_pedido_lineas || [];
+            const totalImporte = lineas.reduce(function (acc, l) {
+                return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
+            }, 0);
+            const fechaInicio = p.enviado_en || p.creado_en;
+            return {
+                id: p.id, clienteId: p.cliente_id, estado: p.estado, notas: p.notas, creado_en: p.creado_en,
+                enviado_en: p.enviado_en, entregado_en: p.entregado_en, actualizado_en: p.actualizado_en,
+                editadoPorNombre: p.editado_por_nombre || '',
+                transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
+                albaran: p.albaran || '', factura: p.factura || '',
+                lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
+                fechaInicio: fechaInicio,
+                clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
+                clienteEmail: perfilCliente.email || '',
+                clienteEmpresa: clienteInfo.empresa || '',
+                clienteCrm: clienteInfo.crm_id || '',
+                comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
+                editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
+                confirmadoPorNombre: [perfilConfirmador.nombre, perfilConfirmador.apellidos].filter(Boolean).join(' ') || '—',
+                preparadoPorNombre: [perfilPreparador.nombre, perfilPreparador.apellidos].filter(Boolean).join(' ') || '—',
+                cerradoPorNombre: [perfilCerrador.nombre, perfilCerrador.apellidos].filter(Boolean).join(' ') || '—',
+                entregadoPorNombre: [perfilEntregador.nombre, perfilEntregador.apellidos].filter(Boolean).join(' ') || '—',
+                dias: diasEntre_(fechaInicio, p.entregado_en || new Date()),
+                textoBusqueda: [perfilCliente.nombre, perfilCliente.apellidos, perfilCliente.email, clienteInfo.empresa, perfilComercial.nombre, perfilComercial.apellidos]
+                    .concat(lineas.map(function (l) { return l.ref + ' ' + l.nombre; }))
+                    .join(' ').toLowerCase(),
+            };
+        });
+        return { ok: true, datos: datos };
+    }
+
+    const cargaInicial_ = await obtenerPedidosPreparados_();
+    if (!cargaInicial_.ok) {
+        ayuda.textContent = '';
+        avisoError.textContent = 'No se ha podido cargar el listado: ' + cargaInicial_.error;
+        avisoError.classList.add('activo');
+        return;
+    }
+    if (!cargaInicial_.datos.length) {
+        ayuda.textContent = 'Todavía no hay ningún pedido recibido.';
+        return;
+    }
+    const pedidos_ = cargaInicial_.datos;
 
     let filtroTexto_ = '';
     let filtroEstado_ = '';
@@ -673,6 +682,24 @@
     });
     estadoSelect.addEventListener('change', function () {
         filtroEstado_ = estadoSelect.value;
+        repintar_();
+    });
+
+    document.getElementById('botonRecargarPedidos').addEventListener('click', async function () {
+        const boton = this;
+        boton.disabled = true;
+        boton.classList.add('boton-recargar-tabla--girando');
+        const recarga = await obtenerPedidosPreparados_();
+        boton.disabled = false;
+        boton.classList.remove('boton-recargar-tabla--girando');
+        if (!recarga.ok) {
+            avisoError.textContent = 'No se ha podido recargar el listado: ' + recarga.error;
+            avisoError.classList.add('activo');
+            return;
+        }
+        avisoError.classList.remove('activo');
+        pedidos_.length = 0;
+        Array.prototype.push.apply(pedidos_, recarga.datos);
         repintar_();
     });
 
