@@ -99,7 +99,10 @@ h1, h2, .marca__nombre {
 
 @media (max-width: 640px) {
     .navbar-om__usuario { flex-wrap: nowrap; }
-    .navbar-om__usuario > :not(.navbar-om__menu-boton) { display: none; }
+    /* !important: algunos de estos elementos (p. ej. "Mis pedidos" en
+       catalogo.html) llevan su propio style="display:..." puesto por
+       JS, que de otra forma ganaría a esta regla. */
+    .navbar-om__usuario > :not(.navbar-om__menu-boton) { display: none !important; }
     .navbar-om__menu-boton { display: inline-flex; }
 
     .navbar-om__usuario--abierto {
