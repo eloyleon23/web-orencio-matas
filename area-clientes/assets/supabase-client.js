@@ -136,6 +136,26 @@ document.addEventListener('DOMContentLoaded', function () {
     panel.className = 'navbar-om__menu-panel';
     while (contenedor.firstChild) panel.appendChild(contenedor.firstChild);
 
+    // Páginas de gestion/*.html: el menú lateral ("Clientes", "Dar de
+    // alta", "Pedidos"...) se amontonaba envuelto en varias líneas en
+    // móvil — se clonan sus enlaces (nunca se mueven: en escritorio
+    // tiene que seguir viéndose el propio menú lateral) delante de lo
+    // demás, con un separador, y ".panel-lateral" se oculta en móvil
+    // por CSS a partir de aquí en adelante.
+    const menuLateral = document.querySelector('.panel-lateral');
+    if (menuLateral) {
+        const grupoLateral = document.createDocumentFragment();
+        menuLateral.querySelectorAll('a').forEach(function (a) {
+            const clon = a.cloneNode(true);
+            clon.classList.add('navbar-om__enlace-lateral');
+            grupoLateral.appendChild(clon);
+        });
+        const separador = document.createElement('div');
+        separador.className = 'navbar-om__menu-separador';
+        grupoLateral.appendChild(separador);
+        panel.insertBefore(grupoLateral, panel.firstChild);
+    }
+
     const ICONO_MENU_ =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
             '<line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line>' +

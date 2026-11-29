@@ -115,11 +115,23 @@ h1, h2, .marca__nombre {
     /* !important: algunos de estos elementos (p. ej. "Mis pedidos" en
        catalogo.html) llevan su propio style="display:..." puesto por
        JS, que de otra forma ganaría a esta regla. */
-    .navbar-om__menu-panel--abierto > * {
+    .navbar-om__menu-panel--abierto > *:not(.navbar-om__menu-separador) {
         display: flex !important; align-items: center; gap: 8px;
         width: 100%; margin: 0 !important; justify-content: flex-start; text-align: left;
         border-radius: 6px; padding: 9px 10px; box-sizing: border-box;
     }
+    .navbar-om__menu-separador { height: 1px; background: var(--border); margin: 4px 2px; }
+
+    /* Enlaces clonados del menú lateral de gestión (ver
+       supabase-client.js) — estaban pensados para el fondo oscuro de
+       ".panel-lateral", hace falta su propio color aquí. */
+    .navbar-om__enlace-lateral { color: var(--dark); text-decoration: none; }
+    .navbar-om__enlace-lateral:hover { background: var(--light); }
+    .navbar-om__enlace-lateral.activo { background: var(--blue-soft); color: var(--blue); font-weight: 700; }
+
+    /* El propio menú lateral se oculta — sus enlaces ya están
+       clonados dentro del menú de hamburguesa. */
+    .panel-lateral { display: none !important; }
 }
 
 /* ── Páginas de una sola tarjeta centrada (login, solicitar acceso...) */
