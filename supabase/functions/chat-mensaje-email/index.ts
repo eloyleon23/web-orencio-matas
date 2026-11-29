@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
 
   const { data: mensaje, error: errorMensaje } = await admin
     .from('chat_mensajes')
-    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en, cita_id')
+    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en, cita_id, tipo, adjunto_path')
     .eq('id', mensajeId)
     .maybeSingle();
   if (errorMensaje || !mensaje) return responder({ error: 'Mensaje no encontrado' }, 404);
@@ -138,14 +138,25 @@ Deno.serve(async (req) => {
   // Se trae aparte (en vez de con un auto-embed de chat_mensajes sobre
   // sí misma) — PostgREST no distingue bien la dirección en una
   // relación reflexiva y devolvía la cita del lado equivocado.
-  let cita: { texto: string; eliminado_en: string | null; profiles: any } | null = null;
+  let cita: { texto: string; eliminado_en: string | null; tipo: string; profiles: any } | null = null;
   if (mensaje.cita_id) {
     const { data: citado } = await admin
       .from('chat_mensajes')
-      .select('texto, eliminado_en, profiles(nombre, apellidos)')
+      .select('texto, eliminado_en, tipo, profiles(nombre, apellidos)')
       .eq('id', mensaje.cita_id)
       .maybeSingle();
     cita = citado as any;
+  }
+
+  // URL firmada de la imagen adjunta (si la hay) — con el cliente de
+  // servicio, que ignora la RLS de Storage, así que no depende de
+  // quién sea el destinatario del correo. Una semana de validez: de
+  // sobra para que el aviso siga mostrando la imagen aunque se lea
+  // tarde.
+  let urlImagenMensaje: string | null = null;
+  if (mensaje.tipo === 'imagen' && mensaje.adjunto_path) {
+    const { data: firmada } = await admin.storage.from('chat-adjuntos').createSignedUrl(mensaje.adjunto_path, 60 * 60 * 24 * 7);
+    urlImagenMensaje = firmada?.signedUrl || null;
   }
 
   // Solo el propio autor del mensaje puede disparar su aviso — nunca
@@ -175,12 +186,25 @@ Deno.serve(async (req) => {
   if (cita) {
     const perfilCita = Array.isArray(cita.profiles) ? cita.profiles[0] : cita.profiles;
     const nombreCita = [perfilCita?.nombre, perfilCita?.apellidos].filter(Boolean).join(' ') || 'Alguien';
-    const textoCita = cita.eliminado_en ? 'Mensaje eliminado' : cita.texto;
+    const textoCita = cita.eliminado_en
+      ? 'Mensaje eliminado'
+      : (cita.tipo === 'imagen' ? ('📷 Imagen' + (cita.texto ? ' — ' + cita.texto : '')) : cita.texto);
     citaHtml =
       '<div style="margin:0 0 8px; padding:8px 12px; background:#f1f5f9; border-left:3px solid #cbd5e1; border-radius:6px; color:#475569; font-size:0.9em;">' +
       '<strong>' + escapeHtml_(nombreCita) + ':</strong> ' + escapeHtml_(textoCita) +
       '</div>';
   }
+
+  // Cuerpo del mensaje — una imagen (con su pie de foto opcional
+  // debajo) o el texto normal.
+  const cuerpoMensajeHtml = mensaje.tipo === 'imagen'
+    ? (
+        (urlImagenMensaje
+          ? '<img src="' + escapeHtml_(urlImagenMensaje) + '" alt="Imagen adjunta" style="max-width:100%; border-radius:8px; display:block;' + (mensaje.texto ? ' margin-bottom:8px;' : '') + '">'
+          : '<p style="margin:0; color:#94a3b8;">(No se ha podido generar el enlace a la imagen)</p>') +
+        (mensaje.texto ? '<div style="white-space:pre-wrap;">' + escapeHtml_(mensaje.texto) + '</div>' : '')
+      )
+    : '<div style="white-space:pre-wrap;">' + escapeHtml_(mensaje.texto) + '</div>';
 
   if (mensaje.autor_rol === 'cliente') {
     // Al comercial asignado, con copia al correo general de la
@@ -199,8 +223,8 @@ Deno.serve(async (req) => {
     const html = construirEmailProfesional_(
       '<h2 style="margin:0 0 8px; font-size:19px;">Nuevo mensaje de ' + escapeHtml_(nombreCliente) + (empresa ? ' (' + escapeHtml_(empresa) + ')' : '') + '</h2>' +
       citaHtml +
-      '<div style="margin:14px 0; padding:12px 14px; background:#f8fafc; border-left:3px solid #1976D2; border-radius:6px; white-space:pre-wrap;">' +
-      escapeHtml_(mensaje.texto) +
+      '<div style="margin:14px 0; padding:12px 14px; background:#f8fafc; border-left:3px solid #1976D2; border-radius:6px;">' +
+      cuerpoMensajeHtml +
       '</div>' +
       '<p style="margin:10px 0 0; color:#94a3b8; font-size:0.85em;">Puedes responder directamente desde el chat del Área de Clientes.</p>',
       boton
@@ -224,8 +248,8 @@ Deno.serve(async (req) => {
   const html = construirEmailProfesional_(
     '<h2 style="margin:0 0 8px; font-size:19px;">Tienes un mensaje nuevo</h2>' +
     citaHtml +
-    '<div style="margin:14px 0; padding:12px 14px; background:#f8fafc; border-left:3px solid #1976D2; border-radius:6px; white-space:pre-wrap;">' +
-    escapeHtml_(mensaje.texto) +
+    '<div style="margin:14px 0; padding:12px 14px; background:#f8fafc; border-left:3px solid #1976D2; border-radius:6px;">' +
+    cuerpoMensajeHtml +
     '</div>' +
     '<p style="margin:10px 0 0; color:#94a3b8; font-size:0.85em;">Puedes responder directamente desde el chat del Área de Clientes.</p>',
     boton

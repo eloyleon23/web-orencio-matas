@@ -22,6 +22,8 @@ function conTiempoLimite_(promesa, ms, mensaje) {
 }
 
 const EMOJIS_RESPUESTA_RAPIDA_ = ['👍', '❤️', '😂', '😮', '👏', '✅'];
+const TAMANO_MAXIMO_IMAGEN_ = 5 * 1024 * 1024;
+const MIME_IMAGEN_PERMITIDOS_ = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idCliente, nombreCliente) {
     const ROL_LABEL_ = {
@@ -52,7 +54,9 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '<div class="aviso aviso--error" id="chatAvisoError" style="margin:0 18px 10px;"></div>' +
             '<div class="modal-chat__cita-actual" id="chatCitaActual" style="display:none;"></div>' +
             '<form class="modal-chat__formulario" id="chatFormulario">' +
-                '<textarea id="chatTexto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…" required></textarea>' +
+                '<input type="file" id="chatArchivoImagen" accept="' + MIME_IMAGEN_PERMITIDOS_.join(',') + '" hidden>' +
+                '<button type="button" class="boton-fila" id="chatBotonImagen" title="Adjuntar imagen (máx. 5 MB)">📷</button>' +
+                '<textarea id="chatTexto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…"></textarea>' +
                 '<button type="submit" class="boton-principal" id="chatBotonEnviar" style="width:auto;">Enviar</button>' +
             '</form>' +
         '</div>';
@@ -64,6 +68,8 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     const textoInput = document.getElementById('chatTexto');
     const botonEnviar = document.getElementById('chatBotonEnviar');
     const citaActualDiv = document.getElementById('chatCitaActual');
+    const botonImagen = document.getElementById('chatBotonImagen');
+    const archivoImagenInput = document.getElementById('chatArchivoImagen');
 
     function cerrar_() { overlay.classList.remove('activo'); }
     document.getElementById('botonCerrarChat').addEventListener('click', cerrar_);
@@ -89,7 +95,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     async function cargarYPintar_() {
         const { data: mensajes, error } = await cliente
             .from('chat_mensajes')
-            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, profiles(nombre, apellidos)')
+            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, tipo, adjunto_path, profiles(nombre, apellidos)')
             .eq('cliente_id', idCliente)
             .order('creado_en', { ascending: true });
 
@@ -124,9 +130,24 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         if (idsCitados.length) {
             const { data: citados } = await cliente
                 .from('chat_mensajes')
-                .select('id, texto, eliminado_en, autor_rol, profiles(nombre, apellidos)')
+                .select('id, texto, eliminado_en, autor_rol, tipo, profiles(nombre, apellidos)')
                 .in('id', idsCitados);
             (citados || []).forEach(function (c) { citasPorId[c.id] = c; });
+        }
+
+        // URLs firmadas de las imágenes a mostrar (propias y citadas) —
+        // una sola llamada por lote en vez de una por mensaje. El bucket
+        // es privado: sin firmar no hay forma de ver el archivo, ni
+        // siquiera adivinando la ruta.
+        const rutasImagenes = Array.from(new Set(
+            (mensajes || [])
+                .filter(function (m) { return m.tipo === 'imagen' && !m.eliminado_en && m.adjunto_path; })
+                .map(function (m) { return m.adjunto_path; })
+        ));
+        let urlPorRuta = {};
+        if (rutasImagenes.length) {
+            const { data: firmadas } = await cliente.storage.from('chat-adjuntos').createSignedUrls(rutasImagenes, 3600);
+            (firmadas || []).forEach(function (f) { if (f && f.signedUrl && !f.error) urlPorRuta[f.path] = f.signedUrl; });
         }
 
         function nombreDe_(perfilEmbebido, rol) {
@@ -145,17 +166,23 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 const textoLeido = lectores.length ? 'Visto por: ' + lectores.map(function (l) { return escapar_(l.nombre); }).join(', ') : '';
 
                 const cita = m.cita_id ? citasPorId[m.cita_id] : null;
+                const textoCitaMostrado = cita
+                    ? (cita.eliminado_en ? 'Mensaje eliminado' : (cita.tipo === 'imagen' ? ('📷 Imagen' + (cita.texto.trim() ? ' — ' + cita.texto : '')) : cita.texto))
+                    : '';
                 const citaHtml = (!eliminado && cita)
                     ? '<div class="mensaje-chat__cita">' + escapar_(nombreDe_(cita.profiles, cita.autor_rol)) + ': ' +
-                      escapar_(recortar_(cita.eliminado_en ? 'Mensaje eliminado' : cita.texto, 120)) + '</div>'
+                      escapar_(recortar_(textoCitaMostrado, 120)) + '</div>'
                     : '';
+                const textoCitable = m.tipo === 'imagen' ? ('📷 Imagen' + (m.texto.trim() ? ' — ' + m.texto : '')) : m.texto;
 
                 if (editandoId_ === m.id) {
+                    const urlImagenEdicion = m.tipo === 'imagen' ? urlPorRuta[m.adjunto_path] : null;
                     return (
                         '<div class="mensaje-chat' + (esMio ? ' mensaje-chat--propio' : '') + '" data-id="' + m.id + '">' +
                             '<div class="mensaje-chat__cabecera">' + escapar_(nombreAutor) + ' <span class="mensaje-chat__rol">(' + (ROL_LABEL_[m.autor_rol] || m.autor_rol) + ')</span></div>' +
                             citaHtml +
-                            '<textarea class="mensaje-chat__editar-textarea" maxlength="4000">' + escapar_(m.texto) + '</textarea>' +
+                            (urlImagenEdicion ? '<div class="mensaje-chat__imagen"><img src="' + urlImagenEdicion + '" alt="Imagen adjunta"></div>' : '') +
+                            '<textarea class="mensaje-chat__editar-textarea" maxlength="4000" placeholder="Pie de foto (opcional)">' + escapar_(m.texto) + '</textarea>' +
                             '<div class="mensaje-chat__acciones">' +
                                 '<button type="button" class="boton-fila boton-guardar-edicion" data-id="' + m.id + '">Guardar</button>' +
                                 '<button type="button" class="boton-fila boton-cancelar-edicion">Cancelar</button>' +
@@ -167,7 +194,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 const reaccionesHtml = eliminado ? '' : (
                     '<div class="mensaje-chat__reacciones">' +
                         EMOJIS_RESPUESTA_RAPIDA_.map(function (emoji) {
-                            return '<button type="button" class="boton-reaccion-rapida" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(m.texto) + '" title="Responder con ' + emoji + '">' + emoji + '</button>';
+                            return '<button type="button" class="boton-reaccion-rapida" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(textoCitable) + '" title="Responder con ' + emoji + '">' + emoji + '</button>';
                         }).join('') +
                         '<button type="button" class="boton-reaccion-rapida boton-reaccion-otro" data-id="' + m.id + '" title="Elegir otro emoticono">➕</button>' +
                         '<form class="form-reaccion-otro" data-id="' + m.id + '" hidden>' +
@@ -178,17 +205,33 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
 
                 const accionesHtml = eliminado ? '' : (
                     '<div class="mensaje-chat__acciones">' +
-                        '<button type="button" class="boton-citar-mensaje" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(m.texto) + '">Responder</button>' +
+                        '<button type="button" class="boton-citar-mensaje" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(textoCitable) + '">Responder</button>' +
                         (esMio ? '<button type="button" class="boton-editar-mensaje" data-id="' + m.id + '">Editar</button>' : '') +
                         (esMio ? '<button type="button" class="boton-eliminar-mensaje" data-id="' + m.id + '">Eliminar</button>' : '') +
                     '</div>'
                 );
 
+                let cuerpoHtml;
+                if (eliminado) {
+                    cuerpoHtml = '<div class="mensaje-chat__texto"><em>Mensaje eliminado</em></div>';
+                } else if (m.tipo === 'imagen') {
+                    const urlImagen = urlPorRuta[m.adjunto_path];
+                    cuerpoHtml =
+                        '<div class="mensaje-chat__imagen">' +
+                            (urlImagen
+                                ? '<a href="' + urlImagen + '" target="_blank" rel="noopener"><img src="' + urlImagen + '" alt="Imagen adjunta" loading="lazy"></a>'
+                                : '<div class="mensaje-chat__imagen-error">No se ha podido cargar la imagen.</div>') +
+                        '</div>' +
+                        (m.texto.trim() ? '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>' : '');
+                } else {
+                    cuerpoHtml = '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>';
+                }
+
                 return (
                     '<div class="mensaje-chat' + (esMio ? ' mensaje-chat--propio' : '') + (eliminado ? ' mensaje-chat--eliminado' : '') + '" data-id="' + m.id + '">' +
                         '<div class="mensaje-chat__cabecera">' + escapar_(nombreAutor) + ' <span class="mensaje-chat__rol">(' + (ROL_LABEL_[m.autor_rol] || m.autor_rol) + ')</span></div>' +
                         citaHtml +
-                        '<div class="mensaje-chat__texto">' + (eliminado ? '<em>Mensaje eliminado</em>' : escapar_(m.texto)) + '</div>' +
+                        cuerpoHtml +
                         '<div class="mensaje-chat__meta">' + formatearFecha_(m.creado_en) + (m.editado_en && !eliminado ? ' (editado)' : '') + (textoLeido ? ' · ' + textoLeido : '') + '</div>' +
                         reaccionesHtml +
                         accionesHtml +
@@ -287,6 +330,22 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         }
     }
 
+    // Aviso por correo — al comercial si escribe el cliente, o al
+    // cliente si responde un usuario interno (la Edge Function decide
+    // el destino según el rol de quien escribió). Nunca bloquea ni
+    // deshace el envío si falla. Compartido por todas las formas de
+    // mandar un mensaje (texto, reacción de emoticono o imagen).
+    async function avisarYRecargar_(mensajeId) {
+        if (miToken) {
+            fetch(window.SUPABASE_URL + '/functions/v1/chat-mensaje-email', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + miToken },
+                body: JSON.stringify({ mensaje_id: mensajeId }),
+            }).catch(function () {});
+        }
+        await cargarYPintar_();
+    }
+
     // Compartido entre el formulario normal y las reacciones rápidas de
     // emoticono (que son, por dentro, exactamente lo mismo: un mensaje
     // nuevo citando a otro — por eso el correo lleva automáticamente
@@ -304,19 +363,39 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             return false;
         }
 
-        // Aviso por correo — al comercial si escribe el cliente, o al
-        // cliente si responde un usuario interno (la Edge Function
-        // decide el destino según el rol de quien escribió). Nunca
-        // bloquea ni deshace el envío si falla.
-        if (miToken) {
-            fetch(window.SUPABASE_URL + '/functions/v1/chat-mensaje-email', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + miToken },
-                body: JSON.stringify({ mensaje_id: insertado.id }),
-            }).catch(function () {});
+        await avisarYRecargar_(insertado.id);
+        return true;
+    }
+
+    // Sube la imagen al bucket privado "chat-adjuntos" (ruta
+    // "<cliente_id>/<archivo>", la misma regla de visibilidad que ya
+    // tiene el chat decide quién puede leerla) y luego inserta el
+    // mensaje de tipo 'imagen' — el texto que haya en el campo se usa
+    // como pie de foto opcional, igual que un mensaje normal.
+    async function enviarImagen_(archivo, citaId) {
+        const extension = (archivo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        const ruta = idCliente + '/' + crypto.randomUUID() + '.' + extension;
+        const { error: errorSubida } = await cliente.storage.from('chat-adjuntos').upload(ruta, archivo, { contentType: archivo.type });
+        if (errorSubida) {
+            avisoError.textContent = 'No se ha podido subir la imagen: ' + errorSubida.message;
+            avisoError.classList.add('activo');
+            return false;
         }
 
-        await cargarYPintar_();
+        const { data: insertado, error } = await cliente
+            .from('chat_mensajes')
+            .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: textoInput.value.trim(), tipo: 'imagen', adjunto_path: ruta, cita_id: citaId || null })
+            .select('id')
+            .single();
+
+        if (error) {
+            avisoError.textContent = 'No se ha podido enviar la imagen: ' + error.message;
+            avisoError.classList.add('activo');
+            return false;
+        }
+
+        textoInput.value = '';
+        await avisarYRecargar_(insertado.id);
         return true;
     }
 
@@ -331,6 +410,32 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         botonEnviar.disabled = false;
         if (!ok) return;
         textoInput.value = '';
+        citaActual_ = null;
+        pintarCitaActual_();
+    });
+
+    botonImagen.addEventListener('click', function () { archivoImagenInput.click(); });
+    archivoImagenInput.addEventListener('change', async function () {
+        const archivo = this.files && this.files[0];
+        this.value = '';
+        if (!archivo) return;
+
+        avisoError.classList.remove('activo');
+        if (!MIME_IMAGEN_PERMITIDOS_.includes(archivo.type)) {
+            avisoError.textContent = 'Formato de imagen no admitido (solo JPG, PNG, WEBP o GIF).';
+            avisoError.classList.add('activo');
+            return;
+        }
+        if (archivo.size > TAMANO_MAXIMO_IMAGEN_) {
+            avisoError.textContent = 'La imagen pesa demasiado — el máximo es 5 MB.';
+            avisoError.classList.add('activo');
+            return;
+        }
+
+        botonImagen.disabled = true;
+        const ok = await enviarImagen_(archivo, citaActual_ ? citaActual_.id : null);
+        botonImagen.disabled = false;
+        if (!ok) return;
         citaActual_ = null;
         pintarCitaActual_();
     });
