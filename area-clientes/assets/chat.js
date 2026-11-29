@@ -21,6 +21,8 @@ function conTiempoLimite_(promesa, ms, mensaje) {
     return Promise.race([promesa, limite]).finally(function () { clearTimeout(temporizador); });
 }
 
+const EMOJIS_RESPUESTA_RAPIDA_ = ['👍', '❤️', '😂', '😮', '👏', '✅'];
+
 window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idCliente, nombreCliente) {
     const ROL_LABEL_ = {
         cliente: 'Cliente', comercial: 'Comercial', almacen: 'Almacén', oficina: 'Oficina', administrador: 'Administrador',
@@ -162,6 +164,14 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                     );
                 }
 
+                const reaccionesHtml = eliminado ? '' : (
+                    '<div class="mensaje-chat__reacciones">' +
+                        EMOJIS_RESPUESTA_RAPIDA_.map(function (emoji) {
+                            return '<button type="button" class="boton-reaccion-rapida" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(m.texto) + '" title="Responder con ' + emoji + '">' + emoji + '</button>';
+                        }).join('') +
+                    '</div>'
+                );
+
                 const accionesHtml = eliminado ? '' : (
                     '<div class="mensaje-chat__acciones">' +
                         '<button type="button" class="boton-citar-mensaje" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(m.texto) + '">Responder</button>' +
@@ -176,6 +186,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                         citaHtml +
                         '<div class="mensaje-chat__texto">' + (eliminado ? '<em>Mensaje eliminado</em>' : escapar_(m.texto)) + '</div>' +
                         '<div class="mensaje-chat__meta">' + formatearFecha_(m.creado_en) + (m.editado_en && !eliminado ? ' (editado)' : '') + (textoLeido ? ' · ' + textoLeido : '') + '</div>' +
+                        reaccionesHtml +
                         accionesHtml +
                     '</div>'
                 );
@@ -188,6 +199,13 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 citaActual_ = { id: boton.dataset.id, autorNombre: boton.dataset.autor, texto: boton.dataset.texto };
                 pintarCitaActual_();
                 textoInput.focus();
+            });
+        });
+        contenedorMensajes.querySelectorAll('.boton-reaccion-rapida').forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                if (boton.disabled) return;
+                boton.disabled = true;
+                enviarMensaje_(boton.textContent, boton.dataset.id);
             });
         });
         contenedorMensajes.querySelectorAll('.boton-editar-mensaje').forEach(function (boton) {
@@ -243,28 +261,22 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         }
     }
 
-    formulario.addEventListener('submit', async function (ev) {
-        ev.preventDefault();
-        const texto = textoInput.value.trim();
-        if (!texto) return;
-        botonEnviar.disabled = true;
-        avisoError.classList.remove('activo');
-
+    // Compartido entre el formulario normal y las reacciones rápidas de
+    // emoticono (que son, por dentro, exactamente lo mismo: un mensaje
+    // nuevo citando a otro — por eso el correo lleva automáticamente
+    // el mensaje relacionado, igual que con cualquier otra cita).
+    async function enviarMensaje_(texto, citaId) {
         const { data: insertado, error } = await cliente
             .from('chat_mensajes')
-            .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: texto, cita_id: citaActual_ ? citaActual_.id : null })
+            .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: texto, cita_id: citaId || null })
             .select('id')
             .single();
 
-        botonEnviar.disabled = false;
         if (error) {
             avisoError.textContent = 'No se ha podido enviar el mensaje: ' + error.message;
             avisoError.classList.add('activo');
-            return;
+            return false;
         }
-        textoInput.value = '';
-        citaActual_ = null;
-        pintarCitaActual_();
 
         // Aviso por correo — al comercial si escribe el cliente, o al
         // cliente si responde un usuario interno (la Edge Function
@@ -279,6 +291,22 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         }
 
         await cargarYPintar_();
+        return true;
+    }
+
+    formulario.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        const texto = textoInput.value.trim();
+        if (!texto) return;
+        botonEnviar.disabled = true;
+        avisoError.classList.remove('activo');
+
+        const ok = await enviarMensaje_(texto, citaActual_ ? citaActual_.id : null);
+        botonEnviar.disabled = false;
+        if (!ok) return;
+        textoInput.value = '';
+        citaActual_ = null;
+        pintarCitaActual_();
     });
 
     try {
