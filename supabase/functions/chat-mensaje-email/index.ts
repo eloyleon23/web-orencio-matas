@@ -122,12 +122,23 @@ Deno.serve(async (req) => {
 
   const { data: mensaje, error: errorMensaje } = await admin
     .from('chat_mensajes')
-    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en, cita:chat_mensajes!cita_id(texto, eliminado_en, autor_rol, profiles(nombre, apellidos))')
+    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en, cita_id')
     .eq('id', mensajeId)
     .maybeSingle();
   if (errorMensaje || !mensaje) return responder({ error: 'Mensaje no encontrado' }, 404);
 
-  const cita = Array.isArray((mensaje as any).cita) ? (mensaje as any).cita[0] : (mensaje as any).cita;
+  // Se trae aparte (en vez de con un auto-embed de chat_mensajes sobre
+  // sí misma) — PostgREST no distingue bien la dirección en una
+  // relación reflexiva y devolvía la cita del lado equivocado.
+  let cita: { texto: string; eliminado_en: string | null; profiles: any } | null = null;
+  if (mensaje.cita_id) {
+    const { data: citado } = await admin
+      .from('chat_mensajes')
+      .select('texto, eliminado_en, profiles(nombre, apellidos)')
+      .eq('id', mensaje.cita_id)
+      .maybeSingle();
+    cita = citado as any;
+  }
 
   // Solo el propio cliente que escribió el mensaje puede disparar este
   // aviso — una respuesta de un usuario interno nunca manda correo.

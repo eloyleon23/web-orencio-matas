@@ -10,6 +10,17 @@
 // window.montarBotonChatCliente_(cliente, miId, miToken) monta en el
 // navbar (".navbar-om__usuario") el botón de chat con su propio aviso
 // sin leer — para las páginas de CLIENTE, donde idCliente === miId.
+// Nunca deja una consulta colgada para siempre con la modal/el botón
+// atascados en el spinner — si no responde en este plazo se trata como
+// un error de red cualquiera.
+function conTiempoLimite_(promesa, ms, mensaje) {
+    let temporizador;
+    const limite = new Promise(function (_, reject) {
+        temporizador = setTimeout(function () { reject(new Error(mensaje)); }, ms);
+    });
+    return Promise.race([promesa, limite]).finally(function () { clearTimeout(temporizador); });
+}
+
 window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idCliente, nombreCliente) {
     const ROL_LABEL_ = {
         cliente: 'Cliente', comercial: 'Comercial', almacen: 'Almacén', oficina: 'Oficina', administrador: 'Administrador',
@@ -76,7 +87,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     async function cargarYPintar_() {
         const { data: mensajes, error } = await cliente
             .from('chat_mensajes')
-            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, profiles(nombre, apellidos), cita:chat_mensajes!cita_id(id, texto, eliminado_en, autor_rol, profiles(nombre, apellidos))')
+            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, profiles(nombre, apellidos)')
             .eq('cliente_id', idCliente)
             .order('creado_en', { ascending: true });
 
@@ -102,6 +113,20 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             });
         }
 
+        // Los mensajes citados se traen aparte (consulta propia por id)
+        // en vez de con un auto-embed de chat_mensajes sobre sí misma —
+        // PostgREST no distingue bien la dirección en una relación
+        // reflexiva y devolvía la cita del lado equivocado.
+        const idsCitados = Array.from(new Set((mensajes || []).map(function (m) { return m.cita_id; }).filter(Boolean)));
+        let citasPorId = {};
+        if (idsCitados.length) {
+            const { data: citados } = await cliente
+                .from('chat_mensajes')
+                .select('id, texto, eliminado_en, autor_rol, profiles(nombre, apellidos)')
+                .in('id', idsCitados);
+            (citados || []).forEach(function (c) { citasPorId[c.id] = c; });
+        }
+
         function nombreDe_(perfilEmbebido, rol) {
             const perfil = desenvolver_(perfilEmbebido) || {};
             return [perfil.nombre, perfil.apellidos].filter(Boolean).join(' ') || ROL_LABEL_[rol] || 'Usuario';
@@ -117,7 +142,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 const lectores = (lecturasPorMensaje[m.id] || []).filter(function (l) { return l.id !== m.autor_id; });
                 const textoLeido = lectores.length ? 'Visto por: ' + lectores.map(function (l) { return escapar_(l.nombre); }).join(', ') : '';
 
-                const cita = desenvolver_(m.cita);
+                const cita = m.cita_id ? citasPorId[m.cita_id] : null;
                 const citaHtml = (!eliminado && cita)
                     ? '<div class="mensaje-chat__cita">' + escapar_(nombreDe_(cita.profiles, cita.autor_rol)) + ': ' +
                       escapar_(recortar_(cita.eliminado_en ? 'Mensaje eliminado' : cita.texto, 120)) + '</div>'
@@ -254,7 +279,13 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         await cargarYPintar_();
     });
 
-    await cargarYPintar_();
+    try {
+        await conTiempoLimite_(cargarYPintar_(), 15000, 'Tiempo de espera agotado al cargar el chat — comprueba tu conexión e inténtalo de nuevo.');
+    } catch (e) {
+        contenedorMensajes.innerHTML = '';
+        avisoError.textContent = 'No se ha podido cargar el chat: ' + (e && e.message ? e.message : e);
+        avisoError.classList.add('activo');
+    }
 };
 
 // Botón de chat en el navbar de las páginas de CLIENTE (idCliente ===
@@ -298,15 +329,25 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
 
     const iconoOriginal_ = boton.innerHTML;
     boton.addEventListener('click', async function () {
-        const badgeActual = boton.querySelector('#chatClienteBadge');
-        const badgeHtml = badgeActual ? badgeActual.outerHTML : '';
-        boton.innerHTML = '<span class="cargando-spinner"></span>' + badgeHtml;
-        boton.disabled = true;
+        // Si la modal ya está abierta (p. ej. se vuelve a pulsar el
+        // botón para refrescarla), el propio spinner de dentro de la
+        // modal ya avisa de que está cargando — no hace falta duplicarlo
+        // también en el botón.
+        const overlayExistente = document.getElementById('modalChatOverlay');
+        const yaAbierta = !!(overlayExistente && overlayExistente.classList.contains('activo'));
+        if (!yaAbierta) {
+            const badgeActual = boton.querySelector('#chatClienteBadge');
+            const badgeHtml = badgeActual ? badgeActual.outerHTML : '';
+            boton.innerHTML = '<span class="cargando-spinner"></span>' + badgeHtml;
+            boton.disabled = true;
+        }
         try {
             await window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miId, null);
         } finally {
-            boton.innerHTML = iconoOriginal_;
-            boton.disabled = false;
+            if (!yaAbierta) {
+                boton.innerHTML = iconoOriginal_;
+                boton.disabled = false;
+            }
         }
         actualizarBadge_();
     });
