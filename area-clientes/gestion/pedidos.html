@@ -161,6 +161,7 @@
                 <div id="tablaPedidos" class="tabla-scroll tabla-adaptativa">
                 <table>
                     <thead><tr>
+                        <th></th>
                         <th data-campo="id">ID <span class="icono-orden">▾</span></th>
                         <th data-campo="clienteNombre">Cliente <span class="icono-orden">▾</span></th>
                         <th data-campo="comercialNombre">Comercial <span class="icono-orden">▾</span></th>
@@ -173,7 +174,6 @@
                         <th data-campo="factura">Factura <span class="icono-orden">▾</span></th>
                         <th>Equipo (por fase)</th>
                         <th data-campo="actualizado_en">Última edición <span class="icono-orden">▾</span></th>
-                        <th></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
                 </table>
@@ -377,6 +377,83 @@
         }
     }
 
+    // Compartido entre el botón "Pasar a «...»" de la modal de detalle
+    // y la acción "Cambiar de estado" del menú de tres puntos de la
+    // tabla — misma lógica, se pueda disparar desde cualquiera de los
+    // dos sitios. Nunca decide por su cuenta a qué estado se puede
+    // pasar (eso ya lo filtra TRANSICION_POR_ROL_ en cada sitio que la
+    // llama): solo ejecuta la transición ya elegida.
+    async function avanzarEstadoPedido_(p, nuevoEstado) {
+        const { error: errorEstado } = await cliente.from('propuestas_pedido').update({ estado: nuevoEstado }).eq('id', p.id);
+        if (errorEstado) return { ok: false, error: errorEstado.message };
+
+        const estadoAnterior = p.estado;
+        p.estado = nuevoEstado;
+        if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
+        p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
+        // Refleja también, igual que hace el trigger en la BBDD, quién
+        // hizo ESTA transición concreta (no solo "última edición").
+        const miNombre_ = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : null;
+        if (miNombre_) {
+            if (estadoAnterior === 'recibida' && nuevoEstado === 'en_preparacion') p.confirmadoPorNombre = miNombre_;
+            else if (estadoAnterior === 'en_preparacion' && nuevoEstado === 'lista_para_enviar') p.preparadoPorNombre = miNombre_;
+            else if (estadoAnterior === 'lista_para_enviar' && nuevoEstado === 'en_reparto') p.cerradoPorNombre = miNombre_;
+            else if (estadoAnterior === 'en_reparto' && nuevoEstado === 'entregada') p.entregadoPorNombre = miNombre_;
+        }
+        await marcarEditadoPorMi_(p);
+        repintar_();
+
+        // Aviso por correo (Fase 6) — al cliente en en_reparto/entregada,
+        // a almacén/administrador en en_preparacion, a oficina/
+        // administrador en lista_para_enviar. Nunca bloquea ni deshace
+        // el cambio de estado si falla, solo se registra para depurar.
+        if (['en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada'].includes(nuevoEstado)) {
+            fetch(window.SUPABASE_URL + '/functions/v1/notificar-cambio-estado', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                body: JSON.stringify({ propuesta_id: p.id, tipo: nuevoEstado }),
+            }).then(function (r) { return r.json(); }).then(function (json) {
+                if (!json.success) console.warn('Aviso de "' + nuevoEstado + '" no enviado:', json.error || json);
+            }).catch(function (e) { console.warn('Error de red al avisar de "' + nuevoEstado + '":', e); });
+        }
+        return { ok: true };
+    }
+
+    // Compartidas entre los botones de la modal de detalle y las
+    // mismas acciones en el menú de tres puntos de la tabla.
+    async function descargarPdfPedido_(p) {
+        try {
+            const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
+            doc.save('pedido-' + p.id.slice(0, 8) + '.pdf');
+            return { ok: true };
+        } catch (e) {
+            return { ok: false, error: e && e.message };
+        }
+    }
+
+    async function compartirPdfPedido_(p) {
+        try {
+            const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
+            const blob = doc.output('blob');
+            const archivo = new File([blob], 'pedido-' + p.id.slice(0, 8) + '.pdf', { type: 'application/pdf' });
+            if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+                await navigator.share({
+                    files: [archivo],
+                    title: 'Pedido ' + p.id.slice(0, 8),
+                    text: 'Pedido de ' + (p.clienteEmpresa || p.clienteNombre),
+                });
+                return { ok: true };
+            }
+            doc.save('pedido-' + p.id.slice(0, 8) + '.pdf');
+            return { ok: true, descargadoEnVezDeCompartir: true };
+        } catch (e) {
+            // El usuario cancelando el diálogo de compartir también
+            // dispara un error ("AbortError") — no es un fallo real.
+            if (e && e.name === 'AbortError') return { ok: true };
+            return { ok: false, error: e && e.message };
+        }
+    }
+
     const pedidos_ = pedidosBrutos.map(function (p) {
         const clienteInfo = desenvolver_(p.clientes) || {};
         const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
@@ -422,6 +499,11 @@
     let ordenCampo_ = null;
     let ordenAsc_ = true;
     const cuerpo = document.getElementById('cuerpoTabla');
+    document.addEventListener('click', function (ev) {
+        if (!ev.target.closest('.celda-menu-fila')) {
+            cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+        }
+    });
     const filtroInput = document.getElementById('filtroPedidos');
     const estadoSelect = document.getElementById('filtroEstado');
     const chipFiltroCliente = document.getElementById('chipFiltroCliente');
@@ -517,7 +599,21 @@
         const fila = document.createElement('tr');
         const sinLeer = notificaciones.pedidosSinLeer.has(p.id);
         if (sinLeer) fila.classList.add('fila-con-aviso');
+        const siguienteEstadoFila = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
         fila.innerHTML =
+            '<td class="celda-menu-fila">' +
+                '<button type="button" class="menu-fila-boton" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
+                '<div class="menu-fila-panel">' +
+                    '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">Ver detalle</button>' +
+                    '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">Descargar PDF</button>' +
+                    (window.navigator && typeof window.navigator.share === 'function'
+                        ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">Compartir</button>'
+                        : '') +
+                    (siguienteEstadoFila
+                        ? '<button type="button" class="boton-fila boton-cambiar-estado" data-id="' + p.id + '" data-siguiente="' + siguienteEstadoFila + '">Pasar a «' + ESTADOS_LABEL_[siguienteEstadoFila] + '»</button>'
+                        : '') +
+                '</div>' +
+            '</td>' +
             '<td title="' + p.id + '" style="font-family:monospace; font-size:0.78rem;">' + p.id.slice(0, 8) + (sinLeer ? '<span class="insignia-sin-leer" title="Tiene un aviso sin leer"></span>' : '') + '</td>' +
             '<td>' + escapar_(p.clienteNombre) + (p.clienteEmpresa ? ' <span style="color:var(--muted);">(' + escapar_(p.clienteEmpresa) + ')</span>' : '') + '</td>' +
             '<td>' + escapar_(p.comercialNombre) + '</td>' +
@@ -534,9 +630,7 @@
                 'Cerrado: ' + escapar_(p.cerradoPorNombre) + '<br>' +
                 'Entregado: ' + escapar_(p.entregadoPorNombre) +
             '</td>' +
-            '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>' +
-            '<td><button type="button" class="boton-fila" data-id="' + p.id + '">Ver detalle</button></td>';
-        fila.querySelector('button').addEventListener('click', function () { abrirModal_(p.id); });
+            '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>';
         return fila;
     }
 
@@ -580,6 +674,64 @@
     estadoSelect.addEventListener('change', function () {
         filtroEstado_ = estadoSelect.value;
         repintar_();
+    });
+
+    // ── Menú de acciones (⋮) de cada fila ────────────────────────────
+    cuerpo.addEventListener('click', async function (ev) {
+        const botonMenuFila = ev.target.closest('.menu-fila-boton');
+        if (botonMenuFila) {
+            ev.stopPropagation();
+            const panel = botonMenuFila.nextElementSibling;
+            const yaAbierto = panel.classList.contains('menu-fila-panel--abierto');
+            cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+            if (!yaAbierto) panel.classList.add('menu-fila-panel--abierto');
+            return;
+        }
+        // Cualquier otro clic (una acción del propio menú incluida)
+        // cierra el que estuviera abierto.
+        cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+
+        const botonVerDetalle = ev.target.closest('button.boton-ver-detalle');
+        if (botonVerDetalle) { abrirModal_(botonVerDetalle.dataset.id); return; }
+
+        const botonDescargar = ev.target.closest('button.boton-descargar-pdf');
+        if (botonDescargar) {
+            botonDescargar.disabled = true;
+            const resultadoPdf = await descargarPdfPedido_(pedidos_.find(function (x) { return x.id === botonDescargar.dataset.id; }));
+            botonDescargar.disabled = false;
+            if (!resultadoPdf.ok) {
+                avisoError.textContent = 'No se ha podido generar el PDF: ' + resultadoPdf.error;
+                avisoError.classList.add('activo');
+            }
+            return;
+        }
+
+        const botonCompartir = ev.target.closest('button.boton-compartir-pdf');
+        if (botonCompartir) {
+            botonCompartir.disabled = true;
+            const resultadoCompartir = await compartirPdfPedido_(pedidos_.find(function (x) { return x.id === botonCompartir.dataset.id; }));
+            botonCompartir.disabled = false;
+            if (!resultadoCompartir.ok) {
+                avisoError.textContent = 'No se ha podido compartir el PDF: ' + resultadoCompartir.error;
+                avisoError.classList.add('activo');
+            } else if (resultadoCompartir.descargadoEnVezDeCompartir) {
+                avisoError.classList.remove('activo');
+            }
+            return;
+        }
+
+        const botonCambiarEstado = ev.target.closest('button.boton-cambiar-estado');
+        if (botonCambiarEstado) {
+            botonCambiarEstado.disabled = true;
+            const p = pedidos_.find(function (x) { return x.id === botonCambiarEstado.dataset.id; });
+            const resultadoAvance = await avanzarEstadoPedido_(p, botonCambiarEstado.dataset.siguiente);
+            if (!resultadoAvance.ok) {
+                botonCambiarEstado.disabled = false;
+                avisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
+                avisoError.classList.add('activo');
+            }
+            return;
+        }
     });
 
     // ── Modal de detalle / gestión ──────────────────────────────────
@@ -906,11 +1058,9 @@
         document.getElementById('botonDescargarPdf').addEventListener('click', async function () {
             const boton = this;
             boton.disabled = true;
-            try {
-                const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
-                doc.save('pedido-' + p.id.slice(0, 8) + '.pdf');
-            } catch (e) {
-                modalAvisoError.textContent = 'No se ha podido generar el PDF: ' + (e && e.message);
+            const resultadoPdf = await descargarPdfPedido_(p);
+            if (!resultadoPdf.ok) {
+                modalAvisoError.textContent = 'No se ha podido generar el PDF: ' + resultadoPdf.error;
                 modalAvisoError.classList.add('activo');
             }
             boton.disabled = false;
@@ -921,28 +1071,13 @@
             botonCompartir.addEventListener('click', async function () {
                 const boton = this;
                 boton.disabled = true;
-                try {
-                    const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
-                    const blob = doc.output('blob');
-                    const archivo = new File([blob], 'pedido-' + p.id.slice(0, 8) + '.pdf', { type: 'application/pdf' });
-                    if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-                        await navigator.share({
-                            files: [archivo],
-                            title: 'Pedido ' + p.id.slice(0, 8),
-                            text: 'Pedido de ' + (p.clienteEmpresa || p.clienteNombre),
-                        });
-                    } else {
-                        doc.save('pedido-' + p.id.slice(0, 8) + '.pdf');
-                        modalAvisoOk.textContent = 'Este dispositivo no permite compartir archivos directamente — se ha descargado el PDF para que lo adjuntes a mano.';
-                        modalAvisoOk.classList.add('activo');
-                    }
-                } catch (e) {
-                    // El usuario cancelando el diálogo de compartir también
-                    // dispara un error ("AbortError") — no es un fallo real.
-                    if (e && e.name !== 'AbortError') {
-                        modalAvisoError.textContent = 'No se ha podido compartir el PDF: ' + (e && e.message);
-                        modalAvisoError.classList.add('activo');
-                    }
+                const resultadoCompartir = await compartirPdfPedido_(p);
+                if (!resultadoCompartir.ok) {
+                    modalAvisoError.textContent = 'No se ha podido compartir el PDF: ' + resultadoCompartir.error;
+                    modalAvisoError.classList.add('activo');
+                } else if (resultadoCompartir.descargadoEnVezDeCompartir) {
+                    modalAvisoOk.textContent = 'Este dispositivo no permite compartir archivos directamente — se ha descargado el PDF para que lo adjuntes a mano.';
+                    modalAvisoOk.classList.add('activo');
                 }
                 boton.disabled = false;
             });
@@ -1022,45 +1157,14 @@
                 const nuevoEstado = botonAvanzar.dataset.siguiente;
                 botonAvanzar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const { error: errorEstado } = await cliente.from('propuestas_pedido').update({ estado: nuevoEstado }).eq('id', p.id);
+                const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado);
                 botonAvanzar.disabled = false;
-                if (errorEstado) {
-                    modalAvisoError.textContent = 'No se ha podido cambiar el estado: ' + errorEstado.message;
+                if (!resultadoAvance.ok) {
+                    modalAvisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                const estadoAnterior = p.estado;
-                p.estado = nuevoEstado;
-                if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
-                p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
-                // Refleja también, igual que hace el trigger en la BBDD,
-                // quién hizo ESTA transición concreta (no solo "última
-                // edición").
-                const miNombre_ = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : null;
-                if (miNombre_) {
-                    if (estadoAnterior === 'recibida' && nuevoEstado === 'en_preparacion') p.confirmadoPorNombre = miNombre_;
-                    else if (estadoAnterior === 'en_preparacion' && nuevoEstado === 'lista_para_enviar') p.preparadoPorNombre = miNombre_;
-                    else if (estadoAnterior === 'lista_para_enviar' && nuevoEstado === 'en_reparto') p.cerradoPorNombre = miNombre_;
-                    else if (estadoAnterior === 'en_reparto' && nuevoEstado === 'entregada') p.entregadoPorNombre = miNombre_;
-                }
-                await marcarEditadoPorMi_(p);
-                repintar_();
                 pintarModal_(p);
-
-                // Aviso por correo (Fase 6) — al cliente en en_reparto/
-                // entregada, a almacén/administrador en en_preparacion, a
-                // oficina/administrador en lista_para_enviar. Nunca
-                // bloquea ni deshace el cambio de estado si falla, solo
-                // se registra para depurar.
-                if (['en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada'].includes(nuevoEstado)) {
-                    fetch(window.SUPABASE_URL + '/functions/v1/notificar-cambio-estado', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
-                        body: JSON.stringify({ propuesta_id: p.id, tipo: nuevoEstado }),
-                    }).then(function (r) { return r.json(); }).then(function (json) {
-                        if (!json.success) console.warn('Aviso de "' + nuevoEstado + '" no enviado:', json.error || json);
-                    }).catch(function (e) { console.warn('Error de red al avisar de "' + nuevoEstado + '":', e); });
-                }
             });
         }
     }
