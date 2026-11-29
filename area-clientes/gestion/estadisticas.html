@@ -69,6 +69,7 @@
                             <th>Cerrados</th>
                             <th>Entregados</th>
                             <th>Total</th>
+                            <th>Ventas € (aprox.)</th>
                             <th style="width:30%;"></th>
                         </tr></thead>
                         <tbody id="cuerpoTablaMeses"></tbody>
@@ -85,6 +86,7 @@
                             <th>Cerrados</th>
                             <th>Entregados</th>
                             <th>Total</th>
+                            <th>Ventas € (aprox.)</th>
                         </tr></thead>
                         <tbody id="cuerpoTablaAnios"></tbody>
                     </table>
@@ -132,7 +134,7 @@
     // administrador todo lo que no sea borrador) ──────────────────────
     const { data: propuestasBrutas, error } = await cliente
         .from('propuestas_pedido')
-        .select('confirmado_por, confirmado_en, preparado_por, preparado_en, cerrado_por, cerrado_en, entregado_por, entregado_en, estado')
+        .select('id, confirmado_por, confirmado_en, preparado_por, preparado_en, cerrado_por, cerrado_en, entregado_por, entregado_en, estado')
         .neq('estado', 'borrador');
 
     if (error) {
@@ -141,6 +143,26 @@
         avisoError.classList.add('activo');
         return;
     }
+
+    // ── Volumen de ventas € — aproximado: suma de cantidad×precio_unitario
+    // de las líneas de cada pedido confirmado (cuando el pedido pasa de
+    // "recibida" a "en_preparacion", momento en que se fija
+    // "confirmado_por"/"confirmado_en" — es el punto en que se considera
+    // una venta ya cerrada, igual que ya se usa ese mismo evento para
+    // contar "confirmados" más abajo). Una única consulta a las líneas de
+    // TODOS los pedidos no-borrador — la RLS de "propuesta_pedido_lineas"
+    // ya limita exactamente igual que la de "propuestas_pedido" según el
+    // rol (comercial sus clientes, almacén/oficina/administrador todo).
+    const { data: lineasBrutas } = await cliente
+        .from('propuesta_pedido_lineas')
+        .select('propuesta_id, cantidad, precio_unitario');
+
+    const totalPorPedido_ = {};
+    (lineasBrutas || []).forEach(function (l) {
+        const importe = Number(l.cantidad || 0) * Number(l.precio_unitario || 0);
+        totalPorPedido_[l.propuesta_id] = (totalPorPedido_[l.propuesta_id] || 0) + importe;
+    });
+    propuestasBrutas.forEach(function (p) { p.totalPedido = totalPorPedido_[p.id] || 0; });
 
     // ── Selector de usuario — solo administrador ve a todos (sin
     // limitaciones); el resto de roles solo se ve a sí mismo (sin
@@ -172,12 +194,18 @@
         return nombres[Number(mes) - 1] + ' ' + anio;
     }
 
+    function filaVacia_() { return { confirmados: 0, preparados: 0, cerrados: 0, entregados: 0, ventas: 0 }; }
+
     function calcularEstadisticas_(userId) {
         const porMes = {};
         const porAnio = {};
         function sumar(bucket, clave, campo) {
-            if (!bucket[clave]) bucket[clave] = { confirmados: 0, preparados: 0, cerrados: 0, entregados: 0 };
+            if (!bucket[clave]) bucket[clave] = filaVacia_();
             bucket[clave][campo]++;
+        }
+        function sumarVentas(bucket, clave, importe) {
+            if (!bucket[clave]) bucket[clave] = filaVacia_();
+            bucket[clave].ventas += importe;
         }
         const FASES = [
             ['confirmado_por', 'confirmado_en', 'confirmados'],
@@ -196,11 +224,22 @@
                     sumar(porAnio, anio, campoContador);
                 }
             });
+            // Volumen de ventas €: se cuenta en el mes/año en que el
+            // pedido se confirmó (ver comentario más arriba), atribuido
+            // a quien lo confirmó.
+            if (p.confirmado_por === userId && p.confirmado_en) {
+                const fecha = p.confirmado_en;
+                sumarVentas(porMes, fecha.slice(0, 7), p.totalPedido);
+                sumarVentas(porAnio, fecha.slice(0, 4), p.totalPedido);
+            }
         });
         return { porMes: porMes, porAnio: porAnio };
     }
 
     function totalFila_(fila) { return fila.confirmados + fila.preparados + fila.cerrados + fila.entregados; }
+    function formatearEuros_(valor) {
+        return (valor || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+    }
 
     function pintarEstadisticas_(userId) {
         const { porMes, porAnio } = calcularEstadisticas_(userId);
@@ -208,14 +247,18 @@
         const ahora = new Date();
         const claveMesActual = ahora.toISOString().slice(0, 7);
         const claveAnioActual = String(ahora.getFullYear());
-        const filaMesActual = porMes[claveMesActual] || { confirmados: 0, preparados: 0, cerrados: 0, entregados: 0 };
-        const filaAnioActual = porAnio[claveAnioActual] || { confirmados: 0, preparados: 0, cerrados: 0, entregados: 0 };
+        const filaMesActual = porMes[claveMesActual] || filaVacia_();
+        const filaAnioActual = porAnio[claveAnioActual] || filaVacia_();
         const totalHistorico = Object.values(porAnio).reduce(function (acc, f) { return acc + totalFila_(f); }, 0);
+        const ventasHistorico = Object.values(porAnio).reduce(function (acc, f) { return acc + f.ventas; }, 0);
 
         document.getElementById('tarjetasResumen').innerHTML =
             '<div class="tarjeta-resumen"><div class="tarjeta-resumen__numero">' + totalFila_(filaMesActual) + '</div><div class="tarjeta-resumen__etiqueta">Este mes</div></div>' +
             '<div class="tarjeta-resumen"><div class="tarjeta-resumen__numero">' + totalFila_(filaAnioActual) + '</div><div class="tarjeta-resumen__etiqueta">Este año</div></div>' +
-            '<div class="tarjeta-resumen"><div class="tarjeta-resumen__numero">' + totalHistorico + '</div><div class="tarjeta-resumen__etiqueta">Total histórico</div></div>';
+            '<div class="tarjeta-resumen"><div class="tarjeta-resumen__numero">' + totalHistorico + '</div><div class="tarjeta-resumen__etiqueta">Total histórico</div></div>' +
+            '<div class="tarjeta-resumen"><div class="tarjeta-resumen__numero">' + formatearEuros_(filaMesActual.ventas) + '</div><div class="tarjeta-resumen__etiqueta">Ventas € este mes (aprox.)</div></div>' +
+            '<div class="tarjeta-resumen"><div class="tarjeta-resumen__numero">' + formatearEuros_(filaAnioActual.ventas) + '</div><div class="tarjeta-resumen__etiqueta">Ventas € este año (aprox.)</div></div>' +
+            '<div class="tarjeta-resumen"><div class="tarjeta-resumen__numero">' + formatearEuros_(ventasHistorico) + '</div><div class="tarjeta-resumen__etiqueta">Ventas € total histórico (aprox.)</div></div>';
 
         // Últimos 12 meses, de más reciente a más antiguo — siempre se
         // muestran todos aunque estén a 0, para ver la evolución real.
@@ -224,10 +267,10 @@
             const f = new Date(ahora.getFullYear(), ahora.getMonth() - i, 1);
             clavesMeses.push(f.toISOString().slice(0, 7));
         }
-        const maxMes = Math.max(1, ...clavesMeses.map(function (c) { return totalFila_(porMes[c] || { confirmados: 0, preparados: 0, cerrados: 0, entregados: 0 }); }));
+        const maxMes = Math.max(1, ...clavesMeses.map(function (c) { return totalFila_(porMes[c] || filaVacia_()); }));
 
         document.getElementById('cuerpoTablaMeses').innerHTML = clavesMeses.map(function (clave) {
-            const f = porMes[clave] || { confirmados: 0, preparados: 0, cerrados: 0, entregados: 0 };
+            const f = porMes[clave] || filaVacia_();
             const total = totalFila_(f);
             const pct = Math.round((total / maxMes) * 100);
             return '<tr>' +
@@ -237,13 +280,14 @@
                 '<td>' + f.cerrados + '</td>' +
                 '<td>' + f.entregados + '</td>' +
                 '<td><strong>' + total + '</strong></td>' +
+                '<td>' + formatearEuros_(f.ventas) + '</td>' +
                 '<td><div class="barra-mes"><div class="barra-mes__pista"><div class="barra-mes__relleno" style="width:' + pct + '%;"></div></div></div></td>' +
                 '</tr>';
         }).join('');
 
         const aniosOrdenados = Object.keys(porAnio).sort().reverse();
         document.getElementById('cuerpoTablaAnios').innerHTML = (aniosOrdenados.length ? aniosOrdenados : [claveAnioActual]).map(function (anio) {
-            const f = porAnio[anio] || { confirmados: 0, preparados: 0, cerrados: 0, entregados: 0 };
+            const f = porAnio[anio] || filaVacia_();
             return '<tr>' +
                 '<td>' + anio + '</td>' +
                 '<td>' + f.confirmados + '</td>' +
@@ -251,6 +295,7 @@
                 '<td>' + f.cerrados + '</td>' +
                 '<td>' + f.entregados + '</td>' +
                 '<td><strong>' + totalFila_(f) + '</strong></td>' +
+                '<td>' + formatearEuros_(f.ventas) + '</td>' +
                 '</tr>';
         }).join('');
     }
