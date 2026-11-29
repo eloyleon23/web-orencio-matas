@@ -14,7 +14,11 @@
     .tarjeta-pedido {
         background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
         padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--sombra);
+        transition: border-color 0.3s ease, box-shadow 0.3s ease;
     }
+    /* Llegado desde un aviso de la campana (?pedido=<id>) — breve
+       resalte para que se note cuál es, sin quedarse así para siempre. */
+    .tarjeta-pedido--destacada { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.25); }
     .tarjeta-pedido__cabecera {
         display: flex; align-items: center; justify-content: space-between; gap: 10px;
         flex-wrap: wrap; cursor: pointer;
@@ -88,6 +92,7 @@
 <script src="assets/entorno.js"></script>
 <script src="assets/supabase-client.js"></script>
 <script src="assets/chat.js"></script>
+<script src="assets/notificaciones.js"></script>
 <script src="assets/propuesta-cliente.js"></script>
 <script>
 (async function () {
@@ -99,6 +104,7 @@
     const avisoError = document.getElementById('avisoError');
     const avisoOk = document.getElementById('avisoOk');
     window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
+    window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {
         await cliente.auth.signOut();
@@ -138,6 +144,7 @@
         const esBorrador = p.estado === 'borrador';
         const tarjeta = document.createElement('div');
         tarjeta.className = 'tarjeta-pedido';
+        tarjeta.dataset.id = p.id;
         tarjeta.innerHTML =
             '<div class="tarjeta-pedido__cabecera">' +
                 '<div>' +
@@ -247,6 +254,20 @@
 
         lista.appendChild(tarjeta);
     });
+
+    // Llegado desde un aviso de la campana de notificaciones
+    // (?pedido=<id>) — abre y resalta directamente ese pedido, en vez
+    // de dejar que lo busque a mano entre toda su lista.
+    const pedidoDestacado = new URLSearchParams(window.location.search).get('pedido');
+    if (pedidoDestacado) {
+        const tarjetaDestacada = lista.querySelector('.tarjeta-pedido[data-id="' + pedidoDestacado + '"]');
+        if (tarjetaDestacada) {
+            tarjetaDestacada.querySelector('.tarjeta-pedido__cabecera').click();
+            tarjetaDestacada.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            tarjetaDestacada.classList.add('tarjeta-pedido--destacada');
+            setTimeout(function () { tarjetaDestacada.classList.remove('tarjeta-pedido--destacada'); }, 3000);
+        }
+    }
 })();
 </script>
 </body>

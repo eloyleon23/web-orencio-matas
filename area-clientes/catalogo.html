@@ -740,6 +740,7 @@
 <script src="assets/entorno.js"></script>
 <script src="assets/supabase-client.js"></script>
 <script src="assets/chat.js"></script>
+<script src="assets/notificaciones.js"></script>
 <script src="assets/propuesta-cliente.js"></script>
 <script>
 // URL del mismo Apps Script que usa el sitio público — ver index.html
@@ -1475,6 +1476,11 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         // Fase 9: chat con el comercial — tampoco en simulación ("solo
         // visualización, no se puede actuar en nombre del cliente").
         window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
+        // Fase 11: campana de notificaciones (cambios de estado de sus
+        // pedidos + mensajes de chat) — mismo motivo, nunca en
+        // simulación (marcar un aviso como leído sí sería actuar en
+        // nombre del cliente).
+        window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
     }
 
     const { data: datosCliente, error: errorCliente } = await cliente
