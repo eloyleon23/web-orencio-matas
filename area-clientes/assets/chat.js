@@ -33,6 +33,17 @@ const DURACION_MAXIMA_AUDIO_MS_ = 120000; // 2 minutos — corta sola la grabaci
 const ICONO_CAMARA_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>';
 const ICONO_MICROFONO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>';
 const ICONO_DETENER_ = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>';
+// Misma burbuja que el botón flotante de chat — como distintivo
+// superpuesto al logo en la cabecera de la modal.
+const ICONO_BURBUJA_CHAT_ = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
+
+// Ruta del logo sin texto, calculada a partir de dónde está ESTE
+// script (siempre "assets/logo-icono.png" junto a él) — no a partir de
+// la página que lo carga, que puede estar a distinta profundidad
+// (area-clientes/*.html vs. area-clientes/gestion/*.html) y haría que
+// una misma ruta relativa se resolviera distinto según desde dónde se
+// abra el chat.
+const RUTA_LOGO_CHAT_ = (document.currentScript ? document.currentScript.src.replace(/[^/]*$/, '') : 'assets/') + 'logo-icono.png';
 
 // "alAbrirse" (opcional) se llama en cuanto la modal ya es visible en
 // pantalla — antes de empezar a cargar los mensajes, que es lo que
@@ -62,7 +73,13 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     overlay.innerHTML =
         '<div class="modal-chat">' +
             '<div class="modal-chat__cabecera">' +
-                '<h2>Chat' + (nombreCliente ? ' — ' + escapar_(nombreCliente) : '') + '</h2>' +
+                '<div class="modal-chat__cabecera-marca">' +
+                    '<span class="modal-chat__cabecera-icono">' +
+                        '<img src="' + RUTA_LOGO_CHAT_ + '" alt="">' +
+                        '<span class="modal-chat__cabecera-icono-burbuja">' + ICONO_BURBUJA_CHAT_ + '</span>' +
+                    '</span>' +
+                    (nombreCliente ? '<h2>' + escapar_(nombreCliente) + '</h2>' : '') +
+                '</div>' +
                 '<button type="button" class="modal-notificaciones__cerrar" id="botonCerrarChat" aria-label="Cerrar">✕</button>' +
             '</div>' +
             '<div class="modal-chat__mensajes" id="chatMensajes"><div class="modal-chat__cargando"><span class="cargando-spinner cargando-spinner--oscuro"></span>Cargando mensajes…</div></div>' +
