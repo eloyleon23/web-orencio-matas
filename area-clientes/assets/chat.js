@@ -21,7 +21,7 @@ function conTiempoLimite_(promesa, ms, mensaje) {
     return Promise.race([promesa, limite]).finally(function () { clearTimeout(temporizador); });
 }
 
-const EMOJIS_RESPUESTA_RAPIDA_ = ['👍', '❤️', '😂', '😮', '👏', '✅'];
+const EMOJIS_RESPUESTA_RAPIDA_ = ['👍', '❤️', '😂', '😮', '👏', '✅', '🙏', '🎉', '🔥', '👌', '😍', '🤔', '😢', '😡', '👀', '💯'];
 const TAMANO_MAXIMO_IMAGEN_ = 5 * 1024 * 1024;
 const MIME_IMAGEN_PERMITIDOS_ = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const TAMANO_MAXIMO_AUDIO_ = 8 * 1024 * 1024;
@@ -74,6 +74,14 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     const botonImagen = document.getElementById('chatBotonImagen');
     const archivoImagenInput = document.getElementById('chatArchivoImagen');
     const botonAudio = document.getElementById('chatBotonAudio');
+
+    // Cierra cualquier selector de emoticonos abierto al tocar fuera
+    // de él — se añade una sola vez (contenedorMensajes no se
+    // sustituye entero en cada render, solo su innerHTML).
+    contenedorMensajes.addEventListener('click', function (ev) {
+        if (ev.target.closest('.mensaje-chat__reacciones')) return;
+        contenedorMensajes.querySelectorAll('.selector-reaccion').forEach(function (s) { s.hidden = true; });
+    });
 
     // Si se cierra la modal a media grabación, se para y se descarta
     // (nunca se envía sola) — sobre todo para soltar el micrófono, que
@@ -219,15 +227,22 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                     );
                 }
 
+                // Un único botón "😊" abre un selector propio con la
+                // rejilla de emoticonos — siempre el mismo
+                // comportamiento en cualquier dispositivo, en vez de
+                // depender del teclado de emoticonos (que varía de un
+                // móvil a otro y no existe igual en escritorio).
                 const reaccionesHtml = eliminado ? '' : (
                     '<div class="mensaje-chat__reacciones">' +
-                        EMOJIS_RESPUESTA_RAPIDA_.map(function (emoji) {
-                            return '<button type="button" class="boton-reaccion-rapida" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(textoCitable) + '" title="Responder con ' + emoji + '">' + emoji + '</button>';
-                        }).join('') +
-                        '<button type="button" class="boton-reaccion-rapida boton-reaccion-otro" data-id="' + m.id + '" title="Elegir otro emoticono">➕</button>' +
-                        '<form class="form-reaccion-otro" data-id="' + m.id + '" hidden>' +
-                            '<input type="text" class="input-reaccion-otro" maxlength="8" placeholder="😊" autocomplete="off">' +
-                        '</form>' +
+                        '<button type="button" class="boton-reaccion-abrir" data-id="' + m.id + '" title="Reaccionar con un emoticono">😊</button>' +
+                        '<div class="selector-reaccion" data-id="' + m.id + '" hidden>' +
+                            EMOJIS_RESPUESTA_RAPIDA_.map(function (emoji) {
+                                return '<button type="button" class="boton-reaccion-rapida" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(textoCitable) + '" title="Responder con ' + emoji + '">' + emoji + '</button>';
+                            }).join('') +
+                            '<form class="form-reaccion-otro" data-id="' + m.id + '">' +
+                                '<input type="text" class="input-reaccion-otro" maxlength="8" placeholder="Otro…" autocomplete="off">' +
+                            '</form>' +
+                        '</div>' +
                     '</div>'
                 );
 
@@ -285,23 +300,25 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 textoInput.focus();
             });
         });
-        contenedorMensajes.querySelectorAll('.boton-reaccion-rapida:not(.boton-reaccion-otro)').forEach(function (boton) {
+        contenedorMensajes.querySelectorAll('.boton-reaccion-rapida').forEach(function (boton) {
             boton.addEventListener('click', function () {
                 if (boton.disabled) return;
                 boton.disabled = true;
                 enviarMensaje_(boton.textContent, boton.dataset.id);
             });
         });
-        // Botón "➕" — abre un campo de texto donde se puede pegar o
-        // escribir cualquier emoticono del teclado del dispositivo
-        // (en móvil cambia solo al abrir el panel de emojis; en
-        // escritorio funciona el atajo del sistema), en vez de limitarse
-        // a los seis de respuesta rápida.
-        contenedorMensajes.querySelectorAll('.boton-reaccion-otro').forEach(function (boton) {
-            boton.addEventListener('click', function () {
-                const formulario = boton.nextElementSibling;
-                formulario.hidden = !formulario.hidden;
-                if (!formulario.hidden) formulario.querySelector('input').focus();
+        // Botón "😊" de cada mensaje — abre/cierra su selector de
+        // emoticonos (solo uno abierto a la vez). Siempre el mismo
+        // botón y la misma rejilla en cualquier dispositivo, en vez de
+        // depender del teclado de emoticonos del móvil o del atajo de
+        // escritorio, que no son iguales entre sí.
+        contenedorMensajes.querySelectorAll('.boton-reaccion-abrir').forEach(function (boton) {
+            boton.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                const selector = boton.nextElementSibling;
+                const yaAbierto = !selector.hidden;
+                contenedorMensajes.querySelectorAll('.selector-reaccion').forEach(function (s) { s.hidden = true; });
+                selector.hidden = yaAbierto;
             });
         });
         contenedorMensajes.querySelectorAll('.form-reaccion-otro').forEach(function (formularioReaccion) {
