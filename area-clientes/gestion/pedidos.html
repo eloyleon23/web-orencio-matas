@@ -61,6 +61,14 @@
     }
     .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
     .campo-editor-manual input { width: auto; flex: 1; min-width: 200px; margin: 0; }
+
+    .bloque-nota-interna {
+        margin-top: 14px; padding: 10px; border-radius: 8px; background: #fff7ed; border: 1px solid #fed7aa;
+        display: flex; flex-direction: column; gap: 6px;
+    }
+    .bloque-nota-interna label { font-size: 0.8rem; font-weight: 700; color: #9a3412; }
+    .bloque-nota-interna textarea { margin: 0; resize: vertical; }
+    .bloque-nota-interna button { width: auto; margin: 0; align-self: flex-end; }
     .modal-pedido-gestion__acciones { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
     .modal-pedido-gestion__acciones button, .modal-pedido-gestion__acciones a {
         width: auto; padding: 10px 18px; font-size: 0.88rem; min-height: 38px;
@@ -197,6 +205,15 @@
                         <option value="en_reparto">En reparto</option>
                         <option value="entregada">Entregada</option>
                     </select>
+                    <select id="filtroComercial" style="width:auto; display:none;">
+                        <option value="">Todos los comerciales</option>
+                    </select>
+                    <div class="tabla-herramientas__fechas">
+                        <label for="filtroFechaDesde" style="margin:0; font-size:0.78rem; color:var(--muted);">Desde</label>
+                        <input type="date" id="filtroFechaDesde" style="width:auto;">
+                        <label for="filtroFechaHasta" style="margin:0; font-size:0.78rem; color:var(--muted);">Hasta</label>
+                        <input type="date" id="filtroFechaHasta" style="width:auto;">
+                    </div>
                     <div class="tabla-herramientas__tamano">
                         <label for="tamanoPagina" style="margin:0;">Por página</label>
                         <select id="tamanoPagina">
@@ -206,6 +223,7 @@
                             <option value="100">100</option>
                         </select>
                     </div>
+                    <button type="button" class="boton-secundario" id="botonExportarCsv" style="width:auto; margin:0;">Exportar CSV</button>
                     <button type="button" class="boton-recargar-tabla" id="botonRecargarPedidos" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
                 </div>
 
@@ -552,8 +570,8 @@
         const { data: pedidosBrutos, error } = await cliente
             .from('propuestas_pedido')
             .select(
-                'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, ' +
-                'clientes(empresa, crm_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
+                'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, ' +
+                'clientes(empresa, crm_id, comercial_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
                 'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
                 'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
                 'preparador:profiles!propuestas_pedido_preparado_por_fkey(nombre, apellidos), ' +
@@ -587,6 +605,7 @@
                 transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
                 albaran: p.albaran || '', factura: p.factura || '', bultos: p.bultos || null,
                 fecha_estimada_entrega: p.fecha_estimada_entrega || '',
+                comentarioInterno: p.comentario_interno || '',
                 lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
                 fechaInicio: fechaInicio,
                 clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
@@ -594,6 +613,7 @@
                 clienteEmpresa: clienteInfo.empresa || '',
                 clienteCrm: clienteInfo.crm_id || '',
                 clienteDireccion: [clienteInfo.direccion_calle, [clienteInfo.direccion_cp, clienteInfo.direccion_poblacion].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+                comercialId: clienteInfo.comercial_id || '',
                 comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
                 editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
                 confirmadoPorNombre: [perfilConfirmador.nombre, perfilConfirmador.apellidos].filter(Boolean).join(' ') || '—',
@@ -622,8 +642,37 @@
     }
     const pedidos_ = cargaInicial_.datos;
 
+    // Filtro por comercial — solo tiene sentido para quien ve pedidos
+    // de varios comerciales a la vez (comercial ya solo ve, por RLS,
+    // los suyos). Se rellena con los comerciales que de verdad
+    // aparecen en la lista cargada, no con un catálogo aparte.
+    if (rol !== 'comercial') {
+        const comercialesEnLista_ = [];
+        const vistos_ = {};
+        pedidos_.forEach(function (p) {
+            if (p.comercialId && !vistos_[p.comercialId]) {
+                vistos_[p.comercialId] = true;
+                comercialesEnLista_.push({ id: p.comercialId, nombre: p.comercialNombre });
+            }
+        });
+        comercialesEnLista_.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+        if (comercialesEnLista_.length) {
+            const comercialSelectEl = document.getElementById('filtroComercial');
+            comercialSelectEl.style.display = '';
+            comercialesEnLista_.forEach(function (c) {
+                const opcion = document.createElement('option');
+                opcion.value = c.id;
+                opcion.textContent = c.nombre;
+                comercialSelectEl.appendChild(opcion);
+            });
+        }
+    }
+
     let filtroTexto_ = '';
     let filtroEstado_ = '';
+    let filtroComercialId_ = '';
+    let filtroFechaDesde_ = '';
+    let filtroFechaHasta_ = '';
     let filtroClienteId_ = clienteIdFiltro || '';
     let ordenCampo_ = null;
     let ordenAsc_ = true;
@@ -666,6 +715,13 @@
         return pedidos_.filter(function (p) {
             if (filtroClienteId_ && p.clienteId !== filtroClienteId_) return false;
             if (filtroEstado_ && p.estado !== filtroEstado_) return false;
+            if (filtroComercialId_ && p.comercialId !== filtroComercialId_) return false;
+            if (filtroFechaDesde_ || filtroFechaHasta_) {
+                const fechaPedido = p.fechaInicio ? p.fechaInicio.slice(0, 10) : '';
+                if (!fechaPedido) return false;
+                if (filtroFechaDesde_ && fechaPedido < filtroFechaDesde_) return false;
+                if (filtroFechaHasta_ && fechaPedido > filtroFechaHasta_) return false;
+            }
             if (filtroTexto_ && !p.textoBusqueda.includes(filtroTexto_)) return false;
             return true;
         });
@@ -827,6 +883,24 @@
         paginaActual_ = 1;
         repintar_();
     });
+    const comercialSelect = document.getElementById('filtroComercial');
+    comercialSelect.addEventListener('change', function () {
+        filtroComercialId_ = comercialSelect.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    const fechaDesdeInput = document.getElementById('filtroFechaDesde');
+    const fechaHastaInput = document.getElementById('filtroFechaHasta');
+    fechaDesdeInput.addEventListener('change', function () {
+        filtroFechaDesde_ = fechaDesdeInput.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    fechaHastaInput.addEventListener('change', function () {
+        filtroFechaHasta_ = fechaHastaInput.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
     tamanoSelect.addEventListener('change', function () {
         tamanoPagina_ = parseInt(tamanoSelect.value, 10) || 25;
         paginaActual_ = 1;
@@ -853,6 +927,35 @@
         pedidos_.length = 0;
         Array.prototype.push.apply(pedidos_, recarga.datos);
         repintar_();
+    });
+
+    // ── Exportar a CSV — respeta los filtros activos (texto, estado,
+    // comercial, fechas), no solo la página visible.
+    function celdaCsv_(valor) {
+        const texto = String(valor === null || valor === undefined ? '' : valor);
+        return '"' + texto.replace(/"/g, '""') + '"';
+    }
+    document.getElementById('botonExportarCsv').addEventListener('click', function () {
+        const filas = listaFiltrada_();
+        const cabecera = ['ID', 'Cliente', 'Empresa', 'Comercial', 'Estado', 'Enviado', 'Productos', 'Total €', 'Albarán', 'Factura', 'Bultos', 'Fecha estimada de entrega'];
+        const lineas = [cabecera.map(celdaCsv_).join(';')];
+        filas.forEach(function (p) {
+            lineas.push([
+                p.id, p.clienteNombre, p.clienteEmpresa, p.comercialNombre, ESTADOS_LABEL_[p.estado] || p.estado,
+                formatearFecha_(p.enviado_en || p.creado_en), p.numLineas, p.totalImporte.toFixed(2).replace('.', ','),
+                p.albaran, p.factura, p.bultos, p.fecha_estimada_entrega ? formatearSoloFecha_(p.fecha_estimada_entrega) : '',
+            ].map(celdaCsv_).join(';'));
+        });
+        const csv = '﻿' + lineas.join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = 'pedidos-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+        URL.revokeObjectURL(url);
     });
 
     // ── Menú de acciones (⋮) de cada fila ────────────────────────────
@@ -1176,6 +1279,11 @@
             lineasHtml +
             anadirProductoHtml +
             '<div class="modal-pedido-gestion__resumen"><span>Total</span><span>' + formatearEuros_(p.totalImporte) + '</span></div>' +
+            '<div class="bloque-nota-interna">' +
+                '<label for="inputNotaInterna" style="margin:0;">Notas internas (el cliente nunca las ve)</label>' +
+                '<textarea id="inputNotaInterna" rows="2" placeholder="Para el equipo — negociaciones, incidencias, lo que sea…">' + escapar_(p.comentarioInterno) + '</textarea>' +
+                '<button type="button" class="boton-secundario" id="botonGuardarNotaInterna">Guardar nota interna</button>' +
+            '</div>' +
             seguimientoHtml +
             avisoAyudaHtml +
             '<div class="campo-editor-manual">' +
@@ -1423,6 +1531,30 @@
                 pintarModal_(p);
             });
         }
+
+        // Notas internas — disponible para cualquier rol que llegue a
+        // esta página (todos son gestión; el cliente nunca entra aquí),
+        // sea cual sea el estado del pedido.
+        document.getElementById('botonGuardarNotaInterna').addEventListener('click', async function () {
+            const boton = this;
+            boton.disabled = true;
+            modalAvisoError.classList.remove('activo');
+            const nuevaNota = document.getElementById('inputNotaInterna').value.trim() || null;
+            const { error: errorNotaInterna } = await cliente
+                .from('propuestas_pedido')
+                .update({ comentario_interno: nuevaNota })
+                .eq('id', p.id);
+            boton.disabled = false;
+            if (errorNotaInterna) {
+                modalAvisoError.textContent = 'No se ha podido guardar la nota interna: ' + errorNotaInterna.message;
+                modalAvisoError.classList.add('activo');
+                return;
+            }
+            p.comentarioInterno = nuevaNota || '';
+            await marcarEditadoPorMi_(p);
+            modalAvisoOk.textContent = 'Nota interna guardada.';
+            modalAvisoOk.classList.add('activo');
+        });
 
         if (puedeEditarSeguimiento) {
             document.getElementById('botonGuardarSeguimiento').addEventListener('click', async function () {
