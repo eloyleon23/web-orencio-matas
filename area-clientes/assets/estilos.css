@@ -93,6 +93,13 @@ h1, h2, .marca__nombre {
    cambia de icono al abrir/cerrar, en vez de pasar a formar parte del
    desplegable. */
 .navbar-om__menu-panel { display: contents; } /* escritorio: invisible, sus hijos cuelgan de .navbar-om__usuario igual que antes */
+/* Los enlaces clonados del menú lateral (y su separador) son SOLO para
+   el desplegable de móvil — en escritorio, con el panel "display:
+   contents" de arriba, sin esto se colaban sueltos en la barra
+   superior junto al resto de controles (insignia, campana, cerrar
+   sesión), duplicando el propio menú lateral de gestión. Bug real
+   visto por Eloy en escritorio (ventana ancha, sin hamburguesa). */
+.navbar-om__enlace-lateral, .navbar-om__menu-separador { display: none; }
 .navbar-om__menu-boton {
     display: none; width: 38px; height: 38px; margin: 0; padding: 0; flex: none;
     border: none; background: none; color: var(--dark); border-radius: 8px;
@@ -120,7 +127,7 @@ h1, h2, .marca__nombre {
         width: 100%; margin: 0 !important; justify-content: flex-start; text-align: left;
         border-radius: 6px; padding: 9px 10px; box-sizing: border-box;
     }
-    .navbar-om__menu-separador { height: 1px; background: var(--border); margin: 4px 2px; }
+    .navbar-om__menu-separador { display: block; height: 1px; background: var(--border); margin: 4px 2px; }
 
     /* Enlaces clonados del menú lateral de gestión (ver
        supabase-client.js) — estaban pensados para el fondo oscuro de
