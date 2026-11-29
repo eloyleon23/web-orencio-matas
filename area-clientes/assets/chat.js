@@ -68,6 +68,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '<div class="modal-chat__mensajes" id="chatMensajes"><div class="modal-chat__cargando"><span class="cargando-spinner cargando-spinner--oscuro"></span>Cargando mensajes…</div></div>' +
             '<div class="aviso aviso--error" id="chatAvisoError" style="margin:0 18px 10px;"></div>' +
             '<div class="modal-chat__cita-actual" id="chatCitaActual" style="display:none;"></div>' +
+            '<div class="modal-chat__adjunto-pendiente" id="chatAdjuntoPendiente" style="display:none;"></div>' +
             '<form class="modal-chat__formulario" id="chatFormulario">' +
                 '<input type="file" id="chatArchivoImagen" accept="' + MIME_IMAGEN_PERMITIDOS_.join(',') + '" hidden>' +
                 '<button type="button" class="boton-fila" id="chatBotonImagen" title="Adjuntar imagen (máx. 5 MB)">' + ICONO_CAMARA_ + '</button>' +
@@ -89,6 +90,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     const textoInput = document.getElementById('chatTexto');
     const botonEnviar = document.getElementById('chatBotonEnviar');
     const citaActualDiv = document.getElementById('chatCitaActual');
+    const adjuntoPendienteDiv = document.getElementById('chatAdjuntoPendiente');
     const botonImagen = document.getElementById('chatBotonImagen');
     const archivoImagenInput = document.getElementById('chatArchivoImagen');
     const botonAudio = document.getElementById('chatBotonAudio');
@@ -109,6 +111,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             grabacionDescartada_ = true;
             grabadorAudio_.stop();
         }
+        limpiarAdjuntoPendiente_();
         overlay.classList.remove('activo');
     }
     document.getElementById('botonCerrarChat').addEventListener('click', cerrar_);
@@ -116,6 +119,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
 
     let citaActual_ = null; // { id, autorNombre, texto } — mensaje al que se está respondiendo.
     let editandoId_ = null; // id del mensaje que se está editando ahora mismo (solo uno a la vez).
+    let adjuntoPendiente_ = null; // { tipo: 'imagen'|'audio', blob, extension, urlPreview } — a falta de pulsar "enviar".
 
     function recortar_(s, n) {
         s = String(s || '');
@@ -129,6 +133,52 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '<div class="modal-chat__cita-actual-texto"><strong>' + escapar_(citaActual_.autorNombre) + '</strong>: ' + escapar_(recortar_(citaActual_.texto, 120)) + '</div>' +
             '<button type="button" class="modal-chat__cita-actual-cerrar" id="botonQuitarCita" aria-label="Quitar cita">✕</button>';
         document.getElementById('botonQuitarCita').addEventListener('click', function () { citaActual_ = null; pintarCitaActual_(); });
+    }
+
+    // Una imagen o un audio nunca se envían solos al elegirlos/grabarlos
+    // — se quedan "pendientes" (con su propia vista previa) hasta que
+    // se pulsa "enviar", igual que cualquier otra app de mensajería:
+    // así se puede añadir un pie de foto o, simplemente, arrepentirse.
+    function limpiarAdjuntoPendiente_() {
+        if (adjuntoPendiente_ && adjuntoPendiente_.urlPreview) URL.revokeObjectURL(adjuntoPendiente_.urlPreview);
+        adjuntoPendiente_ = null;
+        textoInput.placeholder = 'Escribe un mensaje…';
+        pintarAdjuntoPendiente_();
+    }
+
+    function pintarAdjuntoPendiente_() {
+        if (!adjuntoPendiente_) { adjuntoPendienteDiv.style.display = 'none'; adjuntoPendienteDiv.innerHTML = ''; return; }
+        adjuntoPendienteDiv.style.display = 'flex';
+        const previa = adjuntoPendiente_.tipo === 'imagen'
+            ? '<img src="' + adjuntoPendiente_.urlPreview + '" alt="Imagen a enviar">'
+            : '<audio controls src="' + adjuntoPendiente_.urlPreview + '"></audio>';
+        adjuntoPendienteDiv.innerHTML =
+            '<div class="modal-chat__adjunto-pendiente-previa">' + previa + '</div>' +
+            '<button type="button" class="modal-chat__adjunto-pendiente-cerrar" id="botonQuitarAdjunto" aria-label="Quitar adjunto">✕</button>';
+        document.getElementById('botonQuitarAdjunto').addEventListener('click', limpiarAdjuntoPendiente_);
+    }
+
+    function fijarAdjuntoPendiente_(tipo, blob, extension) {
+        limpiarAdjuntoPendiente_(); // por si ya había uno a medias
+        adjuntoPendiente_ = { tipo: tipo, blob: blob, extension: extension, urlPreview: URL.createObjectURL(blob) };
+        textoInput.placeholder = 'Añade un pie de foto (opcional)…';
+        pintarAdjuntoPendiente_();
+        textoInput.focus();
+    }
+
+    function validarImagen_(archivo) {
+        if (!MIME_IMAGEN_PERMITIDOS_.includes(archivo.type)) {
+            avisoError.textContent = 'Formato de imagen no admitido (solo JPG, PNG, WEBP o GIF).';
+            avisoError.classList.add('activo');
+            return false;
+        }
+        if (archivo.size > TAMANO_MAXIMO_IMAGEN_) {
+            avisoError.textContent = 'La imagen pesa demasiado — el máximo es 5 MB.';
+            avisoError.classList.add('activo');
+            return false;
+        }
+        avisoError.classList.remove('activo');
+        return true;
     }
 
     async function cargarYPintar_() {
@@ -453,8 +503,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     // tiene el chat decide quién puede leerla) y luego inserta el
     // mensaje de tipo 'imagen' — el texto que haya en el campo se usa
     // como pie de foto opcional, igual que un mensaje normal.
-    async function enviarImagen_(archivo, citaId) {
-        const extension = (archivo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    async function enviarImagen_(archivo, extension, citaId) {
         const ruta = idCliente + '/' + crypto.randomUUID() + '.' + extension;
         const { error: errorSubida } = await cliente.storage.from('chat-adjuntos').upload(ruta, archivo, { contentType: archivo.type });
         if (errorSubida) {
@@ -482,8 +531,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
 
     // Misma idea que enviarImagen_ pero con el audio grabado — el
     // blob que entrega MediaRecorder al parar la grabación.
-    async function enviarAudio_(blob, citaId) {
-        const extension = (blob.type.split('/')[1] || 'webm').split(';')[0];
+    async function enviarAudio_(blob, extension, citaId) {
         const ruta = idCliente + '/' + crypto.randomUUID() + '.' + extension;
         const { error: errorSubida } = await cliente.storage.from('chat-adjuntos').upload(ruta, blob, { contentType: blob.type });
         if (errorSubida) {
@@ -512,48 +560,58 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     formulario.addEventListener('submit', async function (ev) {
         ev.preventDefault();
         const texto = textoInput.value.trim();
-        if (!texto) return;
+        if (!adjuntoPendiente_ && !texto) return; // nada que enviar
+
+        const citaId = citaActual_ ? citaActual_.id : null;
+        const habiaAdjunto = !!adjuntoPendiente_;
         botonEnviar.disabled = true;
         avisoError.classList.remove('activo');
 
-        const ok = await enviarMensaje_(texto, citaActual_ ? citaActual_.id : null);
+        const ok = habiaAdjunto
+            ? (adjuntoPendiente_.tipo === 'imagen'
+                ? await enviarImagen_(adjuntoPendiente_.blob, adjuntoPendiente_.extension, citaId)
+                : await enviarAudio_(adjuntoPendiente_.blob, adjuntoPendiente_.extension, citaId))
+            : await enviarMensaje_(texto, citaId);
+
         botonEnviar.disabled = false;
         if (!ok) return;
+        if (habiaAdjunto) limpiarAdjuntoPendiente_();
         textoInput.value = '';
         citaActual_ = null;
         pintarCitaActual_();
     });
 
     botonImagen.addEventListener('click', function () { archivoImagenInput.click(); });
-    archivoImagenInput.addEventListener('change', async function () {
+    archivoImagenInput.addEventListener('change', function () {
         const archivo = this.files && this.files[0];
         this.value = '';
-        if (!archivo) return;
+        if (!archivo || !validarImagen_(archivo)) return;
+        const extension = (archivo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        fijarAdjuntoPendiente_('imagen', archivo, extension);
+    });
 
-        avisoError.classList.remove('activo');
-        if (!MIME_IMAGEN_PERMITIDOS_.includes(archivo.type)) {
-            avisoError.textContent = 'Formato de imagen no admitido (solo JPG, PNG, WEBP o GIF).';
-            avisoError.classList.add('activo');
+    // Pegar una captura de pantalla (Ctrl+V / Cmd+V) directamente en el
+    // campo de texto la adjunta como imagen, igual que elegirla con el
+    // botón de la cámara — así no hace falta guardarla primero y
+    // subirla a mano.
+    textoInput.addEventListener('paste', function (ev) {
+        const items = ev.clipboardData && ev.clipboardData.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+            if (!items[i].type || items[i].type.indexOf('image/') !== 0) continue;
+            ev.preventDefault();
+            const archivo = items[i].getAsFile();
+            if (!archivo || !validarImagen_(archivo)) return;
+            const extension = (archivo.type.split('/')[1] || 'png').split(';')[0];
+            fijarAdjuntoPendiente_('imagen', archivo, extension);
             return;
         }
-        if (archivo.size > TAMANO_MAXIMO_IMAGEN_) {
-            avisoError.textContent = 'La imagen pesa demasiado — el máximo es 5 MB.';
-            avisoError.classList.add('activo');
-            return;
-        }
-
-        botonImagen.disabled = true;
-        const ok = await enviarImagen_(archivo, citaActual_ ? citaActual_.id : null);
-        botonImagen.disabled = false;
-        if (!ok) return;
-        citaActual_ = null;
-        pintarCitaActual_();
     });
 
     // Grabación de audio — un clic empieza, otro clic (o pasados los
-    // 2 minutos) para y sube lo grabado. No hay paso intermedio de
-    // "revisar antes de enviar": igual que un mensaje de voz típico,
-    // parar la grabación ya lo envía.
+    // 2 minutos) para; lo grabado se queda pendiente (con su propio
+    // reproductor para escucharlo antes) hasta que se pulsa "enviar",
+    // igual que una imagen.
     let grabadorAudio_ = null;
     let trozosAudio_ = [];
     let temporizadorMaxAudio_ = null;
@@ -583,7 +641,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         grabadorAudio_.addEventListener('dataavailable', function (ev) {
             if (ev.data && ev.data.size) trozosAudio_.push(ev.data);
         });
-        grabadorAudio_.addEventListener('stop', async function () {
+        grabadorAudio_.addEventListener('stop', function () {
             flujo.getTracks().forEach(function (t) { t.stop(); });
             clearTimeout(temporizadorMaxAudio_);
             botonAudio.innerHTML = ICONO_MICROFONO_;
@@ -598,12 +656,8 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 return;
             }
 
-            botonAudio.disabled = true;
-            const ok = await enviarAudio_(blob, citaActual_ ? citaActual_.id : null);
-            botonAudio.disabled = false;
-            if (!ok) return;
-            citaActual_ = null;
-            pintarCitaActual_();
+            const extension = (blob.type.split('/')[1] || 'webm').split(';')[0];
+            fijarAdjuntoPendiente_('audio', blob, extension);
         });
         grabadorAudio_.start();
         botonAudio.innerHTML = ICONO_DETENER_;

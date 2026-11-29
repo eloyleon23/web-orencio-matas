@@ -295,16 +295,12 @@ a.enlace-discreto:hover { text-decoration: underline; }
 
 @keyframes girar { to { transform: rotate(360deg); } }
 
-.insignia-rol {
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: var(--blue);
-    background: var(--blue-soft);
-    border-radius: 999px;
-    padding: 4px 10px;
-}
+/* Oculta — no aporta nada que el usuario ya logueado no supiera de
+   sí mismo (a petición de Eloy, 29/11/2026). Se deja sin tocar el HTML
+   ni el JS de cada página que la rellena (document.getElementById(
+   'insigniaRol').textContent = ...) por no ser necesario: basta con
+   que no se vea. */
+.insignia-rol, .navbar-om .navbar-om__usuario .insignia-rol { display: none !important; }
 
 /* ── Layout del panel de gestión: menú lateral + contenido ────────── */
 .layout-panel {
@@ -669,6 +665,19 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 }
 .modal-chat__cita-actual-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modal-chat__cita-actual-cerrar { width: auto; margin: 0; padding: 0 4px; background: none; border: none; color: var(--muted); font-weight: 700; cursor: pointer; flex: none; }
+
+/* Vista previa de la imagen/audio elegido antes de enviarlo — no se
+   envía solo al elegirlo/grabarlo, se queda aquí hasta pulsar
+   "enviar" (o quitarlo con la ✕). */
+.modal-chat__adjunto-pendiente {
+    align-items: center; justify-content: space-between; gap: 10px;
+    margin: 0 18px 8px; padding: 8px 10px; background: var(--light); border-left: 3px solid #0f9d6e;
+    border-radius: 6px;
+}
+.modal-chat__adjunto-pendiente-previa { min-width: 0; }
+.modal-chat__adjunto-pendiente-previa img { display: block; max-height: 90px; max-width: 100%; border-radius: 6px; }
+.modal-chat__adjunto-pendiente-previa audio { display: block; max-width: 230px; height: 32px; }
+.modal-chat__adjunto-pendiente-cerrar { width: auto; margin: 0; padding: 0 4px; background: none; border: none; color: var(--muted); font-weight: 700; cursor: pointer; flex: none; }
 
 /* Resaltado de filas con avisos sin leer, en pedidos.html/clientes.html. */
 .fila-con-aviso { background: rgba(25, 118, 210, 0.05); }
