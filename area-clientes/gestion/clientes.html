@@ -53,6 +53,7 @@
                 <div id="tablaClientes" class="tabla-scroll tabla-adaptativa">
                 <table>
                     <thead><tr>
+                        <th></th>
                         <th data-campo="nombre">Nombre <span class="icono-orden">▾</span></th>
                         <th data-campo="email">Email <span class="icono-orden">▾</span></th>
                         <th data-campo="empresa">Empresa <span class="icono-orden">▾</span></th>
@@ -60,7 +61,6 @@
                         <th data-campo="crm">CRM <span class="icono-orden">▾</span></th>
                         <th data-campo="ultimo_acceso">Último acceso <span class="icono-orden">▾</span></th>
                         <th data-campo="estado">Estado <span class="icono-orden">▾</span></th>
-                        <th></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
                 </table>
@@ -70,9 +70,9 @@
                     <span id="paginacionResumen"></span>
                     <div class="paginacion__botones">
                         <button type="button" id="botonPaginaPrimera" title="Primera página">«</button>
-                        <button type="button" id="botonPaginaAnterior" title="Página anterior">‹ Anterior</button>
+                        <button type="button" id="botonPaginaAnterior" title="Página anterior" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
                         <span id="paginacionTexto"></span>
-                        <button type="button" id="botonPaginaSiguiente" title="Página siguiente">Siguiente ›</button>
+                        <button type="button" id="botonPaginaSiguiente" title="Página siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
                         <button type="button" id="botonPaginaUltima" title="Última página">»</button>
                     </div>
                 </div>
@@ -202,6 +202,11 @@
     let tamanoPagina_ = 25;
 
     const cuerpo = document.getElementById('cuerpoTabla');
+    document.addEventListener('click', function (ev) {
+        if (!ev.target.closest('.celda-menu-fila')) {
+            cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+        }
+    });
     const filtroInput = document.getElementById('filtroClientes');
     const tamanoSelect = document.getElementById('tamanoPagina');
     const paginacionResumen = document.getElementById('paginacionResumen');
@@ -216,6 +221,17 @@
         fila.dataset.id = c.id;
         if (notificaciones.clientesSinLeer.has(c.id)) fila.classList.add('fila-con-aviso');
         fila.innerHTML =
+            '<td class="celda-menu-fila">' +
+                '<button type="button" class="menu-fila-boton" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
+                '<div class="menu-fila-panel">' +
+                    '<a class="boton-fila" style="text-decoration:none;" href="personalizar-cliente.html?id=' + c.id + '">Personalizar</a>' +
+                    '<a class="boton-fila" style="text-decoration:none;" href="pedidos.html?cliente=' + c.id + '">Ver pedidos</a>' +
+                    '<button class="boton-fila boton-chat" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">Chat</button>' +
+                    '<button class="boton-fila" data-id="' + c.id + '">Simular</button>' +
+                    '<button class="boton-fila boton-reset" data-id="' + c.id + '" data-email="' + c.email + '">Restablecer contraseña</button>' +
+                    '<button class="boton-fila boton-estado' + (c.activo ? ' boton-peligro' : '') + '" data-id="' + c.id + '" data-activo="' + c.activo + '">' + (c.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
+                '</div>' +
+            '</td>' +
             '<td>' + c.nombre + (notificaciones.clientesSinLeer.has(c.id) ? '<span class="insignia-sin-leer" title="Tiene un aviso sin leer"></span>' : '') + '</td>' +
             '<td>' + c.email + '</td>' +
             '<td>' + (c.empresa || '—') + '</td>' +
@@ -224,15 +240,7 @@
             '<td>' + c.ultimoAccesoTexto + '</td>' +
             '<td><span class="insignia-estado" style="font-size:0.75rem; font-weight:700; padding:3px 9px; border-radius:999px; ' +
                 (c.activo ? 'color:var(--ok); background:var(--ok-soft);' : 'color:var(--danger); background:var(--danger-soft);') +
-                '">' + (c.activo ? 'Activo' : 'Desactivado') + '</span></td>' +
-            '<td style="white-space:nowrap;">' +
-            '<a class="boton-fila" style="text-decoration:none; display:inline-block; margin-right:6px;" href="personalizar-cliente.html?id=' + c.id + '">Personalizar</a>' +
-            '<a class="boton-fila" style="text-decoration:none; display:inline-block; margin-right:6px;" href="pedidos.html?cliente=' + c.id + '">Ver pedidos</a>' +
-            '<button class="boton-fila boton-chat" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '" style="margin-right:6px;">Chat</button>' +
-            '<button class="boton-fila" data-id="' + c.id + '" style="margin-right:6px;">Simular</button>' +
-            '<button class="boton-fila boton-reset" data-id="' + c.id + '" data-email="' + c.email + '" style="margin-right:6px;">Restablecer contraseña</button>' +
-            '<button class="boton-fila boton-estado' + (c.activo ? ' boton-peligro' : '') + '" data-id="' + c.id + '" data-activo="' + c.activo + '">' + (c.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
-            '</td>';
+                '">' + (c.activo ? 'Activo' : 'Desactivado') + '</span></td>';
         return fila;
     }
 
@@ -381,6 +389,20 @@
     botonUltima.addEventListener('click', function () { paginaActual_ = Infinity; repintar_(); });
 
     cuerpo.addEventListener('click', async function (ev) {
+        // Menú de acciones (⋮) de cada fila — solo uno abierto a la vez.
+        const botonMenuFila = ev.target.closest('.menu-fila-boton');
+        if (botonMenuFila) {
+            ev.stopPropagation();
+            const panel = botonMenuFila.nextElementSibling;
+            const yaAbierto = panel.classList.contains('menu-fila-panel--abierto');
+            cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+            if (!yaAbierto) panel.classList.add('menu-fila-panel--abierto');
+            return;
+        }
+        // Cualquier otro clic (una acción del propio menú incluida)
+        // cierra el que estuviera abierto.
+        cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+
         const botonChat = ev.target.closest('button.boton-chat');
         if (botonChat) {
             // Si la modal ya está abierta, su propio spinner interno ya
