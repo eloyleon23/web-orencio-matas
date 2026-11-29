@@ -87,6 +87,7 @@
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
 <script src="../assets/notificaciones.js"></script>
+<script src="../assets/chat.js"></script>
 <script>
 (async function () {
     const resultado = await window.exigirRolAreaClientes_(
@@ -227,6 +228,7 @@
             '<td style="white-space:nowrap;">' +
             '<a class="boton-fila" style="text-decoration:none; display:inline-block; margin-right:6px;" href="personalizar-cliente.html?id=' + c.id + '">Personalizar</a>' +
             '<a class="boton-fila" style="text-decoration:none; display:inline-block; margin-right:6px;" href="pedidos.html?cliente=' + c.id + '">Ver pedidos</a>' +
+            '<button class="boton-fila boton-chat" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '" style="margin-right:6px;">Chat</button>' +
             '<button class="boton-fila" data-id="' + c.id + '" style="margin-right:6px;">Simular</button>' +
             '<button class="boton-fila boton-reset" data-id="' + c.id + '" data-email="' + c.email + '" style="margin-right:6px;">Restablecer contraseña</button>' +
             '<button class="boton-fila boton-estado' + (c.activo ? ' boton-peligro' : '') + '" data-id="' + c.id + '" data-activo="' + c.activo + '">' + (c.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
@@ -336,6 +338,14 @@
     repintar_();
     notificaciones.onCambio(function () { repintar_(); });
 
+    // Llegado desde una notificación de chat (?cliente=<id>&chat=1):
+    // abre directamente la conversación, sin esperar a que se clique
+    // el botón "Chat" de la fila.
+    if (filtroClienteId_ && new URLSearchParams(window.location.search).get('chat') === '1') {
+        const c = clientesPreparados_.find(function (c) { return c.id === filtroClienteId_; });
+        if (c) window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, c.id, c.empresa || c.nombre);
+    }
+
     let temporizadorFiltro_ = null;
     filtroInput.addEventListener('input', function () {
         clearTimeout(temporizadorFiltro_);
@@ -371,6 +381,12 @@
     botonUltima.addEventListener('click', function () { paginaActual_ = Infinity; repintar_(); });
 
     cuerpo.addEventListener('click', async function (ev) {
+        const botonChat = ev.target.closest('button.boton-chat');
+        if (botonChat) {
+            window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, botonChat.dataset.id, botonChat.dataset.nombre);
+            return;
+        }
+
         const botonEstado = ev.target.closest('button.boton-estado');
         if (botonEstado) {
             const idCliente = botonEstado.dataset.id;

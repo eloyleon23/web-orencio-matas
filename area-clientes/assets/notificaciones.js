@@ -53,7 +53,7 @@ window.iniciarNotificaciones_ = async function (cliente, miId) {
     async function cargar_() {
         const { data, error } = await cliente
             .from('notificaciones_destinatarios')
-            .select('id, leido_en, notificaciones(id, pedido_id, cliente_id, estado_anterior, estado_nuevo, creado_en, clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos)))')
+            .select('id, leido_en, notificaciones(id, tipo, pedido_id, cliente_id, estado_anterior, estado_nuevo, creado_en, clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos)))')
             .eq('destinatario_id', miId)
             .order('creado_en', { foreignTable: 'notificaciones', ascending: false })
             .limit(200);
@@ -64,7 +64,7 @@ window.iniciarNotificaciones_ = async function (cliente, miId) {
             const clienteInfo = desenvolver_(n.clientes) || {};
             const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
             return {
-                id: fila.id, leido_en: fila.leido_en,
+                id: fila.id, leido_en: fila.leido_en, tipo: n.tipo,
                 pedido_id: n.pedido_id, cliente_id: n.cliente_id,
                 estado_anterior: n.estado_anterior, estado_nuevo: n.estado_nuevo, creado_en: n.creado_en,
                 clienteNombre: clienteInfo.empresa || [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || 'un cliente',
@@ -143,6 +143,9 @@ window.iniciarNotificaciones_ = async function (cliente, miId) {
     }
 
     function textoAviso_(a) {
+        if (a.tipo === 'chat_mensaje') {
+            return '<strong>' + escapar_(a.clienteNombre) + '</strong> te ha escrito un mensaje en el chat.';
+        }
         const antes = ESTADOS_LABEL_[a.estado_anterior] || a.estado_anterior;
         const despues = ESTADOS_LABEL_[a.estado_nuevo] || a.estado_nuevo;
         return 'El pedido de <strong>' + escapar_(a.clienteNombre) + '</strong> pasó de «' + escapar_(antes) + '» a «' + escapar_(despues) + '».';
@@ -162,7 +165,9 @@ window.iniciarNotificaciones_ = async function (cliente, miId) {
                         '<div class="item-notificacion__meta">' +
                             hace_(a.creado_en) +
                             (a.pedido_id ? ' · <a href="pedidos.html?pedido=' + a.pedido_id + '" data-id-aviso="' + a.id + '" class="enlace-aviso-pedido">Ver pedido</a>' : '') +
-                            (a.cliente_id ? ' · <a href="clientes.html?cliente=' + a.cliente_id + '" data-id-aviso="' + a.id + '" class="enlace-aviso-cliente">Ver cliente</a>' : '') +
+                            (a.tipo === 'chat_mensaje' && a.cliente_id
+                                ? ' · <a href="clientes.html?cliente=' + a.cliente_id + '&chat=1" data-id-aviso="' + a.id + '" class="enlace-aviso-cliente">Ver chat</a>'
+                                : (a.cliente_id ? ' · <a href="clientes.html?cliente=' + a.cliente_id + '" data-id-aviso="' + a.id + '" class="enlace-aviso-cliente">Ver cliente</a>' : '')) +
                         '</div>' +
                     '</div>' +
                     '<button type="button" class="item-notificacion__marcar" data-id="' + a.id + '" data-leido="' + (a.leido_en ? '1' : '0') + '" title="' + (a.leido_en ? 'Marcar como no leída' : 'Marcar como leída') + '">' + (a.leido_en ? '↺' : '✓') + '</button>' +

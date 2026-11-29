@@ -1,0 +1,174 @@
+// Edge Function: aviso por correo cuando EL CLIENTE escribe un mensaje
+// en su chat (Fase 9, iteración 1) — nunca cuando responde un usuario
+// interno (eso ya le enciende la campana al comercial dentro del
+// propio Área de Clientes, no hace falta correo).
+//
+// Va al comercial asignado al cliente, con copia al correo general de
+// la empresa — reutiliza EXACTAMENTE los mismos secretos que ya usan
+// notificar-pedido/notificar-cambio-estado (ver su CONFIGURACION.md):
+// BREVO_API_KEY, PEDIDOS_EMAIL_REMITENTE, PEDIDOS_EMAIL_DESTINO,
+// AREA_CLIENTES_URL. Nada nuevo que configurar.
+//
+// Un fallo aquí nunca deshace ni bloquea nada — el mensaje ya ha
+// quedado guardado en BBDD antes de llamar a esta función.
+//
+// Despliegue: automático al hacer push a feature/area-clientes (ver
+// .github/workflows/desplegar-supabase-functions.yml), o a mano con
+// "npx supabase functions deploy chat-mensaje-email".
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+
+const CABECERAS_CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function responder(cuerpo: unknown, status = 200) {
+  return new Response(JSON.stringify(cuerpo), {
+    status,
+    headers: { ...CABECERAS_CORS, 'Content-Type': 'application/json' },
+  });
+}
+
+function listaDestinatarios_(valor: string | undefined | null): { email: string }[] {
+  return (valor || '')
+    .split(',')
+    .map((e) => e.trim())
+    .filter(Boolean)
+    .map((email) => ({ email }));
+}
+
+async function enviarCorreoBrevo_(
+  apiKey: string,
+  remitente: { name: string; email: string },
+  destinatarios: { email: string; name?: string }[],
+  cc: { email: string }[],
+  asunto: string,
+  htmlContent: string
+): Promise<{ ok: boolean; detalle?: string }> {
+  if (!destinatarios.length) return { ok: false, detalle: 'Sin destinatarios' };
+  const cuerpo: Record<string, unknown> = { sender: remitente, to: destinatarios, subject: asunto, htmlContent };
+  if (cc.length) cuerpo.cc = cc;
+  const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'api-key': apiKey },
+    body: JSON.stringify(cuerpo),
+  });
+  if (resp.ok) return { ok: true };
+  const texto = await resp.text().catch(() => '');
+  return { ok: false, detalle: 'Brevo respondió ' + resp.status + ': ' + texto };
+}
+
+function escapeHtml_(valor: unknown): string {
+  return String(valor ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+const LOGO_URL_ = 'https://orenciomatas.es/assets/logos/logo-orencio.png';
+
+// Misma plantilla que notificar-pedido/notificar-cambio-estado —
+// duplicada a propósito, ver el comentario en esos archivos.
+function construirEmailProfesional_(contenidoHtml: string, boton: { texto: string; url: string } | null): string {
+  const botonHtml = boton
+    ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 4px;"><tr><td style="border-radius:8px; background:#1976D2;">' +
+      '<a href="' + escapeHtml_(boton.url) + '" target="_blank" rel="noopener" ' +
+      'style="display:inline-block; padding:12px 26px; font-family:Arial,sans-serif; font-size:15px; font-weight:bold; color:#ffffff; text-decoration:none; border-radius:8px;">' +
+      escapeHtml_(boton.texto) + ' →</a></td></tr></table>'
+    : '';
+  return (
+    '<div style="background:#f1f5f9; padding:28px 12px; font-family:Arial,sans-serif;">' +
+    '<div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 2px 10px rgba(15,23,42,0.08);">' +
+    '<div style="background:#0f172a; padding:22px 28px; text-align:center;">' +
+    '<img src="' + LOGO_URL_ + '" alt="Orencio Matas y Hnos" height="42" style="height:42px; width:auto;">' +
+    '</div>' +
+    '<div style="padding:28px 28px 8px; color:#1e293b; font-size:15px; line-height:1.5;">' + contenidoHtml + botonHtml + '</div>' +
+    '<div style="padding:18px 28px; border-top:1px solid #e2e8f0; color:#94a3b8; font-size:12px; text-align:center;">' +
+    'Orencio Matas y Hnos, S.L. — Área de Clientes' +
+    '</div></div></div>'
+  );
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CABECERAS_CORS });
+  if (req.method !== 'POST') return responder({ error: 'Método no permitido' }, 405);
+
+  const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+  const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const BREVO_API_KEY = Deno.env.get('BREVO_API_KEY');
+  const EMAIL_REMITENTE = Deno.env.get('PEDIDOS_EMAIL_REMITENTE');
+  const EMAIL_DESTINO = Deno.env.get('PEDIDOS_EMAIL_DESTINO');
+  const AREA_CLIENTES_URL = (Deno.env.get('AREA_CLIENTES_URL') || '').replace(/\/+$/, '');
+
+  if (!BREVO_API_KEY || !EMAIL_REMITENTE) {
+    return responder({ error: 'Correo no configurado (faltan secretos BREVO_API_KEY/PEDIDOS_EMAIL_REMITENTE)' }, 500);
+  }
+
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) return responder({ error: 'Falta autenticación' }, 401);
+
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+  const { data: datosUsuario, error: errorToken } = await admin.auth.getUser(token);
+  if (errorToken || !datosUsuario?.user) return responder({ error: 'Sesión no válida' }, 401);
+  const llamanteId = datosUsuario.user.id;
+
+  let cuerpo: Record<string, unknown>;
+  try {
+    cuerpo = await req.json();
+  } catch {
+    return responder({ error: 'JSON inválido' }, 400);
+  }
+  const mensajeId = String(cuerpo.mensaje_id || '').trim();
+  if (!mensajeId) return responder({ error: 'Falta mensaje_id' }, 400);
+
+  const { data: mensaje, error: errorMensaje } = await admin
+    .from('chat_mensajes')
+    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en')
+    .eq('id', mensajeId)
+    .maybeSingle();
+  if (errorMensaje || !mensaje) return responder({ error: 'Mensaje no encontrado' }, 404);
+
+  // Solo el propio cliente que escribió el mensaje puede disparar este
+  // aviso — una respuesta de un usuario interno nunca manda correo.
+  if (mensaje.autor_id !== llamanteId || mensaje.autor_rol !== 'cliente') {
+    return responder({ error: 'Este aviso solo lo dispara el cliente autor del mensaje' }, 403);
+  }
+
+  const { data: clienteInfo } = await admin
+    .from('clientes')
+    .select('empresa, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos, email), profiles!clientes_id_fkey(nombre, apellidos, email)')
+    .eq('id', mensaje.cliente_id)
+    .maybeSingle();
+
+  if (!clienteInfo) return responder({ error: 'Cliente no encontrado' }, 404);
+
+  const comercial = Array.isArray((clienteInfo as any).comercial) ? (clienteInfo as any).comercial[0] : (clienteInfo as any).comercial;
+  const perfilCliente = Array.isArray((clienteInfo as any).profiles) ? (clienteInfo as any).profiles[0] : (clienteInfo as any).profiles;
+  const nombreCliente = [perfilCliente?.nombre, perfilCliente?.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
+  const empresa = (clienteInfo as any).empresa || null;
+
+  // Si no hay comercial asignado, el aviso no se pierde — va directo
+  // al correo general de la empresa como destinatario principal.
+  const destinoPrincipal = comercial?.email
+    ? [{ email: comercial.email, name: [comercial.nombre, comercial.apellidos].filter(Boolean).join(' ') || undefined }]
+    : listaDestinatarios_(EMAIL_DESTINO);
+  const cc = comercial?.email ? listaDestinatarios_(EMAIL_DESTINO) : [];
+
+  if (!destinoPrincipal.length) {
+    return responder({ success: true, resultado: { ok: false, detalle: 'Sin comercial asignado ni PEDIDOS_EMAIL_DESTINO configurado — no hay a quién avisar' } });
+  }
+
+  const remitente = { name: 'Orencio Matas y Hnos — Área de Clientes', email: EMAIL_REMITENTE };
+  const boton = AREA_CLIENTES_URL ? { texto: 'Ver chat', url: AREA_CLIENTES_URL + '/gestion/clientes.html?cliente=' + mensaje.cliente_id + '&chat=1' } : null;
+
+  const html = construirEmailProfesional_(
+    '<h2 style="margin:0 0 8px; font-size:19px;">Nuevo mensaje de ' + escapeHtml_(nombreCliente) + (empresa ? ' (' + escapeHtml_(empresa) + ')' : '') + '</h2>' +
+    '<div style="margin:14px 0; padding:12px 14px; background:#f8fafc; border-left:3px solid #1976D2; border-radius:6px; white-space:pre-wrap;">' +
+    escapeHtml_(mensaje.texto) +
+    '</div>' +
+    '<p style="margin:10px 0 0; color:#94a3b8; font-size:0.85em;">Puedes responder directamente desde el chat del Área de Clientes.</p>',
+    boton
+  );
+
+  const resultado = await enviarCorreoBrevo_(BREVO_API_KEY, remitente, destinoPrincipal, cc, 'Nuevo mensaje de ' + nombreCliente + ' — Área de Clientes', html);
+  return responder({ success: true, resultado });
+});
