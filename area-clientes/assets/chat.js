@@ -1,7 +1,7 @@
-// Chat cliente ↔ comercial (Fase 9, iteración 1: solo texto — editar/
-// eliminar/citar/emoticonos/imágenes/audio quedan para iteraciones
-// posteriores). Compartido por las páginas de cliente (catalogo.html,
-// mis-pedidos.html, propuesta.html) y por gestion/clientes.html.
+// Chat cliente ↔ comercial — editar/eliminar/citar, reacciones de
+// emoticono, imágenes y audio (Fase 9, iteraciones 1 a 5). Compartido
+// por las páginas de cliente (catalogo.html, mis-pedidos.html,
+// propuesta.html) y por gestion/clientes.html.
 //
 // window.abrirChatCliente_(cliente, miId, miRol, miToken, idCliente, nombreCliente)
 // abre la modal (la reconstruye entera cada vez que se llama, mismo
@@ -24,6 +24,8 @@ function conTiempoLimite_(promesa, ms, mensaje) {
 const EMOJIS_RESPUESTA_RAPIDA_ = ['👍', '❤️', '😂', '😮', '👏', '✅'];
 const TAMANO_MAXIMO_IMAGEN_ = 5 * 1024 * 1024;
 const MIME_IMAGEN_PERMITIDOS_ = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const TAMANO_MAXIMO_AUDIO_ = 8 * 1024 * 1024;
+const DURACION_MAXIMA_AUDIO_MS_ = 120000; // 2 minutos — corta sola la grabación a partir de ahí.
 
 window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idCliente, nombreCliente) {
     const ROL_LABEL_ = {
@@ -56,6 +58,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '<form class="modal-chat__formulario" id="chatFormulario">' +
                 '<input type="file" id="chatArchivoImagen" accept="' + MIME_IMAGEN_PERMITIDOS_.join(',') + '" hidden>' +
                 '<button type="button" class="boton-fila" id="chatBotonImagen" title="Adjuntar imagen (máx. 5 MB)">📷</button>' +
+                '<button type="button" class="boton-fila" id="chatBotonAudio" title="Grabar audio (máx. 2 min)">🎤</button>' +
                 '<textarea id="chatTexto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…"></textarea>' +
                 '<button type="submit" class="boton-principal" id="chatBotonEnviar" style="width:auto;">Enviar</button>' +
             '</form>' +
@@ -70,8 +73,18 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     const citaActualDiv = document.getElementById('chatCitaActual');
     const botonImagen = document.getElementById('chatBotonImagen');
     const archivoImagenInput = document.getElementById('chatArchivoImagen');
+    const botonAudio = document.getElementById('chatBotonAudio');
 
-    function cerrar_() { overlay.classList.remove('activo'); }
+    // Si se cierra la modal a media grabación, se para y se descarta
+    // (nunca se envía sola) — sobre todo para soltar el micrófono, que
+    // si no se queda activo indefinidamente.
+    function cerrar_() {
+        if (grabadorAudio_ && grabadorAudio_.state === 'recording') {
+            grabacionDescartada_ = true;
+            grabadorAudio_.stop();
+        }
+        overlay.classList.remove('activo');
+    }
     document.getElementById('botonCerrarChat').addEventListener('click', cerrar_);
     overlay.addEventListener('click', function (ev) { if (ev.target === overlay) cerrar_(); });
 
@@ -135,19 +148,29 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             (citados || []).forEach(function (c) { citasPorId[c.id] = c; });
         }
 
-        // URLs firmadas de las imágenes a mostrar (propias y citadas) —
+        // URLs firmadas de los adjuntos a mostrar (propios y citados) —
         // una sola llamada por lote en vez de una por mensaje. El bucket
         // es privado: sin firmar no hay forma de ver el archivo, ni
         // siquiera adivinando la ruta.
-        const rutasImagenes = Array.from(new Set(
+        const rutasAdjuntos = Array.from(new Set(
             (mensajes || [])
-                .filter(function (m) { return m.tipo === 'imagen' && !m.eliminado_en && m.adjunto_path; })
+                .filter(function (m) { return (m.tipo === 'imagen' || m.tipo === 'audio') && !m.eliminado_en && m.adjunto_path; })
                 .map(function (m) { return m.adjunto_path; })
         ));
         let urlPorRuta = {};
-        if (rutasImagenes.length) {
-            const { data: firmadas } = await cliente.storage.from('chat-adjuntos').createSignedUrls(rutasImagenes, 3600);
+        if (rutasAdjuntos.length) {
+            const { data: firmadas } = await cliente.storage.from('chat-adjuntos').createSignedUrls(rutasAdjuntos, 3600);
             (firmadas || []).forEach(function (f) { if (f && f.signedUrl && !f.error) urlPorRuta[f.path] = f.signedUrl; });
+        }
+
+        // Etiqueta de un mensaje cuando no se muestra entero (al citarlo
+        // o en la vista previa de "Responder a…") — para imagen/audio no
+        // hay texto que mostrar, así que se sustituye por un icono +
+        // el pie de foto si lo hay.
+        function etiquetaMensaje_(msg) {
+            if (msg.tipo === 'imagen') return '📷 Imagen' + (msg.texto && msg.texto.trim() ? ' — ' + msg.texto : '');
+            if (msg.tipo === 'audio') return '🎤 Audio' + (msg.texto && msg.texto.trim() ? ' — ' + msg.texto : '');
+            return msg.texto;
         }
 
         function nombreDe_(perfilEmbebido, rol) {
@@ -167,22 +190,27 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
 
                 const cita = m.cita_id ? citasPorId[m.cita_id] : null;
                 const textoCitaMostrado = cita
-                    ? (cita.eliminado_en ? 'Mensaje eliminado' : (cita.tipo === 'imagen' ? ('📷 Imagen' + (cita.texto.trim() ? ' — ' + cita.texto : '')) : cita.texto))
+                    ? (cita.eliminado_en ? 'Mensaje eliminado' : etiquetaMensaje_(cita))
                     : '';
                 const citaHtml = (!eliminado && cita)
                     ? '<div class="mensaje-chat__cita">' + escapar_(nombreDe_(cita.profiles, cita.autor_rol)) + ': ' +
                       escapar_(recortar_(textoCitaMostrado, 120)) + '</div>'
                     : '';
-                const textoCitable = m.tipo === 'imagen' ? ('📷 Imagen' + (m.texto.trim() ? ' — ' + m.texto : '')) : m.texto;
+                const textoCitable = etiquetaMensaje_(m);
 
                 if (editandoId_ === m.id) {
-                    const urlImagenEdicion = m.tipo === 'imagen' ? urlPorRuta[m.adjunto_path] : null;
+                    const urlAdjuntoEdicion = (m.tipo === 'imagen' || m.tipo === 'audio') ? urlPorRuta[m.adjunto_path] : null;
+                    const previaAdjuntoEdicion = !urlAdjuntoEdicion ? '' : (
+                        m.tipo === 'imagen'
+                            ? '<div class="mensaje-chat__imagen"><img src="' + urlAdjuntoEdicion + '" alt="Imagen adjunta"></div>'
+                            : '<div class="mensaje-chat__audio"><audio controls src="' + urlAdjuntoEdicion + '" preload="none"></audio></div>'
+                    );
                     return (
                         '<div class="mensaje-chat' + (esMio ? ' mensaje-chat--propio' : '') + '" data-id="' + m.id + '">' +
                             '<div class="mensaje-chat__cabecera">' + escapar_(nombreAutor) + ' <span class="mensaje-chat__rol">(' + (ROL_LABEL_[m.autor_rol] || m.autor_rol) + ')</span></div>' +
                             citaHtml +
-                            (urlImagenEdicion ? '<div class="mensaje-chat__imagen"><img src="' + urlImagenEdicion + '" alt="Imagen adjunta"></div>' : '') +
-                            '<textarea class="mensaje-chat__editar-textarea" maxlength="4000" placeholder="Pie de foto (opcional)">' + escapar_(m.texto) + '</textarea>' +
+                            previaAdjuntoEdicion +
+                            '<textarea class="mensaje-chat__editar-textarea" maxlength="4000" placeholder="' + (m.tipo === 'texto' ? 'Mensaje' : 'Pie de foto (opcional)') + '">' + escapar_(m.texto) + '</textarea>' +
                             '<div class="mensaje-chat__acciones">' +
                                 '<button type="button" class="boton-fila boton-guardar-edicion" data-id="' + m.id + '">Guardar</button>' +
                                 '<button type="button" class="boton-fila boton-cancelar-edicion">Cancelar</button>' +
@@ -221,6 +249,15 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                             (urlImagen
                                 ? '<a href="' + urlImagen + '" target="_blank" rel="noopener"><img src="' + urlImagen + '" alt="Imagen adjunta" loading="lazy"></a>'
                                 : '<div class="mensaje-chat__imagen-error">No se ha podido cargar la imagen.</div>') +
+                        '</div>' +
+                        (m.texto.trim() ? '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>' : '');
+                } else if (m.tipo === 'audio') {
+                    const urlAudio = urlPorRuta[m.adjunto_path];
+                    cuerpoHtml =
+                        '<div class="mensaje-chat__audio">' +
+                            (urlAudio
+                                ? '<audio controls src="' + urlAudio + '" preload="none"></audio>'
+                                : '<div class="mensaje-chat__imagen-error">No se ha podido cargar el audio.</div>') +
                         '</div>' +
                         (m.texto.trim() ? '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>' : '');
                 } else {
@@ -399,6 +436,35 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         return true;
     }
 
+    // Misma idea que enviarImagen_ pero con el audio grabado — el
+    // blob que entrega MediaRecorder al parar la grabación.
+    async function enviarAudio_(blob, citaId) {
+        const extension = (blob.type.split('/')[1] || 'webm').split(';')[0];
+        const ruta = idCliente + '/' + crypto.randomUUID() + '.' + extension;
+        const { error: errorSubida } = await cliente.storage.from('chat-adjuntos').upload(ruta, blob, { contentType: blob.type });
+        if (errorSubida) {
+            avisoError.textContent = 'No se ha podido subir el audio: ' + errorSubida.message;
+            avisoError.classList.add('activo');
+            return false;
+        }
+
+        const { data: insertado, error } = await cliente
+            .from('chat_mensajes')
+            .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: textoInput.value.trim(), tipo: 'audio', adjunto_path: ruta, cita_id: citaId || null })
+            .select('id')
+            .single();
+
+        if (error) {
+            avisoError.textContent = 'No se ha podido enviar el audio: ' + error.message;
+            avisoError.classList.add('activo');
+            return false;
+        }
+
+        textoInput.value = '';
+        await avisarYRecargar_(insertado.id);
+        return true;
+    }
+
     formulario.addEventListener('submit', async function (ev) {
         ev.preventDefault();
         const texto = textoInput.value.trim();
@@ -438,6 +504,69 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         if (!ok) return;
         citaActual_ = null;
         pintarCitaActual_();
+    });
+
+    // Grabación de audio — un clic empieza, otro clic (o pasados los
+    // 2 minutos) para y sube lo grabado. No hay paso intermedio de
+    // "revisar antes de enviar": igual que un mensaje de voz típico,
+    // parar la grabación ya lo envía.
+    let grabadorAudio_ = null;
+    let trozosAudio_ = [];
+    let temporizadorMaxAudio_ = null;
+    let grabacionDescartada_ = false;
+    botonAudio.addEventListener('click', async function () {
+        if (grabadorAudio_ && grabadorAudio_.state === 'recording') {
+            grabadorAudio_.stop();
+            return;
+        }
+        if (!navigator.mediaDevices || !window.MediaRecorder) {
+            avisoError.textContent = 'Este dispositivo o navegador no admite grabar audio.';
+            avisoError.classList.add('activo');
+            return;
+        }
+        let flujo;
+        try {
+            flujo = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (e) {
+            avisoError.textContent = 'No se ha podido acceder al micrófono: ' + (e && e.message ? e.message : e);
+            avisoError.classList.add('activo');
+            return;
+        }
+        avisoError.classList.remove('activo');
+        trozosAudio_ = [];
+        grabacionDescartada_ = false;
+        grabadorAudio_ = new MediaRecorder(flujo);
+        grabadorAudio_.addEventListener('dataavailable', function (ev) {
+            if (ev.data && ev.data.size) trozosAudio_.push(ev.data);
+        });
+        grabadorAudio_.addEventListener('stop', async function () {
+            flujo.getTracks().forEach(function (t) { t.stop(); });
+            clearTimeout(temporizadorMaxAudio_);
+            botonAudio.textContent = '🎤';
+            botonAudio.classList.remove('boton-fila--grabando');
+            if (grabacionDescartada_) return;
+
+            const blob = new Blob(trozosAudio_, { type: grabadorAudio_.mimeType || 'audio/webm' });
+            if (!blob.size) return;
+            if (blob.size > TAMANO_MAXIMO_AUDIO_) {
+                avisoError.textContent = 'El audio pesa demasiado — el máximo es 8 MB.';
+                avisoError.classList.add('activo');
+                return;
+            }
+
+            botonAudio.disabled = true;
+            const ok = await enviarAudio_(blob, citaActual_ ? citaActual_.id : null);
+            botonAudio.disabled = false;
+            if (!ok) return;
+            citaActual_ = null;
+            pintarCitaActual_();
+        });
+        grabadorAudio_.start();
+        botonAudio.textContent = '⏹';
+        botonAudio.classList.add('boton-fila--grabando');
+        temporizadorMaxAudio_ = setTimeout(function () {
+            if (grabadorAudio_ && grabadorAudio_.state === 'recording') grabadorAudio_.stop();
+        }, DURACION_MAXIMA_AUDIO_MS_);
     });
 
     try {

@@ -148,15 +148,14 @@ Deno.serve(async (req) => {
     cita = citado as any;
   }
 
-  // URL firmada de la imagen adjunta (si la hay) — con el cliente de
-  // servicio, que ignora la RLS de Storage, así que no depende de
-  // quién sea el destinatario del correo. Una semana de validez: de
-  // sobra para que el aviso siga mostrando la imagen aunque se lea
-  // tarde.
-  let urlImagenMensaje: string | null = null;
-  if (mensaje.tipo === 'imagen' && mensaje.adjunto_path) {
+  // URL firmada del adjunto (si lo hay) — con el cliente de servicio,
+  // que ignora la RLS de Storage, así que no depende de quién sea el
+  // destinatario del correo. Una semana de validez: de sobra para que
+  // el aviso siga funcionando aunque se lea tarde.
+  let urlAdjuntoMensaje: string | null = null;
+  if ((mensaje.tipo === 'imagen' || mensaje.tipo === 'audio') && mensaje.adjunto_path) {
     const { data: firmada } = await admin.storage.from('chat-adjuntos').createSignedUrl(mensaje.adjunto_path, 60 * 60 * 24 * 7);
-    urlImagenMensaje = firmada?.signedUrl || null;
+    urlAdjuntoMensaje = firmada?.signedUrl || null;
   }
 
   // Solo el propio autor del mensaje puede disparar su aviso — nunca
@@ -188,23 +187,37 @@ Deno.serve(async (req) => {
     const nombreCita = [perfilCita?.nombre, perfilCita?.apellidos].filter(Boolean).join(' ') || 'Alguien';
     const textoCita = cita.eliminado_en
       ? 'Mensaje eliminado'
-      : (cita.tipo === 'imagen' ? ('📷 Imagen' + (cita.texto ? ' — ' + cita.texto : '')) : cita.texto);
+      : cita.tipo === 'imagen'
+        ? ('📷 Imagen' + (cita.texto ? ' — ' + cita.texto : ''))
+        : cita.tipo === 'audio'
+          ? ('🎤 Audio' + (cita.texto ? ' — ' + cita.texto : ''))
+          : cita.texto;
     citaHtml =
       '<div style="margin:0 0 8px; padding:8px 12px; background:#f1f5f9; border-left:3px solid #cbd5e1; border-radius:6px; color:#475569; font-size:0.9em;">' +
       '<strong>' + escapeHtml_(nombreCita) + ':</strong> ' + escapeHtml_(textoCita) +
       '</div>';
   }
 
-  // Cuerpo del mensaje — una imagen (con su pie de foto opcional
-  // debajo) o el texto normal.
-  const cuerpoMensajeHtml = mensaje.tipo === 'imagen'
-    ? (
-        (urlImagenMensaje
-          ? '<img src="' + escapeHtml_(urlImagenMensaje) + '" alt="Imagen adjunta" style="max-width:100%; border-radius:8px; display:block;' + (mensaje.texto ? ' margin-bottom:8px;' : '') + '">'
-          : '<p style="margin:0; color:#94a3b8;">(No se ha podido generar el enlace a la imagen)</p>') +
-        (mensaje.texto ? '<div style="white-space:pre-wrap;">' + escapeHtml_(mensaje.texto) + '</div>' : '')
-      )
-    : '<div style="white-space:pre-wrap;">' + escapeHtml_(mensaje.texto) + '</div>';
+  // Cuerpo del mensaje — una imagen o un enlace para escuchar el audio
+  // (los clientes de correo no reproducen <audio> de forma fiable,
+  // así que se enlaza en vez de incrustarlo), cada uno con su pie de
+  // foto opcional debajo, o el texto normal.
+  let cuerpoMensajeHtml: string;
+  if (mensaje.tipo === 'imagen') {
+    cuerpoMensajeHtml =
+      (urlAdjuntoMensaje
+        ? '<img src="' + escapeHtml_(urlAdjuntoMensaje) + '" alt="Imagen adjunta" style="max-width:100%; border-radius:8px; display:block;' + (mensaje.texto ? ' margin-bottom:8px;' : '') + '">'
+        : '<p style="margin:0; color:#94a3b8;">(No se ha podido generar el enlace a la imagen)</p>') +
+      (mensaje.texto ? '<div style="white-space:pre-wrap;">' + escapeHtml_(mensaje.texto) + '</div>' : '');
+  } else if (mensaje.tipo === 'audio') {
+    cuerpoMensajeHtml =
+      (urlAdjuntoMensaje
+        ? '<a href="' + escapeHtml_(urlAdjuntoMensaje) + '" target="_blank" rel="noopener" style="display:inline-block; font-weight:bold; color:#1976D2;">🎤 Escuchar mensaje de audio →</a>'
+        : '<p style="margin:0; color:#94a3b8;">(No se ha podido generar el enlace al audio)</p>') +
+      (mensaje.texto ? '<div style="white-space:pre-wrap; margin-top:8px;">' + escapeHtml_(mensaje.texto) + '</div>' : '');
+  } else {
+    cuerpoMensajeHtml = '<div style="white-space:pre-wrap;">' + escapeHtml_(mensaje.texto) + '</div>';
+  }
 
   if (mensaje.autor_rol === 'cliente') {
     // Al comercial asignado, con copia al correo general de la
