@@ -37,6 +37,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '</div>' +
             '<div class="modal-chat__mensajes" id="chatMensajes"><div class="modal-notificaciones__vacio">Cargando…</div></div>' +
             '<div class="aviso aviso--error" id="chatAvisoError" style="margin:0 18px 10px;"></div>' +
+            '<div class="modal-chat__cita-actual" id="chatCitaActual" style="display:none;"></div>' +
             '<form class="modal-chat__formulario" id="chatFormulario">' +
                 '<textarea id="chatTexto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…" required></textarea>' +
                 '<button type="submit" class="boton-principal" id="chatBotonEnviar" style="width:auto;">Enviar</button>' +
@@ -49,15 +50,33 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     const formulario = document.getElementById('chatFormulario');
     const textoInput = document.getElementById('chatTexto');
     const botonEnviar = document.getElementById('chatBotonEnviar');
+    const citaActualDiv = document.getElementById('chatCitaActual');
 
     function cerrar_() { overlay.classList.remove('activo'); }
     document.getElementById('botonCerrarChat').addEventListener('click', cerrar_);
     overlay.addEventListener('click', function (ev) { if (ev.target === overlay) cerrar_(); });
 
+    let citaActual_ = null; // { id, autorNombre, texto } — mensaje al que se está respondiendo.
+    let editandoId_ = null; // id del mensaje que se está editando ahora mismo (solo uno a la vez).
+
+    function recortar_(s, n) {
+        s = String(s || '');
+        return s.length > n ? s.slice(0, n) + '…' : s;
+    }
+
+    function pintarCitaActual_() {
+        if (!citaActual_) { citaActualDiv.style.display = 'none'; citaActualDiv.innerHTML = ''; return; }
+        citaActualDiv.style.display = 'flex';
+        citaActualDiv.innerHTML =
+            '<div class="modal-chat__cita-actual-texto"><strong>' + escapar_(citaActual_.autorNombre) + '</strong>: ' + escapar_(recortar_(citaActual_.texto, 120)) + '</div>' +
+            '<button type="button" class="modal-chat__cita-actual-cerrar" id="botonQuitarCita" aria-label="Quitar cita">✕</button>';
+        document.getElementById('botonQuitarCita').addEventListener('click', function () { citaActual_ = null; pintarCitaActual_(); });
+    }
+
     async function cargarYPintar_() {
         const { data: mensajes, error } = await cliente
             .from('chat_mensajes')
-            .select('id, autor_id, autor_rol, texto, creado_en, profiles(nombre, apellidos)')
+            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, profiles(nombre, apellidos), cita:chat_mensajes!chat_mensajes_cita_id_fkey(id, texto, eliminado_en, autor_rol, profiles(nombre, apellidos))')
             .eq('cliente_id', idCliente)
             .order('creado_en', { ascending: true });
 
@@ -83,25 +102,111 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             });
         }
 
+        function nombreDe_(perfilEmbebido, rol) {
+            const perfil = desenvolver_(perfilEmbebido) || {};
+            return [perfil.nombre, perfil.apellidos].filter(Boolean).join(' ') || ROL_LABEL_[rol] || 'Usuario';
+        }
+
         if (!mensajes || mensajes.length === 0) {
             contenedorMensajes.innerHTML = '<div class="modal-notificaciones__vacio">Todavía no hay mensajes. Escribe el primero.</div>';
         } else {
             contenedorMensajes.innerHTML = mensajes.map(function (m) {
                 const esMio = m.autor_id === miId;
-                const perfilAutor = desenvolver_(m.profiles) || {};
-                const nombreAutor = [perfilAutor.nombre, perfilAutor.apellidos].filter(Boolean).join(' ') || ROL_LABEL_[m.autor_rol] || 'Usuario';
+                const eliminado = !!m.eliminado_en;
+                const nombreAutor = nombreDe_(m.profiles, m.autor_rol);
                 const lectores = (lecturasPorMensaje[m.id] || []).filter(function (l) { return l.id !== m.autor_id; });
                 const textoLeido = lectores.length ? 'Visto por: ' + lectores.map(function (l) { return escapar_(l.nombre); }).join(', ') : '';
+
+                const cita = desenvolver_(m.cita);
+                const citaHtml = (!eliminado && cita)
+                    ? '<div class="mensaje-chat__cita">' + escapar_(nombreDe_(cita.profiles, cita.autor_rol)) + ': ' +
+                      escapar_(recortar_(cita.eliminado_en ? 'Mensaje eliminado' : cita.texto, 120)) + '</div>'
+                    : '';
+
+                if (editandoId_ === m.id) {
+                    return (
+                        '<div class="mensaje-chat' + (esMio ? ' mensaje-chat--propio' : '') + '" data-id="' + m.id + '">' +
+                            '<div class="mensaje-chat__cabecera">' + escapar_(nombreAutor) + ' <span class="mensaje-chat__rol">(' + (ROL_LABEL_[m.autor_rol] || m.autor_rol) + ')</span></div>' +
+                            citaHtml +
+                            '<textarea class="mensaje-chat__editar-textarea" maxlength="4000">' + escapar_(m.texto) + '</textarea>' +
+                            '<div class="mensaje-chat__acciones">' +
+                                '<button type="button" class="boton-fila boton-guardar-edicion" data-id="' + m.id + '">Guardar</button>' +
+                                '<button type="button" class="boton-fila boton-cancelar-edicion">Cancelar</button>' +
+                            '</div>' +
+                        '</div>'
+                    );
+                }
+
+                const accionesHtml = eliminado ? '' : (
+                    '<div class="mensaje-chat__acciones">' +
+                        '<button type="button" class="boton-citar-mensaje" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(m.texto) + '">Responder</button>' +
+                        (esMio ? '<button type="button" class="boton-editar-mensaje" data-id="' + m.id + '">Editar</button>' : '') +
+                        (esMio ? '<button type="button" class="boton-eliminar-mensaje" data-id="' + m.id + '">Eliminar</button>' : '') +
+                    '</div>'
+                );
+
                 return (
-                    '<div class="mensaje-chat' + (esMio ? ' mensaje-chat--propio' : '') + '">' +
+                    '<div class="mensaje-chat' + (esMio ? ' mensaje-chat--propio' : '') + (eliminado ? ' mensaje-chat--eliminado' : '') + '" data-id="' + m.id + '">' +
                         '<div class="mensaje-chat__cabecera">' + escapar_(nombreAutor) + ' <span class="mensaje-chat__rol">(' + (ROL_LABEL_[m.autor_rol] || m.autor_rol) + ')</span></div>' +
-                        '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>' +
-                        '<div class="mensaje-chat__meta">' + formatearFecha_(m.creado_en) + (textoLeido ? ' · ' + textoLeido : '') + '</div>' +
+                        citaHtml +
+                        '<div class="mensaje-chat__texto">' + (eliminado ? '<em>Mensaje eliminado</em>' : escapar_(m.texto)) + '</div>' +
+                        '<div class="mensaje-chat__meta">' + formatearFecha_(m.creado_en) + (m.editado_en && !eliminado ? ' (editado)' : '') + (textoLeido ? ' · ' + textoLeido : '') + '</div>' +
+                        accionesHtml +
                     '</div>'
                 );
             }).join('');
         }
         contenedorMensajes.scrollTop = contenedorMensajes.scrollHeight;
+
+        contenedorMensajes.querySelectorAll('.boton-citar-mensaje').forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                citaActual_ = { id: boton.dataset.id, autorNombre: boton.dataset.autor, texto: boton.dataset.texto };
+                pintarCitaActual_();
+                textoInput.focus();
+            });
+        });
+        contenedorMensajes.querySelectorAll('.boton-editar-mensaje').forEach(function (boton) {
+            boton.addEventListener('click', function () { editandoId_ = boton.dataset.id; cargarYPintar_(); });
+        });
+        contenedorMensajes.querySelectorAll('.boton-cancelar-edicion').forEach(function (boton) {
+            boton.addEventListener('click', function () { editandoId_ = null; cargarYPintar_(); });
+        });
+        contenedorMensajes.querySelectorAll('.boton-guardar-edicion').forEach(function (boton) {
+            boton.addEventListener('click', async function () {
+                const fila = boton.closest('.mensaje-chat');
+                const nuevoTexto = fila.querySelector('.mensaje-chat__editar-textarea').value.trim();
+                if (!nuevoTexto) return;
+                boton.disabled = true;
+                const { error: errorEditar } = await cliente
+                    .from('chat_mensajes')
+                    .update({ texto: nuevoTexto, editado_en: new Date().toISOString() })
+                    .eq('id', boton.dataset.id);
+                if (errorEditar) {
+                    avisoError.textContent = 'No se ha podido editar el mensaje: ' + errorEditar.message;
+                    avisoError.classList.add('activo');
+                    boton.disabled = false;
+                    return;
+                }
+                editandoId_ = null;
+                await cargarYPintar_();
+            });
+        });
+        contenedorMensajes.querySelectorAll('.boton-eliminar-mensaje').forEach(function (boton) {
+            boton.addEventListener('click', async function () {
+                const confirmado = await window.confirmarModal_('Eliminar mensaje', 'Se sustituirá por "Mensaje eliminado" para todos — no se puede deshacer.', 'Eliminar', true);
+                if (!confirmado) return;
+                const { error: errorEliminar } = await cliente
+                    .from('chat_mensajes')
+                    .update({ eliminado_en: new Date().toISOString() })
+                    .eq('id', boton.dataset.id);
+                if (errorEliminar) {
+                    avisoError.textContent = 'No se ha podido eliminar el mensaje: ' + errorEliminar.message;
+                    avisoError.classList.add('activo');
+                    return;
+                }
+                await cargarYPintar_();
+            });
+        });
 
         // Marca como leído todo lo que no es mío y todavía no tengo
         // registrado — nunca hace falta marcar los propios mensajes.
@@ -122,7 +227,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
 
         const { data: insertado, error } = await cliente
             .from('chat_mensajes')
-            .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: texto })
+            .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: texto, cita_id: citaActual_ ? citaActual_.id : null })
             .select('id')
             .single();
 
@@ -133,6 +238,8 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             return;
         }
         textoInput.value = '';
+        citaActual_ = null;
+        pintarCitaActual_();
 
         // Aviso por correo (solo cuando escribe el cliente) — nunca
         // bloquea ni deshace el envío si falla.

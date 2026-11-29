@@ -122,10 +122,12 @@ Deno.serve(async (req) => {
 
   const { data: mensaje, error: errorMensaje } = await admin
     .from('chat_mensajes')
-    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en')
+    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en, cita:chat_mensajes!chat_mensajes_cita_id_fkey(texto, eliminado_en, autor_rol, profiles(nombre, apellidos))')
     .eq('id', mensajeId)
     .maybeSingle();
   if (errorMensaje || !mensaje) return responder({ error: 'Mensaje no encontrado' }, 404);
+
+  const cita = Array.isArray((mensaje as any).cita) ? (mensaje as any).cita[0] : (mensaje as any).cita;
 
   // Solo el propio cliente que escribió el mensaje puede disparar este
   // aviso — una respuesta de un usuario interno nunca manda correo.
@@ -160,8 +162,22 @@ Deno.serve(async (req) => {
   const remitente = { name: 'Orencio Matas y Hnos — Área de Clientes', email: EMAIL_REMITENTE };
   const boton = AREA_CLIENTES_URL ? { texto: 'Ver chat', url: AREA_CLIENTES_URL + '/gestion/clientes.html?cliente=' + mensaje.cliente_id + '&chat=1' } : null;
 
+  // Si el mensaje cita a otro, se incluye también — da contexto sin
+  // tener que abrir el chat para saber a qué responde.
+  let citaHtml = '';
+  if (cita) {
+    const perfilCita = Array.isArray(cita.profiles) ? cita.profiles[0] : cita.profiles;
+    const nombreCita = [perfilCita?.nombre, perfilCita?.apellidos].filter(Boolean).join(' ') || 'Alguien';
+    const textoCita = cita.eliminado_en ? 'Mensaje eliminado' : cita.texto;
+    citaHtml =
+      '<div style="margin:0 0 8px; padding:8px 12px; background:#f1f5f9; border-left:3px solid #cbd5e1; border-radius:6px; color:#475569; font-size:0.9em;">' +
+      '<strong>' + escapeHtml_(nombreCita) + ':</strong> ' + escapeHtml_(textoCita) +
+      '</div>';
+  }
+
   const html = construirEmailProfesional_(
     '<h2 style="margin:0 0 8px; font-size:19px;">Nuevo mensaje de ' + escapeHtml_(nombreCliente) + (empresa ? ' (' + escapeHtml_(empresa) + ')' : '') + '</h2>' +
+    citaHtml +
     '<div style="margin:14px 0; padding:12px 14px; background:#f8fafc; border-left:3px solid #1976D2; border-radius:6px; white-space:pre-wrap;">' +
     escapeHtml_(mensaje.texto) +
     '</div>' +
