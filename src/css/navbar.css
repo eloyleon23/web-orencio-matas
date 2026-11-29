@@ -313,32 +313,43 @@
   .navbar__inner { min-height: 72px; }
   .navbar__toggle { display: inline-flex; }
 
+  /* Panel lateral (no un desplegable a todo lo ancho): fijo al borde
+     derecho, con un ancho limitado — así en portátiles grandes y
+     tablets el menú abierto deja ver el resto de la página al lado,
+     en vez de taparla entera. Ver captura real de Eloy en portátil de
+     escritorio (ventana ancha, no tablet/móvil): el desplegable
+     anterior ("left:20px; right:20px") ocupaba casi todo el ancho de
+     la ventana. */
   .navbar__nav {
-    position: absolute;
-    top: calc(100% + 1px);
-    left: 20px;
-    right: 20px;
+    position: fixed;
+    top: 73px;
+    right: 0;
+    left: auto;
+    bottom: 0;
+    width: min(340px, 86vw);
+    z-index: 110;
     display: grid;
+    align-content: start;
     gap: 18px;
     padding: 22px;
-    border: 1px solid rgba(15, 17, 21, 0.08);
-    border-radius: var(--radius-medium);
+    border: none;
+    border-left: 1px solid rgba(15, 17, 21, 0.08);
+    border-radius: 0;
     background: var(--primary-white);
     box-shadow: var(--shadow-hover);
-    opacity: 0;
     visibility: hidden;
-    transform: translateY(-8px);
-    transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
-    max-height: calc(100vh - 100px);
-    max-height: calc(100dvh - 100px);
+    transform: translateX(100%);
+    transition: transform 0.25s ease, visibility 0.25s ease;
+    max-height: none;
+    height: calc(100vh - 73px);
+    height: calc(100dvh - 73px);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
 
   .navbar__nav.is-open {
-    opacity: 1;
     visibility: visible;
-    transform: translateY(0);
+    transform: translateX(0);
   }
 
   .navbar__menu {
