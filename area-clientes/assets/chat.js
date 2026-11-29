@@ -266,9 +266,11 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         citaActual_ = null;
         pintarCitaActual_();
 
-        // Aviso por correo (solo cuando escribe el cliente) — nunca
+        // Aviso por correo — al comercial si escribe el cliente, o al
+        // cliente si responde un usuario interno (la Edge Function
+        // decide el destino según el rol de quien escribió). Nunca
         // bloquea ni deshace el envío si falla.
-        if (miRol === 'cliente' && miToken) {
+        if (miToken) {
             fetch(window.SUPABASE_URL + '/functions/v1/chat-mensaje-email', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + miToken },

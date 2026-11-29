@@ -1,12 +1,18 @@
-// Edge Function: aviso por correo cuando EL CLIENTE escribe un mensaje
-// en su chat (Fase 9, iteración 1) — nunca cuando responde un usuario
-// interno (eso ya le enciende la campana al comercial dentro del
-// propio Área de Clientes, no hace falta correo).
+// Edge Function: aviso por correo de cada mensaje nuevo del chat, en
+// cualquiera de los dos sentidos (Fase 9, iteración 2 — en la
+// iteración 1 solo avisaba cuando escribía el cliente):
+//   - Escribe EL CLIENTE → al comercial asignado, con copia al correo
+//     general de la empresa.
+//   - Escribe un USUARIO INTERNO → al cliente, a su email real o al de
+//     pruebas según el MISMO interruptor que ya usan
+//     notificar-pedido/notificar-cambio-estado
+//     (PEDIDOS_ACTIVAR_CLIENTES_REALES) — nunca se le escribe a un
+//     cliente real mientras se está probando.
 //
-// Va al comercial asignado al cliente, con copia al correo general de
-// la empresa — reutiliza EXACTAMENTE los mismos secretos que ya usan
-// notificar-pedido/notificar-cambio-estado (ver su CONFIGURACION.md):
-// BREVO_API_KEY, PEDIDOS_EMAIL_REMITENTE, PEDIDOS_EMAIL_DESTINO,
+// Reutiliza EXACTAMENTE los mismos secretos que ya usan esas dos
+// funciones (ver su CONFIGURACION.md): BREVO_API_KEY,
+// PEDIDOS_EMAIL_REMITENTE, PEDIDOS_EMAIL_DESTINO,
+// PEDIDOS_ACTIVAR_CLIENTES_REALES, PEDIDOS_EMAIL_PRUEBA_CLIENTE,
 // AREA_CLIENTES_URL. Nada nuevo que configurar.
 //
 // Un fallo aquí nunca deshace ni bloquea nada — el mensaje ya ha
@@ -97,6 +103,8 @@ Deno.serve(async (req) => {
   const BREVO_API_KEY = Deno.env.get('BREVO_API_KEY');
   const EMAIL_REMITENTE = Deno.env.get('PEDIDOS_EMAIL_REMITENTE');
   const EMAIL_DESTINO = Deno.env.get('PEDIDOS_EMAIL_DESTINO');
+  const ACTIVAR_CLIENTES_REALES = (Deno.env.get('PEDIDOS_ACTIVAR_CLIENTES_REALES') || '').toLowerCase() === 'true';
+  const EMAIL_PRUEBA_CLIENTE = Deno.env.get('PEDIDOS_EMAIL_PRUEBA_CLIENTE');
   const AREA_CLIENTES_URL = (Deno.env.get('AREA_CLIENTES_URL') || '').replace(/\/+$/, '');
 
   if (!BREVO_API_KEY || !EMAIL_REMITENTE) {
@@ -140,10 +148,10 @@ Deno.serve(async (req) => {
     cita = citado as any;
   }
 
-  // Solo el propio cliente que escribió el mensaje puede disparar este
-  // aviso — una respuesta de un usuario interno nunca manda correo.
-  if (mensaje.autor_id !== llamanteId || mensaje.autor_rol !== 'cliente') {
-    return responder({ error: 'Este aviso solo lo dispara el cliente autor del mensaje' }, 403);
+  // Solo el propio autor del mensaje puede disparar su aviso — nunca
+  // en nombre de otro.
+  if (mensaje.autor_id !== llamanteId) {
+    return responder({ error: 'Este aviso solo lo dispara el autor del mensaje' }, 403);
   }
 
   const { data: clienteInfo } = await admin
@@ -159,19 +167,7 @@ Deno.serve(async (req) => {
   const nombreCliente = [perfilCliente?.nombre, perfilCliente?.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
   const empresa = (clienteInfo as any).empresa || null;
 
-  // Si no hay comercial asignado, el aviso no se pierde — va directo
-  // al correo general de la empresa como destinatario principal.
-  const destinoPrincipal = comercial?.email
-    ? [{ email: comercial.email, name: [comercial.nombre, comercial.apellidos].filter(Boolean).join(' ') || undefined }]
-    : listaDestinatarios_(EMAIL_DESTINO);
-  const cc = comercial?.email ? listaDestinatarios_(EMAIL_DESTINO) : [];
-
-  if (!destinoPrincipal.length) {
-    return responder({ success: true, resultado: { ok: false, detalle: 'Sin comercial asignado ni PEDIDOS_EMAIL_DESTINO configurado — no hay a quién avisar' } });
-  }
-
   const remitente = { name: 'Orencio Matas y Hnos — Área de Clientes', email: EMAIL_REMITENTE };
-  const boton = AREA_CLIENTES_URL ? { texto: 'Ver chat', url: AREA_CLIENTES_URL + '/gestion/clientes.html?cliente=' + mensaje.cliente_id + '&chat=1' } : null;
 
   // Si el mensaje cita a otro, se incluye también — da contexto sin
   // tener que abrir el chat para saber a qué responde.
@@ -186,8 +182,47 @@ Deno.serve(async (req) => {
       '</div>';
   }
 
+  if (mensaje.autor_rol === 'cliente') {
+    // Al comercial asignado, con copia al correo general de la
+    // empresa. Si no hay comercial asignado, el aviso no se pierde —
+    // va directo al correo general como destinatario principal.
+    const destinoPrincipal = comercial?.email
+      ? [{ email: comercial.email, name: [comercial.nombre, comercial.apellidos].filter(Boolean).join(' ') || undefined }]
+      : listaDestinatarios_(EMAIL_DESTINO);
+    const cc = comercial?.email ? listaDestinatarios_(EMAIL_DESTINO) : [];
+
+    if (!destinoPrincipal.length) {
+      return responder({ success: true, resultado: { ok: false, detalle: 'Sin comercial asignado ni PEDIDOS_EMAIL_DESTINO configurado — no hay a quién avisar' } });
+    }
+
+    const boton = AREA_CLIENTES_URL ? { texto: 'Ver chat', url: AREA_CLIENTES_URL + '/gestion/clientes.html?cliente=' + mensaje.cliente_id + '&chat=1' } : null;
+    const html = construirEmailProfesional_(
+      '<h2 style="margin:0 0 8px; font-size:19px;">Nuevo mensaje de ' + escapeHtml_(nombreCliente) + (empresa ? ' (' + escapeHtml_(empresa) + ')' : '') + '</h2>' +
+      citaHtml +
+      '<div style="margin:14px 0; padding:12px 14px; background:#f8fafc; border-left:3px solid #1976D2; border-radius:6px; white-space:pre-wrap;">' +
+      escapeHtml_(mensaje.texto) +
+      '</div>' +
+      '<p style="margin:10px 0 0; color:#94a3b8; font-size:0.85em;">Puedes responder directamente desde el chat del Área de Clientes.</p>',
+      boton
+    );
+    const resultado = await enviarCorreoBrevo_(BREVO_API_KEY, remitente, destinoPrincipal, cc, 'Nuevo mensaje de ' + nombreCliente + ' — Área de Clientes', html);
+    return responder({ success: true, resultado });
+  }
+
+  // Responde un usuario interno — al cliente, a su email real o al de
+  // pruebas según el interruptor (mismo criterio que notificar-pedido/
+  // notificar-cambio-estado: nunca se escribe a un cliente real
+  // mientras ese interruptor siga sin activar).
+  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (perfilCliente?.email || '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
+  if (!destinoCliente) {
+    return responder({
+      success: true,
+      resultado: { ok: false, detalle: ACTIVAR_CLIENTES_REALES ? 'El cliente no tiene email en su perfil' : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado' },
+    });
+  }
+  const boton = AREA_CLIENTES_URL ? { texto: 'Ver chat', url: AREA_CLIENTES_URL + '/catalogo.html' } : null;
   const html = construirEmailProfesional_(
-    '<h2 style="margin:0 0 8px; font-size:19px;">Nuevo mensaje de ' + escapeHtml_(nombreCliente) + (empresa ? ' (' + escapeHtml_(empresa) + ')' : '') + '</h2>' +
+    '<h2 style="margin:0 0 8px; font-size:19px;">Tienes un mensaje nuevo</h2>' +
     citaHtml +
     '<div style="margin:14px 0; padding:12px 14px; background:#f8fafc; border-left:3px solid #1976D2; border-radius:6px; white-space:pre-wrap;">' +
     escapeHtml_(mensaje.texto) +
@@ -195,7 +230,12 @@ Deno.serve(async (req) => {
     '<p style="margin:10px 0 0; color:#94a3b8; font-size:0.85em;">Puedes responder directamente desde el chat del Área de Clientes.</p>',
     boton
   );
-
-  const resultado = await enviarCorreoBrevo_(BREVO_API_KEY, remitente, destinoPrincipal, cc, 'Nuevo mensaje de ' + nombreCliente + ' — Área de Clientes', html);
+  const resultado = await enviarCorreoBrevo_(
+    BREVO_API_KEY, remitente,
+    [{ email: destinoCliente, name: ACTIVAR_CLIENTES_REALES ? nombreCliente : undefined }],
+    [],
+    'Nuevo mensaje en tu Área de Clientes — Orencio Matas y Hnos',
+    html
+  );
   return responder({ success: true, resultado });
 });
