@@ -1453,7 +1453,13 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // hace esperar a nada más: su resultado no lo usa nadie aquí, así
     // que no tiene sentido retrasar el resto de la carga por él.
     if (!enSimulacion) {
-        cliente.rpc('registrar_ultimo_acceso_').catch(function () { /* no crítico */ });
+        // El builder de supabase-js es "thenable" pero no una Promise
+        // de verdad (no tiene .catch) — se envuelve en una función
+        // async aparte, sin esperarla, para poder capturar el error
+        // con try/catch de todas formas.
+        (async function () {
+            try { await cliente.rpc('registrar_ultimo_acceso_'); } catch (e) { /* no crítico */ }
+        })();
     }
 
     // Fase 4: enlace a "Mis pedidos" + borrador de propuesta (para el
