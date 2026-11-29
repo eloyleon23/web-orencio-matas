@@ -291,6 +291,13 @@
         oficina: { lista_para_enviar: 'en_reparto', en_reparto: 'entregada' },
         administrador: { recibida: 'en_preparacion', en_preparacion: 'lista_para_enviar', lista_para_enviar: 'en_reparto', en_reparto: 'entregada' },
     };
+    // Orden de los estados — para que administrador pueda retroceder un
+    // pedido a un estado anterior (p. ej. para poder editar un producto
+    // o un detalle de última hora) mientras no esté entregado. El
+    // trigger de la BBDD (transicion_pedido_permitida_()) ya permite
+    // cualquier transición a administrador; esto solo decide qué
+    // opciones ofrecer en el desplegable.
+    const ESTADOS_ORDEN_ = ['recibida', 'en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada'];
 
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
     function formatearFecha_(valor) {
@@ -946,7 +953,16 @@
     function pintarModal_(p) {
         const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && p.estado === 'en_preparacion';
         const siguienteEstado = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
-        const mostrarSeguimiento = ESTADOS_CON_SEGUIMIENTO_.includes(p.estado);
+        // Administrador: además de avanzar, puede devolver el pedido a
+        // cualquier estado anterior mientras no esté entregado (p. ej.
+        // para poder editar un producto o un detalle de última hora).
+        const estadosAnteriores = (rol === 'administrador' && p.estado !== 'entregada')
+            ? ESTADOS_ORDEN_.slice(0, ESTADOS_ORDEN_.indexOf(p.estado))
+            : [];
+        // Administrador puede editar albarán/factura/bultos en
+        // cualquier estado (por si quedó pendiente), no solo a partir
+        // de "lista para enviar".
+        const mostrarSeguimiento = ESTADOS_CON_SEGUIMIENTO_.includes(p.estado) || rol === 'administrador';
         const puedeEditarSeguimiento = mostrarSeguimiento && (rol === 'oficina' || rol === 'administrador');
         // Comercial/almacén/oficina pueden sustituir, quitar o
         // añadir productos mientras el pedido todavía se pueda tocar
@@ -1008,6 +1024,14 @@
         accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">Imprimir etiquetas</button>';
         if (window.navigator && typeof window.navigator.share === 'function') {
             accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">Compartir</button>';
+        }
+        if (estadosAnteriores.length) {
+            accionesHtml += '<span style="display:inline-flex; gap:6px; margin:0;">' +
+                '<select id="selectRetrocederEstado" style="width:auto; margin:0;">' +
+                    estadosAnteriores.map(function (e) { return '<option value="' + e + '">' + ESTADOS_LABEL_[e] + '</option>'; }).join('') +
+                '</select>' +
+                '<button type="button" class="boton-secundario" id="botonRetrocederEstado">Retroceder a…</button>' +
+            '</span>';
         }
         if (siguienteEstado) {
             accionesHtml += '<button type="button" class="boton-principal" id="botonAvanzarEstado" data-siguiente="' + siguienteEstado + '">Pasar a «' + ESTADOS_LABEL_[siguienteEstado] + '»</button>';
@@ -1360,6 +1384,29 @@
                 botonAvanzar.disabled = false;
                 if (!resultadoAvance.ok) {
                     modalAvisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
+                    modalAvisoError.classList.add('activo');
+                    return;
+                }
+                pintarModal_(p);
+            });
+        }
+
+        const botonRetroceder = document.getElementById('botonRetrocederEstado');
+        if (botonRetroceder) {
+            botonRetroceder.addEventListener('click', async function () {
+                const nuevoEstadoAnterior = document.getElementById('selectRetrocederEstado').value;
+                const confirmado = await window.confirmarModal_(
+                    'Retroceder pedido',
+                    '¿Seguro que quieres devolver este pedido a «' + ESTADOS_LABEL_[nuevoEstadoAnterior] + '»? Podrás editarlo de nuevo, pero el cliente podría ver este cambio de estado.',
+                    'Retroceder'
+                );
+                if (!confirmado) return;
+                botonRetroceder.disabled = true;
+                modalAvisoError.classList.remove('activo');
+                const resultadoRetroceso = await avanzarEstadoPedido_(p, nuevoEstadoAnterior);
+                botonRetroceder.disabled = false;
+                if (!resultadoRetroceso.ok) {
+                    modalAvisoError.textContent = 'No se ha podido retroceder el estado: ' + resultadoRetroceso.error;
                     modalAvisoError.classList.add('activo');
                     return;
                 }
