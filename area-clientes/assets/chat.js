@@ -35,7 +35,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 '<h2>Chat' + (nombreCliente ? ' — ' + escapar_(nombreCliente) : '') + '</h2>' +
                 '<button type="button" class="modal-notificaciones__cerrar" id="botonCerrarChat" aria-label="Cerrar">✕</button>' +
             '</div>' +
-            '<div class="modal-chat__mensajes" id="chatMensajes"><div class="modal-notificaciones__vacio">Cargando…</div></div>' +
+            '<div class="modal-chat__mensajes" id="chatMensajes"><div class="modal-chat__cargando"><span class="cargando-spinner cargando-spinner--oscuro"></span>Cargando mensajes…</div></div>' +
             '<div class="aviso aviso--error" id="chatAvisoError" style="margin:0 18px 10px;"></div>' +
             '<div class="modal-chat__cita-actual" id="chatCitaActual" style="display:none;"></div>' +
             '<form class="modal-chat__formulario" id="chatFormulario">' +
@@ -296,8 +296,18 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
         boton.classList.toggle('boton-chat-navbar--con-avisos', sinLeer > 0);
     }
 
+    const iconoOriginal_ = boton.innerHTML;
     boton.addEventListener('click', async function () {
-        await window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miId, null);
+        const badgeActual = boton.querySelector('#chatClienteBadge');
+        const badgeHtml = badgeActual ? badgeActual.outerHTML : '';
+        boton.innerHTML = '<span class="cargando-spinner"></span>' + badgeHtml;
+        boton.disabled = true;
+        try {
+            await window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miId, null);
+        } finally {
+            boton.innerHTML = iconoOriginal_;
+            boton.disabled = false;
+        }
         actualizarBadge_();
     });
 

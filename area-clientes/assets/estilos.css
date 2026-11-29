@@ -232,6 +232,10 @@ a.enlace-discreto:hover { text-decoration: underline; }
 .aviso--ok { background: var(--ok-soft); color: var(--ok); }
 .aviso.activo { display: block; }
 
+.modal-chat__cargando {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 30px 18px; color: var(--muted); font-size: 0.88rem;
+}
 .cargando-spinner {
     display: inline-block;
     width: 16px;
@@ -242,6 +246,13 @@ a.enlace-discreto:hover { text-decoration: underline; }
     animation: girar 0.7s linear infinite;
     vertical-align: middle;
     margin-right: 6px;
+}
+/* Va DESPUÉS de .cargando-spinner a propósito — su "border:" en
+   formato corto reasigna también border-color, así que esta variante
+   solo gana si se declara más tarde en la hoja. */
+.cargando-spinner--oscuro {
+    border-color: rgba(15, 23, 42, 0.15);
+    border-top-color: var(--blue);
 }
 
 @keyframes girar { to { transform: rotate(360deg); } }

@@ -383,7 +383,15 @@
     cuerpo.addEventListener('click', async function (ev) {
         const botonChat = ev.target.closest('button.boton-chat');
         if (botonChat) {
-            window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, botonChat.dataset.id, botonChat.dataset.nombre);
+            const textoOriginal = botonChat.textContent;
+            botonChat.disabled = true;
+            botonChat.innerHTML = '<span class="cargando-spinner cargando-spinner--oscuro"></span>';
+            try {
+                await window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, botonChat.dataset.id, botonChat.dataset.nombre);
+            } finally {
+                botonChat.disabled = false;
+                botonChat.textContent = textoOriginal;
+            }
             return;
         }
 

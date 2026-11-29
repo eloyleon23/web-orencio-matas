@@ -8,6 +8,14 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
 <link rel="stylesheet" href="assets/estilos.css">
+<style>
+    /* Truco para detectar el autorrelleno del navegador (no dispara
+       "input"/"change" en todos los navegadores) — al autorrellenar un
+       campo, Chrome/Edge/Safari le aplican esta animación de 0 fotogramas,
+       lo que sí dispara un evento "animationstart" que podemos escuchar. */
+    @keyframes detectarAutocompletado { from {} to {} }
+    #formLogin input:-webkit-autofill { animation-name: detectarAutocompletado; animation-duration: 0.001s; }
+</style>
 </head>
 <body>
 <div class="login-pagina">
@@ -62,6 +70,31 @@
         const { data } = await cliente.auth.getSession();
         if (data.session) window.location.href = 'app.html';
     })();
+
+    // Si el navegador ya ha rellenado email y contraseña solas (usuario
+    // guardado en el dispositivo), se entra directo sin esperar a que
+    // haga clic en "Entrar" — para eso hace falta DETECTAR que ha
+    // pasado el autorrelleno, porque no todos los navegadores disparan
+    // eventos normales de teclado/input al hacerlo.
+    const inputEmail = document.getElementById('email');
+    const inputPassword = document.getElementById('password');
+    let envioAutomaticoIntentado_ = false;
+    function intentarEnvioAutomatico_() {
+        if (envioAutomaticoIntentado_) return;
+        if (!inputEmail.value.trim() || !inputPassword.value) return;
+        envioAutomaticoIntentado_ = true;
+        form.requestSubmit();
+    }
+    [inputEmail, inputPassword].forEach(function (input) {
+        // Dispara en cuanto el navegador autorrellena ESTE campo en
+        // concreto — si el otro ya estaba relleno también, se envía.
+        input.addEventListener('animationstart', function (ev) {
+            if (ev.animationName === 'detectarAutocompletado') intentarEnvioAutomatico_();
+        });
+    });
+    // Red de seguridad para autorrellenos que no disparan ese truco
+    // (algunos gestores de contraseñas, o volver atrás con bfcache).
+    setTimeout(intentarEnvioAutomatico_, 400);
 
     form.addEventListener('submit', async function (ev) {
         ev.preventDefault();
