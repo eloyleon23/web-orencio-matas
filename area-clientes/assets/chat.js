@@ -60,7 +60,11 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 '<button type="button" class="boton-fila" id="chatBotonImagen" title="Adjuntar imagen (máx. 5 MB)">📷</button>' +
                 '<button type="button" class="boton-fila" id="chatBotonAudio" title="Grabar audio (máx. 2 min)">🎤</button>' +
                 '<textarea id="chatTexto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…"></textarea>' +
-                '<button type="submit" class="boton-principal" id="chatBotonEnviar" style="width:auto;">Enviar</button>' +
+                '<button type="submit" class="boton-principal" id="chatBotonEnviar" title="Enviar" aria-label="Enviar">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<path d="M22 2 11 13"></path><path d="M22 2 15 22 11 13 2 9 22 2Z"></path>' +
+                    '</svg>' +
+                '</button>' +
             '</form>' +
         '</div>';
     overlay.classList.add('activo');
