@@ -117,6 +117,32 @@
     }
     .bloque-anadir-producto__seleccionado input[type="number"] { width: 90px; margin: 0; }
     .bloque-anadir-producto__seleccionado button { width: auto; margin: 0; }
+
+    .modal-etiquetas-overlay {
+        display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+        align-items: center; justify-content: center; z-index: 210; padding: 16px;
+    }
+    .modal-etiquetas-overlay.activo { display: flex; }
+    .modal-etiquetas {
+        background: var(--white); border-radius: var(--radius); max-width: 440px; width: 100%;
+        max-height: 90vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
+    }
+    .modal-etiquetas__titulo { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
+    .modal-etiquetas__subtitulo { font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; }
+    .modal-etiquetas__campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+    .modal-etiquetas__campo label { font-size: 0.8rem; color: var(--muted); }
+    .modal-etiquetas__campo input, .modal-etiquetas__campo select { margin: 0; }
+    .modal-etiquetas__fila { display: flex; gap: 10px; }
+    .modal-etiquetas__fila > .modal-etiquetas__campo { flex: 1; }
+    .modal-etiquetas__acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+    .modal-etiquetas__acciones button { width: auto; margin: 0; padding: 10px 18px; font-size: 0.88rem; min-height: 38px; }
+    .modal-etiquetas__cerrar-x {
+        position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%;
+        border: none; background: var(--light); color: var(--muted); font-size: 1.05rem; cursor: pointer;
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .modal-etiquetas__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
 </style>
 </head>
 <body>
@@ -181,6 +207,7 @@
                         <th data-campo="estado">Estado <span class="icono-orden">▾</span></th>
                         <th data-campo="albaran">Albarán <span class="icono-orden">▾</span></th>
                         <th data-campo="factura">Factura <span class="icono-orden">▾</span></th>
+                        <th data-campo="bultos">Bultos <span class="icono-orden">▾</span></th>
                         <th>Equipo (por fase)</th>
                         <th data-campo="actualizado_en">Última edición <span class="icono-orden">▾</span></th>
                     </tr></thead>
@@ -205,6 +232,10 @@
     </main>
 </div>
 
+<div class="modal-etiquetas-overlay" id="modalEtiquetasOverlay">
+    <div class="modal-etiquetas" id="modalEtiquetasContenido"></div>
+</div>
+
 <div class="modal-pedido-gestion-overlay" id="modalOverlay">
     <div class="modal-pedido-gestion" id="modalContenido"></div>
 </div>
@@ -215,6 +246,7 @@
 <script src="../assets/supabase-client.js"></script>
 <script src="../assets/notificaciones.js"></script>
 <script src="../assets/pedido-pdf.js"></script>
+<script src="../assets/etiquetas-pedido-pdf.js"></script>
 <script>
 (async function () {
     const resultado = await window.exigirRolAreaClientes_(
@@ -453,8 +485,8 @@
         const { data: pedidosBrutos, error } = await cliente
             .from('propuestas_pedido')
             .select(
-                'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, ' +
-                'clientes(empresa, crm_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
+                'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, ' +
+                'clientes(empresa, crm_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
                 'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
                 'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
                 'preparador:profiles!propuestas_pedido_preparado_por_fkey(nombre, apellidos), ' +
@@ -486,13 +518,14 @@
                 enviado_en: p.enviado_en, entregado_en: p.entregado_en, actualizado_en: p.actualizado_en,
                 editadoPorNombre: p.editado_por_nombre || '',
                 transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
-                albaran: p.albaran || '', factura: p.factura || '',
+                albaran: p.albaran || '', factura: p.factura || '', bultos: p.bultos || null,
                 lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
                 fechaInicio: fechaInicio,
                 clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
                 clienteEmail: perfilCliente.email || '',
                 clienteEmpresa: clienteInfo.empresa || '',
                 clienteCrm: clienteInfo.crm_id || '',
+                clienteDireccion: [clienteInfo.direccion_calle, [clienteInfo.direccion_cp, clienteInfo.direccion_poblacion].filter(Boolean).join(' ')].filter(Boolean).join(', '),
                 comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
                 editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
                 confirmadoPorNombre: [perfilConfirmador.nombre, perfilConfirmador.apellidos].filter(Boolean).join(' ') || '—',
@@ -633,6 +666,7 @@
                 '<div class="menu-fila-panel" id="menu-panel-' + p.id + '">' +
                     '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">Ver detalle</button>' +
                     '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">Descargar PDF</button>' +
+                    '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">Imprimir etiquetas</button>' +
                     (window.navigator && typeof window.navigator.share === 'function'
                         ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">Compartir</button>'
                         : '') +
@@ -651,6 +685,7 @@
             '<td><span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span></td>' +
             '<td>' + (p.albaran ? escapar_(p.albaran) : '—') + '</td>' +
             '<td>' + (p.factura ? escapar_(p.factura) : '—') + '</td>' +
+            '<td>' + (p.bultos ? p.bultos : '—') + '</td>' +
             '<td style="font-size:0.78rem; line-height:1.5;">' +
                 'Confirmado: ' + escapar_(p.confirmadoPorNombre) + '<br>' +
                 'Preparado: ' + escapar_(p.preparadoPorNombre) + '<br>' +
@@ -782,6 +817,12 @@
             return;
         }
 
+        const botonEtiquetas = ev.target.closest('button.boton-imprimir-etiquetas');
+        if (botonEtiquetas) {
+            abrirModalEtiquetas_(pedidos_.find(function (x) { return x.id === botonEtiquetas.dataset.id; }));
+            return;
+        }
+
         const botonCompartir = ev.target.closest('button.boton-compartir-pdf');
         if (botonCompartir) {
             botonCompartir.disabled = true;
@@ -809,6 +850,75 @@
             return;
         }
     });
+
+    // ── Modal de etiquetas de bulto ──────────────────────────────────
+    const overlayEtiquetas = document.getElementById('modalEtiquetasOverlay');
+    overlayEtiquetas.addEventListener('click', function (ev) { if (ev.target === overlayEtiquetas) cerrarModalEtiquetas_(); });
+    function cerrarModalEtiquetas_() { overlayEtiquetas.classList.remove('activo'); }
+
+    function abrirModalEtiquetas_(p) {
+        const contenidoEtiquetas = document.getElementById('modalEtiquetasContenido');
+        const valorInicial = p.bultos && p.bultos > 0 ? p.bultos : 1;
+        contenidoEtiquetas.innerHTML =
+            '<button type="button" class="modal-etiquetas__cerrar-x" id="botonCerrarEtiquetasX" aria-label="Cerrar">✕</button>' +
+            '<div class="modal-etiquetas__titulo">Imprimir etiquetas de bulto</div>' +
+            '<div class="modal-etiquetas__subtitulo">Pedido ' + p.id.slice(0, 8) + ' — ' + escapar_(p.clienteNombre) + '</div>' +
+            '<div class="modal-etiquetas__campo">' +
+                '<label for="inputNumEtiquetas">Número de etiquetas a imprimir</label>' +
+                '<input type="number" id="inputNumEtiquetas" min="1" step="1" value="' + valorInicial + '">' +
+            '</div>' +
+            '<div class="modal-etiquetas__campo">' +
+                '<label for="selectFormatoEtiqueta">Formato</label>' +
+                '<select id="selectFormatoEtiqueta">' +
+                    '<option value="a4">Hoja DIN A4 (varias etiquetas por hoja)</option>' +
+                    '<option value="individual">Etiqueta individual (impresora de etiquetas)</option>' +
+                '</select>' +
+            '</div>' +
+            '<div class="modal-etiquetas__fila">' +
+                '<div class="modal-etiquetas__campo">' +
+                    '<label for="inputAnchoEtiqueta">Ancho de etiqueta (mm)</label>' +
+                    '<input type="number" id="inputAnchoEtiqueta" min="20" step="1" value="90">' +
+                '</div>' +
+                '<div class="modal-etiquetas__campo">' +
+                    '<label for="inputAltoEtiqueta">Alto de etiqueta (mm)</label>' +
+                    '<input type="number" id="inputAltoEtiqueta" min="20" step="1" value="50">' +
+                '</div>' +
+            '</div>' +
+            '<div class="aviso aviso--error" id="etiquetasAvisoError"></div>' +
+            '<div class="modal-etiquetas__acciones">' +
+                '<button type="button" class="boton-secundario" id="botonCancelarEtiquetas">Cancelar</button>' +
+                '<button type="button" class="boton-principal" id="botonGenerarEtiquetas">Generar PDF</button>' +
+            '</div>';
+
+        document.getElementById('botonCerrarEtiquetasX').addEventListener('click', cerrarModalEtiquetas_);
+        document.getElementById('botonCancelarEtiquetas').addEventListener('click', cerrarModalEtiquetas_);
+        document.getElementById('botonGenerarEtiquetas').addEventListener('click', async function () {
+            const boton = this;
+            const avisoEtiquetasError = document.getElementById('etiquetasAvisoError');
+            avisoEtiquetasError.classList.remove('activo');
+            const numEtiquetas = parseInt(document.getElementById('inputNumEtiquetas').value, 10);
+            if (!numEtiquetas || numEtiquetas < 1) {
+                avisoEtiquetasError.textContent = 'Indica un número de etiquetas válido.';
+                avisoEtiquetasError.classList.add('activo');
+                return;
+            }
+            const anchoMm = parseInt(document.getElementById('inputAnchoEtiqueta').value, 10) || 90;
+            const altoMm = parseInt(document.getElementById('inputAltoEtiqueta').value, 10) || 50;
+            const formato = document.getElementById('selectFormatoEtiqueta').value;
+            boton.disabled = true;
+            try {
+                const doc = await window.generarEtiquetasPedidoPdf_(p, numEtiquetas, { formato: formato, anchoMm: anchoMm, altoMm: altoMm });
+                doc.save('etiquetas-pedido-' + p.id.slice(0, 8) + '.pdf');
+                cerrarModalEtiquetas_();
+            } catch (e) {
+                avisoEtiquetasError.textContent = 'No se ha podido generar el PDF: ' + (e && e.message);
+                avisoEtiquetasError.classList.add('activo');
+            }
+            boton.disabled = false;
+        });
+
+        overlayEtiquetas.classList.add('activo');
+    }
 
     // ── Modal de detalle / gestión ──────────────────────────────────
     const overlay = document.getElementById('modalOverlay');
@@ -895,6 +1005,7 @@
             accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">Guardar seguimiento</button>';
         }
         accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">Descargar PDF</button>';
+        accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">Imprimir etiquetas</button>';
         if (window.navigator && typeof window.navigator.share === 'function') {
             accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">Compartir</button>';
         }
@@ -925,11 +1036,16 @@
                             '<label for="inputFactura">Nº de factura</label>' +
                             '<input type="text" id="inputFactura" value="' + escapar_(p.factura) + '" placeholder="Opcional">' +
                         '</div>' +
+                        '<div class="bloque-seguimiento__campo">' +
+                            '<label for="inputBultos">Nº de bultos</label>' +
+                            '<input type="number" id="inputBultos" min="0" step="1" value="' + (p.bultos || '') + '" placeholder="Opcional">' +
+                        '</div>' +
                       '</div>'
                     : '<div class="bloque-seguimiento__solo-lectura"><strong>' + escapar_(p.transportista) + '</strong>' +
                         (p.numero_seguimiento ? ' — nº seguimiento: ' + escapar_(p.numero_seguimiento) : '') +
                         (p.albaran ? '<br>Albarán: ' + escapar_(p.albaran) : '') +
                         (p.factura ? '<br>Factura: ' + escapar_(p.factura) : '') +
+                        (p.bultos ? '<br>Bultos: ' + p.bultos : '') +
                       '</div>')
             + '</div>'
         );
@@ -1142,6 +1258,10 @@
             boton.disabled = false;
         });
 
+        document.getElementById('botonImprimirEtiquetas').addEventListener('click', function () {
+            abrirModalEtiquetas_(p);
+        });
+
         const botonCompartir = document.getElementById('botonCompartirPdf');
         if (botonCompartir) {
             botonCompartir.addEventListener('click', async function () {
@@ -1205,9 +1325,11 @@
                 const nuevoSeguimiento = (document.getElementById('inputSeguimiento').value || '').trim() || null;
                 const nuevoAlbaran = (document.getElementById('inputAlbaran').value || '').trim() || null;
                 const nuevaFactura = (document.getElementById('inputFactura').value || '').trim() || null;
+                const valorBultos = (document.getElementById('inputBultos').value || '').trim();
+                const nuevosBultos = valorBultos ? parseInt(valorBultos, 10) : null;
                 const { error: errorSeguimiento } = await cliente
                     .from('propuestas_pedido')
-                    .update({ transportista: nuevoTransportista, numero_seguimiento: nuevoSeguimiento, albaran: nuevoAlbaran, factura: nuevaFactura })
+                    .update({ transportista: nuevoTransportista, numero_seguimiento: nuevoSeguimiento, albaran: nuevoAlbaran, factura: nuevaFactura, bultos: nuevosBultos })
                     .eq('id', p.id);
                 boton.disabled = false;
                 if (errorSeguimiento) {
@@ -1219,6 +1341,7 @@
                 p.numero_seguimiento = nuevoSeguimiento || '';
                 p.albaran = nuevoAlbaran || '';
                 p.factura = nuevaFactura || '';
+                p.bultos = nuevosBultos;
                 await marcarEditadoPorMi_(p);
                 modalAvisoOk.textContent = 'Seguimiento guardado.';
                 modalAvisoOk.classList.add('activo');
