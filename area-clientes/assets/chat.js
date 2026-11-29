@@ -169,6 +169,10 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                         EMOJIS_RESPUESTA_RAPIDA_.map(function (emoji) {
                             return '<button type="button" class="boton-reaccion-rapida" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(m.texto) + '" title="Responder con ' + emoji + '">' + emoji + '</button>';
                         }).join('') +
+                        '<button type="button" class="boton-reaccion-rapida boton-reaccion-otro" data-id="' + m.id + '" title="Elegir otro emoticono">➕</button>' +
+                        '<form class="form-reaccion-otro" data-id="' + m.id + '" hidden>' +
+                            '<input type="text" class="input-reaccion-otro" maxlength="8" placeholder="😊" autocomplete="off">' +
+                        '</form>' +
                     '</div>'
                 );
 
@@ -201,11 +205,33 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 textoInput.focus();
             });
         });
-        contenedorMensajes.querySelectorAll('.boton-reaccion-rapida').forEach(function (boton) {
+        contenedorMensajes.querySelectorAll('.boton-reaccion-rapida:not(.boton-reaccion-otro)').forEach(function (boton) {
             boton.addEventListener('click', function () {
                 if (boton.disabled) return;
                 boton.disabled = true;
                 enviarMensaje_(boton.textContent, boton.dataset.id);
+            });
+        });
+        // Botón "➕" — abre un campo de texto donde se puede pegar o
+        // escribir cualquier emoticono del teclado del dispositivo
+        // (en móvil cambia solo al abrir el panel de emojis; en
+        // escritorio funciona el atajo del sistema), en vez de limitarse
+        // a los seis de respuesta rápida.
+        contenedorMensajes.querySelectorAll('.boton-reaccion-otro').forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                const formulario = boton.nextElementSibling;
+                formulario.hidden = !formulario.hidden;
+                if (!formulario.hidden) formulario.querySelector('input').focus();
+            });
+        });
+        contenedorMensajes.querySelectorAll('.form-reaccion-otro').forEach(function (formularioReaccion) {
+            formularioReaccion.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                const input = formularioReaccion.querySelector('input');
+                const valor = input.value.trim();
+                if (!valor || input.disabled) return;
+                input.disabled = true;
+                enviarMensaje_(valor, formularioReaccion.dataset.id);
             });
         });
         contenedorMensajes.querySelectorAll('.boton-editar-mensaje').forEach(function (boton) {
