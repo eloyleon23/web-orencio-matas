@@ -118,5 +118,21 @@ Deno.serve(async (req) => {
     .eq('id', clienteId);
   if (errorClientesUpd) return responder({ error: 'No se ha podido guardar la ficha: ' + errorClientesUpd.message }, 500);
 
+  // Registro de actividad: esta Edge Function usa la service role (hace
+  // falta para poder tocar profiles.nombre/apellidos), así que el
+  // trigger de la BBDD no puede ver quién llama (auth.uid() sería
+  // null) — lo registra aquí, que sí lo conoce.
+  if (
+    typeof datosClientes.comercial_id === 'string'
+    && datosClientes.comercial_id !== fichaActual.comercial_id
+  ) {
+    await admin.from('registro_actividad').insert({
+      tipo: 'cliente_comercial',
+      cliente_id: clienteId,
+      actor_id: llamanteId,
+      detalle: { de: fichaActual.comercial_id, a: datosClientes.comercial_id },
+    });
+  }
+
   return responder({ ok: true });
 });

@@ -26,6 +26,7 @@
         <a href="clientes.html" class="activo">Clientes</a>
         <a href="pedidos.html">Pedidos</a>
         <a href="estadisticas.html">Estadísticas</a>
+        <a href="actividad.html">Actividad</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
     </aside>
     <main class="panel-contenido">
@@ -60,6 +61,7 @@
                         <th data-campo="empresa">Empresa <span class="icono-orden">▾</span></th>
                         <th data-campo="direccion">Dirección <span class="icono-orden">▾</span></th>
                         <th data-campo="crm">CRM <span class="icono-orden">▾</span></th>
+                        <th data-campo="comercialNombre">Comercial <span class="icono-orden">▾</span></th>
                         <th data-campo="ultimo_acceso">Último acceso <span class="icono-orden">▾</span></th>
                         <th data-campo="estado">Estado <span class="icono-orden">▾</span></th>
                     </tr></thead>
@@ -177,7 +179,7 @@
                 // "clientes" tiene DOS referencias a "profiles" (id y
                 // comercial_id) — hay que decirle a PostgREST cuál de las dos
                 // seguir aquí (la del propio cliente, no la del comercial).
-                .select('id, crm_id, empresa, telefono, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email)')
+                .select('id, crm_id, empresa, telefono, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, comercial_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)')
                 .order('created_at', { ascending: false }),
             // Pedidos en curso (ni borrador ni ya entregados) de todos los
             // clientes — solo para calcular, por cliente, el más antiguo sin
@@ -219,6 +221,8 @@
                 empresa: c.empresa || '',
                 direccion: direccionTexto_(c),
                 crm: c.crm_id || '',
+                comercialId: c.comercial_id || '',
+                comercialNombre: c.comercial ? [c.comercial.nombre, c.comercial.apellidos].filter(Boolean).join(' ') : '',
                 activo: c.activo !== false,
                 ultimo_acceso: c.ultimo_acceso ? new Date(c.ultimo_acceso).getTime() : -1,
                 ultimoAccesoTexto: formatearUltimoAcceso_(c.ultimo_acceso),
@@ -249,8 +253,21 @@
     // se repiten en cada tecla del buscador, no tienen que rehacer
     // estos cálculos (join de nombre, formateo de fecha…) cada vez.
     function construirTextoBusqueda_(c) {
-        return [c.nombre, c.email, c.empresa, c.direccion, c.crm, c.activo ? 'activo' : 'desactivado bloqueado', c.ultimoAccesoTexto]
+        return [c.nombre, c.email, c.empresa, c.direccion, c.crm, c.comercialNombre, c.activo ? 'activo' : 'desactivado bloqueado', c.ultimoAccesoTexto]
             .join(' ').toLowerCase();
+    }
+
+    // Lista de comerciales disponibles para el selector de "Comercial
+    // asignado" del modal de edición — solo oficina/administrador
+    // pueden reasignarlo (la propia Edge Function "editar-cliente" lo
+    // ignora si lo manda cualquier otro rol), así que a un comercial no
+    // le hace falta esta lista.
+    let comercialesDisponibles_ = [];
+    if (['oficina', 'administrador'].includes(resultado.perfil.rol)) {
+        const { data: comercialesBrutos } = await cliente.from('profiles').select('id, nombre, apellidos').eq('rol', 'comercial').order('nombre');
+        comercialesDisponibles_ = (comercialesBrutos || []).map(function (p) {
+            return { id: p.id, nombre: [p.nombre, p.apellidos].filter(Boolean).join(' ') || '(sin nombre)' };
+        });
     }
 
     // Filtro exacto por cliente concreto (llegado desde el enlace "Ver
@@ -315,6 +332,7 @@
             '<td>' + (c.empresa || '—') + '</td>' +
             '<td>' + (c.direccion || '—') + '</td>' +
             '<td>' + (c.crm || '—') + '</td>' +
+            '<td>' + (c.comercialNombre || '—') + '</td>' +
             '<td>' + c.ultimoAccesoTexto + '</td>' +
             '<td><span class="insignia-estado" style="font-size:0.75rem; font-weight:700; padding:3px 9px; border-radius:999px; ' +
                 (c.activo ? 'color:var(--ok); background:var(--ok-soft);' : 'color:var(--danger); background:var(--danger-soft);') +
@@ -434,6 +452,14 @@
                 '<input id="editarClienteTelefono" type="tel" value="' + escaparChip_(c.telefono) + '">' +
                 '<label for="editarClienteCrm">ID en el CRM</label>' +
                 '<input id="editarClienteCrm" type="text" value="' + escaparChip_(c.crm) + '">' +
+                (comercialesDisponibles_.length
+                    ? '<label for="editarClienteComercial">Comercial asignado</label>' +
+                      '<select id="editarClienteComercial">' +
+                          comercialesDisponibles_.map(function (com) {
+                              return '<option value="' + com.id + '"' + (com.id === c.comercialId ? ' selected' : '') + '>' + escaparChip_(com.nombre) + '</option>';
+                          }).join('') +
+                      '</select>'
+                    : (c.comercialNombre ? '<label>Comercial asignado</label><input type="text" value="' + escaparChip_(c.comercialNombre) + '" disabled>' : '')) +
                 '<label for="editarClienteCalle">Dirección — calle</label>' +
                 '<input id="editarClienteCalle" type="text" value="' + escaparChip_(c.direccionCalle) + '">' +
                 '<label for="editarClienteCp">Código postal</label>' +
@@ -465,6 +491,7 @@
                 crm_id: document.getElementById('editarClienteCrm').value.trim(),
                 direccion_calle: document.getElementById('editarClienteCalle').value.trim(),
                 direccion_cp: document.getElementById('editarClienteCp').value.trim(),
+                comercial_id: document.getElementById('editarClienteComercial') ? document.getElementById('editarClienteComercial').value : undefined,
                 direccion_poblacion: document.getElementById('editarClientePoblacion').value.trim(),
             };
 
@@ -508,6 +535,11 @@
             c.direccionCp = cuerpoPeticion.direccion_cp;
             c.direccionPoblacion = cuerpoPeticion.direccion_poblacion;
             c.direccion = [cuerpoPeticion.direccion_calle, [cuerpoPeticion.direccion_cp, cuerpoPeticion.direccion_poblacion].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+            if (cuerpoPeticion.comercial_id) {
+                c.comercialId = cuerpoPeticion.comercial_id;
+                const comercialElegido = comercialesDisponibles_.find(function (com) { return com.id === cuerpoPeticion.comercial_id; });
+                if (comercialElegido) c.comercialNombre = comercialElegido.nombre;
+            }
             c.textoBusqueda = construirTextoBusqueda_(c);
             cerrarModalEditarCliente_();
             repintar_();

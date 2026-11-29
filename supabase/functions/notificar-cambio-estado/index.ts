@@ -105,10 +105,16 @@ function construirEmailProfesional_(contenidoHtml: string, boton: { texto: strin
   );
 }
 
-const TIPOS_VALIDOS = ['en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada', 'solicitud_factura'];
+const TIPOS_VALIDOS = [
+  'en_revision', 'confirmada', 'rechazada',
+  'en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada', 'solicitud_factura',
+];
 // A qué estado tiene que estar la propuesta para que tenga sentido
 // cada aviso — evita notificar un cambio que no ha pasado de verdad.
 const ESTADO_ESPERADO: Record<string, string> = {
+  en_revision: 'en_revision',
+  confirmada: 'confirmada',
+  rechazada: 'rechazada',
   en_preparacion: 'en_preparacion',
   lista_para_enviar: 'lista_para_enviar',
   en_reparto: 'en_reparto',
@@ -118,11 +124,19 @@ const ESTADO_ESPERADO: Record<string, string> = {
 // Quién puede avisar de cada tipo (además de administrador, que puede
 // con todos — es el rol sin limitaciones).
 const QUIEN_AVISA: Record<string, string[]> = {
-  en_preparacion: ['comercial', 'administrador'],
+  en_revision: ['comercial', 'oficina', 'administrador'],
+  confirmada: ['comercial', 'oficina', 'administrador'],
+  rechazada: ['comercial', 'oficina', 'administrador'],
+  en_preparacion: ['comercial', 'oficina', 'administrador'],
   lista_para_enviar: ['almacen', 'administrador'],
   en_reparto: ['oficina', 'administrador'],
   entregada: ['oficina', 'administrador'],
 };
+// 'en_revision'/'confirmada'/'rechazada' avisan al CLIENTE (igual
+// familia que 'en_reparto'/'entregada', ver más abajo), no a gestión
+// interna — por eso no entran en el bloque "aviso interno" de más
+// abajo (en_preparacion/lista_para_enviar).
+const TIPOS_AVISO_CLIENTE = ['en_revision', 'confirmada', 'rechazada', 'en_reparto', 'entregada'];
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CABECERAS_CORS });
@@ -245,19 +259,45 @@ Deno.serve(async (req) => {
     return responder({ success: true, resultado });
   }
 
-  // 'en_reparto' / 'entregada' — aviso al cliente (siempre se envía,
-  // igual criterio que notificar-pedido: al email real o al de
-  // pruebas según PEDIDOS_ACTIVAR_CLIENTES_REALES).
-  const esEnReparto = tipo === 'en_reparto';
-  const contenido = esEnReparto
-    ? '<h2 style="margin:0 0 8px; font-size:19px;">Tu pedido está en camino</h2>' +
-      '<p style="margin:0 0 4px; color:#475569;">Ya hemos preparado tu pedido y está en reparto.</p>' +
-      '<p style="margin:10px 0 0;"><strong>Transportista:</strong> ' + escapeHtml_((propuesta as any).transportista || 'Reparto propio') +
-      ((propuesta as any).numero_seguimiento ? '<br><strong>Nº de seguimiento:</strong> ' + escapeHtml_((propuesta as any).numero_seguimiento) : '') +
-      '</p>'
-    : '<h2 style="margin:0 0 8px; font-size:19px;">Tu pedido ha sido entregado</h2>' +
-      '<p style="margin:0 0 4px; color:#475569;">Ya consta como entregado. Si falta algo o hay cualquier incidencia, contacta con tu comercial.</p>' +
-      '<p style="margin:10px 0 0; color:#94a3b8; font-size:0.9em;">Puedes pedir la copia de la factura desde "Mis pedidos".</p>';
+  // 'en_revision' / 'confirmada' / 'rechazada' / 'en_reparto' /
+  // 'entregada' — aviso al cliente (siempre se envía, igual criterio
+  // que notificar-pedido: al email real o al de pruebas según
+  // PEDIDOS_ACTIVAR_CLIENTES_REALES).
+  const CONTENIDO_POR_TIPO: Record<string, { asunto: string; html: string }> = {
+    en_revision: {
+      asunto: 'Tu pedido está siendo revisado — Orencio Matas y Hnos',
+      html: '<h2 style="margin:0 0 8px; font-size:19px;">Tu pedido está en revisión</h2>' +
+        '<p style="margin:0 0 4px; color:#475569;">Tu comercial ya lo está revisando. Te avisaremos en cuanto quede confirmado.</p>',
+    },
+    confirmada: {
+      asunto: 'Tu pedido ha sido confirmado — Orencio Matas y Hnos',
+      html: '<h2 style="margin:0 0 8px; font-size:19px;">Tu pedido ha sido confirmado</h2>' +
+        '<p style="margin:0 0 4px; color:#475569;">Ya está aceptado y pasa a preparación.</p>',
+    },
+    rechazada: {
+      asunto: 'Tu pedido ha sido rechazado — Orencio Matas y Hnos',
+      html: '<h2 style="margin:0 0 8px; font-size:19px;">Tu pedido ha sido rechazado</h2>' +
+        '<p style="margin:0 0 4px; color:#475569;">Contacta con tu comercial para más información o para revisarlo de nuevo.</p>',
+    },
+    en_reparto: {
+      asunto: 'Tu pedido está en camino — Orencio Matas y Hnos',
+      html: '<h2 style="margin:0 0 8px; font-size:19px;">Tu pedido está en camino</h2>' +
+        '<p style="margin:0 0 4px; color:#475569;">Ya hemos preparado tu pedido y está en reparto.</p>' +
+        '<p style="margin:10px 0 0;"><strong>Transportista:</strong> ' + escapeHtml_((propuesta as any).transportista || 'Reparto propio') +
+        ((propuesta as any).numero_seguimiento ? '<br><strong>Nº de seguimiento:</strong> ' + escapeHtml_((propuesta as any).numero_seguimiento) : '') +
+        '</p>',
+    },
+    entregada: {
+      asunto: 'Tu pedido ha sido entregado — Orencio Matas y Hnos',
+      html: '<h2 style="margin:0 0 8px; font-size:19px;">Tu pedido ha sido entregado</h2>' +
+        '<p style="margin:0 0 4px; color:#475569;">Ya consta como entregado. Si falta algo o hay cualquier incidencia, contacta con tu comercial.</p>' +
+        '<p style="margin:10px 0 0; color:#94a3b8; font-size:0.9em;">Puedes pedir la copia de la factura desde "Mis pedidos".</p>',
+    },
+  };
+  if (!TIPOS_AVISO_CLIENTE.includes(tipo) || !CONTENIDO_POR_TIPO[tipo]) {
+    return responder({ error: 'Tipo de aviso no reconocido' }, 400);
+  }
+  const { asunto, html: contenido } = CONTENIDO_POR_TIPO[tipo];
 
   const html = construirEmailProfesional_(contenido, botonCliente);
   const destinoCliente = (ACTIVAR_CLIENTES_REALES ? emailCliente : (EMAIL_PRUEBA_CLIENTE || '')).trim();
@@ -269,8 +309,7 @@ Deno.serve(async (req) => {
   }
   const resultado = await enviarCorreoBrevo_(
     BREVO_API_KEY, remitente, [{ email: destinoCliente, name: ACTIVAR_CLIENTES_REALES ? nombreCliente : undefined }],
-    esEnReparto ? 'Tu pedido está en camino — Orencio Matas y Hnos' : 'Tu pedido ha sido entregado — Orencio Matas y Hnos',
-    html
+    asunto, html
   );
   return responder({ success: true, resultado });
 });

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actividad — Panel de gestión · Orencio Matas</title>
+<link rel="icon" type="image/x-icon" href="../../assets/logos/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/logos/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../assets/logos/favicon-16x16.png">
+<link rel="stylesheet" href="../assets/estilos.css">
+<style>
+    .tabla-herramientas select { width: auto; }
+    .fila-actividad__detalle { font-size: 0.82rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<nav class="navbar-om">
+    <div class="navbar-om__marca">
+        <img src="../assets/logo-orencio.png" alt="Orencio Matas" class="navbar-om__logo">
+        <span class="navbar-om__etiqueta">Panel de gestión</span>
+    </div>
+    <div class="navbar-om__usuario">
+        <span class="insignia-rol" id="insigniaRol">…</span>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
+    </div>
+</nav>
+<div class="layout-panel">
+    <aside class="panel-lateral" id="panelLateral">
+        <div class="panel-lateral__titulo">Gestión</div>
+        <a href="clientes.html" id="enlaceClientes">Clientes</a>
+        <a href="pedidos.html">Pedidos</a>
+        <a href="estadisticas.html">Estadísticas</a>
+        <a href="actividad.html" class="activo">Actividad</a>
+        <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
+    </aside>
+    <main class="panel-contenido">
+        <div class="panel-tarjeta">
+            <h1>Registro de actividad</h1>
+            <p class="ayuda" id="ayuda">Cargando…</p>
+            <p class="ayuda" style="margin-top:-6px;">Nunca lo ve el cliente — solo gestión. Comercial ve únicamente lo relacionado con su propia cartera.</p>
+
+            <div id="bloqueTabla" style="display:none;">
+                <div class="tabla-herramientas">
+                    <select id="filtroTipo">
+                        <option value="">Todos los tipos</option>
+                        <option value="pedido_estado">Cambios de estado de pedido</option>
+                        <option value="pedido_seguimiento">Seguimiento de pedido (albarán/factura/bultos/transportista/fecha)</option>
+                        <option value="cliente_comercial">Reasignación de comercial</option>
+                        <option value="cliente_activo">Activar/bloquear cliente</option>
+                        <option value="usuario_activo">Activar/bloquear usuario</option>
+                    </select>
+                    <button type="button" class="boton-recargar-tabla" id="botonRecargarActividad" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
+                </div>
+
+                <div class="tabla-scroll tabla-adaptativa">
+                <table>
+                    <thead><tr>
+                        <th>Fecha</th>
+                        <th>Tipo</th>
+                        <th>Detalle</th>
+                        <th>Cliente</th>
+                        <th>Hecho por</th>
+                    </tr></thead>
+                    <tbody id="cuerpoTabla"></tbody>
+                </table>
+                </div>
+            </div>
+
+            <div class="aviso aviso--error" id="avisoError"></div>
+        </div>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../assets/entorno.js"></script>
+<script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
+<script>
+(async function () {
+    const resultado = await window.exigirRolAreaClientes_(
+        ['comercial', 'almacen', 'oficina', 'administrador'], '../index.html', '../app.html'
+    );
+    if (!resultado) return;
+    const rol = resultado.perfil.rol;
+    document.getElementById('insigniaRol').textContent = rol;
+    if (rol === 'almacen') {
+        ['enlaceClientes'].forEach(function (id) { document.getElementById(id).remove(); });
+    }
+    if (rol === 'administrador') document.getElementById('enlaceUsuarios').style.display = 'block';
+
+    const cliente = window.obtenerClienteSupabase_();
+    const ayuda = document.getElementById('ayuda');
+    const avisoError = document.getElementById('avisoError');
+    const cuerpo = document.getElementById('cuerpoTabla');
+    window.iniciarNotificaciones_(cliente, resultado.sesion.user.id);
+
+    document.getElementById('botonSalir').addEventListener('click', async function () {
+        await cliente.auth.signOut();
+        window.location.href = '../index.html';
+    });
+
+    const ESTADOS_LABEL_ = {
+        recibida: 'Recibida', en_revision: 'En revisión', confirmada: 'Confirmada', rechazada: 'Rechazada',
+        en_preparacion: 'En preparación', lista_para_enviar: 'Lista para enviar',
+        en_reparto: 'En reparto', entregada: 'Entregada',
+    };
+    const TIPO_LABEL_ = {
+        pedido_estado: 'Cambio de estado de pedido',
+        pedido_seguimiento: 'Seguimiento de pedido',
+        cliente_comercial: 'Reasignación de comercial',
+        cliente_activo: 'Activar/bloquear cliente',
+        usuario_activo: 'Activar/bloquear usuario',
+    };
+    const CAMPO_LABEL_ = {
+        transportista: 'Transportista', numero_seguimiento: 'Nº de seguimiento', albaran: 'Albarán',
+        factura: 'Factura', bultos: 'Bultos', fecha_estimada_entrega: 'Fecha estimada de entrega',
+    };
+
+    function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
+    function formatearFecha_(valor) {
+        if (!valor) return '—';
+        const f = new Date(valor);
+        return f.toLocaleDateString('es-ES') + ' ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+    function desenvolver_(x) { return Array.isArray(x) ? x[0] : x; }
+    function nombrePerfil_(p) { return p ? ([p.nombre, p.apellidos].filter(Boolean).join(' ') || '(sin nombre)') : '—'; }
+
+    function textoDetalle_(fila) {
+        const d = fila.detalle || {};
+        if (fila.tipo === 'pedido_estado') {
+            const de = d.de ? (ESTADOS_LABEL_[d.de] || d.de) : '(creación)';
+            const a = ESTADOS_LABEL_[d.a] || d.a;
+            return de + ' → ' + a;
+        }
+        if (fila.tipo === 'pedido_seguimiento') {
+            return Object.keys(d).map(function (campo) { return (CAMPO_LABEL_[campo] || campo) + ': ' + d[campo]; }).join(', ');
+        }
+        if (fila.tipo === 'cliente_comercial') {
+            return 'Comercial reasignado';
+        }
+        if (fila.tipo === 'cliente_activo' || fila.tipo === 'usuario_activo') {
+            return d.activo ? 'Reactivado' : 'Bloqueado/desactivado';
+        }
+        return JSON.stringify(d);
+    }
+
+    async function cargarYPintar_() {
+        ayuda.textContent = 'Cargando…';
+        avisoError.classList.remove('activo');
+        const { data, error } = await cliente
+            .from('registro_actividad')
+            .select(
+                'id, tipo, detalle, creado_en, propuesta_id, cliente_id, usuario_id, ' +
+                'actor:profiles!registro_actividad_actor_id_fkey(nombre, apellidos), ' +
+                'afectado:profiles!registro_actividad_usuario_id_fkey(nombre, apellidos), ' +
+                'clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos))'
+            )
+            .order('creado_en', { ascending: false })
+            .limit(300);
+
+        if (error) {
+            ayuda.textContent = '';
+            avisoError.textContent = 'No se ha podido cargar el registro de actividad: ' + error.message;
+            avisoError.classList.add('activo');
+            return;
+        }
+
+        const filas = (data || []).map(function (f) {
+            const clienteInfo = desenvolver_(f.clientes) || {};
+            const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
+            const actor = desenvolver_(f.actor);
+            const afectado = desenvolver_(f.afectado);
+            return {
+                tipo: f.tipo,
+                detalle: f.detalle,
+                creado_en: f.creado_en,
+                clienteNombre: f.cliente_id ? ([perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || clienteInfo.empresa || '—') : '',
+                actorNombre: nombrePerfil_(actor),
+                afectadoNombre: nombrePerfil_(afectado),
+            };
+        });
+
+        ayuda.textContent = filas.length + ' registro(s) (últimos 300).';
+        document.getElementById('bloqueTabla').style.display = 'block';
+        window.filasActividad_ = filas;
+        repintar_();
+    }
+
+    function repintar_() {
+        const filtroTipo = document.getElementById('filtroTipo').value;
+        const filas = (window.filasActividad_ || []).filter(function (f) { return !filtroTipo || f.tipo === filtroTipo; });
+        cuerpo.innerHTML = filas.map(function (f) {
+            const quien = (f.tipo === 'usuario_activo' && f.afectadoNombre !== '—')
+                ? f.actorNombre + ' → sobre ' + f.afectadoNombre
+                : f.actorNombre;
+            return '<tr>' +
+                '<td>' + formatearFecha_(f.creado_en) + '</td>' +
+                '<td>' + (TIPO_LABEL_[f.tipo] || f.tipo) + '</td>' +
+                '<td class="fila-actividad__detalle">' + escapar_(textoDetalle_(f)) + '</td>' +
+                '<td>' + (f.clienteNombre ? escapar_(f.clienteNombre) : '—') + '</td>' +
+                '<td>' + escapar_(quien) + '</td>' +
+            '</tr>';
+        }).join('') || '<tr><td colspan="5" style="color:var(--muted);">Sin resultados.</td></tr>';
+    }
+
+    document.getElementById('filtroTipo').addEventListener('change', repintar_);
+    document.getElementById('botonRecargarActividad').addEventListener('click', cargarYPintar_);
+
+    await cargarYPintar_();
+})();
+</script>
+</body>
+</html>

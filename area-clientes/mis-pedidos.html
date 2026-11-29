@@ -33,6 +33,9 @@
     }
     .insignia-estado-pedido--borrador { color: var(--muted); background: var(--light); border: 1px solid var(--border); }
     .insignia-estado-pedido--recibida { color: var(--blue); background: rgba(25, 118, 210, 0.12); }
+    .insignia-estado-pedido--en_revision { color: #a16207; background: rgba(161, 98, 7, 0.12); }
+    .insignia-estado-pedido--confirmada { color: #0369a1; background: rgba(3, 105, 161, 0.12); }
+    .insignia-estado-pedido--rechazada { color: var(--danger); background: var(--danger-soft); }
     .insignia-estado-pedido--en_preparacion { color: #b7791f; background: rgba(183, 121, 31, 0.14); }
     .insignia-estado-pedido--lista_para_enviar { color: #6b46c1; background: rgba(107, 70, 193, 0.14); }
     .insignia-estado-pedido--en_reparto { color: #0f766e; background: rgba(15, 118, 110, 0.14); }
@@ -111,11 +114,18 @@
         window.location.href = 'index.html';
     });
 
-    const ESTADOS_CON_SEGUIMIENTO_ = ['lista_para_enviar', 'en_reparto', 'entregada'];
+    const ESTADOS_CON_SEGUIMIENTO_ = ['confirmada', 'lista_para_enviar', 'en_reparto', 'entregada'];
     const ESTADOS_LABEL_ = {
-        recibida: 'Recibida', en_preparacion: 'En preparación', lista_para_enviar: 'Lista para enviar',
+        recibida: 'Recibida', en_revision: 'En revisión', confirmada: 'Confirmada', rechazada: 'Rechazada',
+        en_preparacion: 'En preparación', lista_para_enviar: 'Lista para enviar',
         en_reparto: 'En reparto', entregada: 'Entregada',
     };
+    function formatearSoloFecha_(valor) {
+        if (!valor) return '';
+        const partes = String(valor).split('-');
+        if (partes.length !== 3) return valor;
+        return partes[2] + '/' + partes[1] + '/' + partes[0];
+    }
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
     function formatearFecha_(valor) {
         if (!valor) return '';
@@ -178,9 +188,13 @@
                         (l.notas ? '<div class="tarjeta-pedido__linea-notas">↳ ' + l.notas.replace(/</g, '&lt;') + '</div>' : '') +
                         (rectificada ? '<div class="tarjeta-pedido__linea-diff">⚠ Se ha ajustado a ' + l.cantidad_confirmada + ' (pediste ' + l.cantidad + ')' + (l.motivo_rectificacion ? ' — ' + l.motivo_rectificacion.replace(/</g, '&lt;') : '') + '</div>' : '');
                     }).join('') +
+                    (p.estado === 'rechazada'
+                        ? '<div class="tarjeta-pedido__seguimiento" style="color:var(--danger);">Este pedido ha sido rechazado. Contacta con tu comercial para más información o para revisarlo de nuevo.</div>'
+                        : '') +
                     (ESTADOS_CON_SEGUIMIENTO_.includes(p.estado)
                         ? '<div class="tarjeta-pedido__seguimiento"><strong>Envío:</strong> ' + (p.transportista || 'Reparto propio').replace(/</g, '&lt;') +
-                            (p.numero_seguimiento ? ' — nº de seguimiento: ' + p.numero_seguimiento.replace(/</g, '&lt;') : '') + '</div>'
+                            (p.numero_seguimiento ? ' — nº de seguimiento: ' + p.numero_seguimiento.replace(/</g, '&lt;') : '') +
+                            (p.fecha_estimada_entrega ? '<br><strong>Fecha estimada de entrega:</strong> ' + formatearSoloFecha_(p.fecha_estimada_entrega) : '') + '</div>'
                         : '') +
                     (esBorrador
                         ? '<div class="tarjeta-pedido__acciones"><a class="boton-principal" style="text-decoration:none; display:inline-block; width:auto; padding:9px 16px;" href="propuesta.html">Ir a este pedido</a></div>'
