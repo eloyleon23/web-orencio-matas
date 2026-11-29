@@ -98,8 +98,16 @@ h1, h2, .marca__nombre {
    contents" de arriba, sin esto se colaban sueltos en la barra
    superior junto al resto de controles (insignia, campana, cerrar
    sesión), duplicando el propio menú lateral de gestión. Bug real
-   visto por Eloy en escritorio (ventana ancha, sin hamburguesa). */
-.navbar-om__enlace-lateral, .navbar-om__menu-separador { display: none; }
+   visto por Eloy en escritorio (ventana ancha, sin hamburguesa).
+   "!important": el enlace "Usuarios" del menú lateral se muestra/
+   oculta por JS con su propio "style.display" según el rol (solo
+   administrador) — cloneNode(true) copia ESE estilo en línea al clon,
+   que de otro modo le ganaría a esta regla (un estilo en línea pisa
+   cualquier regla de hoja de estilos que no sea "!important") y volvía
+   a colarse suelto en la barra superior para quien tuviera rol
+   administrador, aunque el resto de enlaces clonados sí se ocultaran
+   bien. */
+.navbar-om__enlace-lateral, .navbar-om__menu-separador { display: none !important; }
 .navbar-om__menu-boton {
     display: none; width: 38px; height: 38px; margin: 0; padding: 0; flex: none;
     border: none; background: none; color: var(--dark); border-radius: 8px;
@@ -127,7 +135,7 @@ h1, h2, .marca__nombre {
         width: 100%; margin: 0 !important; justify-content: flex-start; text-align: left;
         border-radius: 6px; padding: 9px 10px; box-sizing: border-box;
     }
-    .navbar-om__menu-separador { display: block; height: 1px; background: var(--border); margin: 4px 2px; }
+    .navbar-om__menu-separador { display: block !important; height: 1px; background: var(--border); margin: 4px 2px; }
 
     /* Enlaces clonados del menú lateral de gestión (ver
        supabase-client.js) — estaban pensados para el fondo oscuro de
