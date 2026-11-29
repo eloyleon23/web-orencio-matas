@@ -353,6 +353,15 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                     avisoError.classList.add('activo');
                     return;
                 }
+                // Si llevaba un adjunto, se borra también del bucket —
+                // si no, se queda huérfano para siempre (nunca se vuelve
+                // a mostrar, pero sigue ocupando espacio). Nunca deshace
+                // la eliminación del mensaje si esto falla: ya ha
+                // quedado marcado como eliminado, que es lo que importa.
+                const mensajeBorrado = (mensajes || []).find(function (m) { return m.id === boton.dataset.id; });
+                if (mensajeBorrado && mensajeBorrado.adjunto_path) {
+                    await cliente.storage.from('chat-adjuntos').remove([mensajeBorrado.adjunto_path]).catch(function () {});
+                }
                 await cargarYPintar_();
             });
         });
