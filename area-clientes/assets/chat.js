@@ -73,7 +73,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 '<input type="file" id="chatArchivoImagen" accept="' + MIME_IMAGEN_PERMITIDOS_.join(',') + '" hidden>' +
                 '<button type="button" class="boton-fila" id="chatBotonImagen" title="Adjuntar imagen (máx. 5 MB)">' + ICONO_CAMARA_ + '</button>' +
                 '<button type="button" class="boton-fila" id="chatBotonAudio" title="Grabar audio (máx. 2 min)">' + ICONO_MICROFONO_ + '</button>' +
-                '<textarea id="chatTexto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…"></textarea>' +
+                '<textarea id="chatTexto" rows="1" maxlength="4000" placeholder="Escribe un mensaje…"></textarea>' +
                 '<button type="submit" class="boton-principal" id="chatBotonEnviar" title="Enviar" aria-label="Enviar">' +
                     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
                         '<path d="M22 2 11 13"></path><path d="M22 2 15 22 11 13 2 9 22 2Z"></path>' +
@@ -94,6 +94,17 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     const botonImagen = document.getElementById('chatBotonImagen');
     const archivoImagenInput = document.getElementById('chatArchivoImagen');
     const botonAudio = document.getElementById('chatBotonAudio');
+
+    // El campo de texto empieza del mismo alto que los botones de al
+    // lado (una línea) y crece con lo que se escribe hasta un máximo
+    // de 3-4 líneas (tope puesto en CSS, max-height) — a partir de ahí
+    // ya no crece más, hace scroll por dentro en vez de seguir
+    // agrandando la modal.
+    function ajustarAlturaTexto_() {
+        textoInput.style.height = 'auto';
+        textoInput.style.height = textoInput.scrollHeight + 'px';
+    }
+    textoInput.addEventListener('input', ajustarAlturaTexto_);
 
     // Cierra cualquier selector de emoticonos abierto al tocar fuera
     // de él — se añade una sola vez (contenedorMensajes no se
@@ -577,6 +588,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         if (!ok) return;
         if (habiaAdjunto) limpiarAdjuntoPendiente_();
         textoInput.value = '';
+        ajustarAlturaTexto_();
         citaActual_ = null;
         pintarCitaActual_();
     });

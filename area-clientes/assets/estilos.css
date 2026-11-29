@@ -557,9 +557,13 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 .modal-chat__mensajes { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; background: #e7ebee; }
 .modal-chat__formulario { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); flex: none; align-items: center; background: var(--white); }
 .modal-chat__formulario textarea {
-    flex: 1; margin: 0; resize: none; min-height: 40px; max-height: 120px; font-family: inherit;
-    border: 1px solid var(--border); border-radius: 20px; background: var(--light);
-    padding: 10px 16px; line-height: 1.3;
+    /* Empieza de una sola línea (alineada con los botones de al lado,
+       de 38-40px) y crece con lo que se escribe (ver ajustarAlturaTexto_
+       en chat.js) hasta 3-4 líneas — a partir de ahí hace scroll por
+       dentro en vez de seguir agrandando la modal. */
+    flex: 1; margin: 0; resize: none; min-height: 38px; max-height: 104px; overflow-y: auto;
+    font-family: inherit; border: 1px solid var(--border); border-radius: 20px; background: var(--light);
+    padding: 9px 16px; line-height: 1.3;
 }
 /* Botones de adjuntar (imagen/audio) — icono suelto sin fondo ni
    borde, como los de WhatsApp junto al campo de texto; ganan el hueco
