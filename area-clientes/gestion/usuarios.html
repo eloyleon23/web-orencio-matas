@@ -54,7 +54,6 @@
     <aside class="panel-lateral">
         <div class="panel-lateral__titulo">Gestión</div>
         <a href="clientes.html">Clientes</a>
-        <a href="importar-clientes.html">Importar (CSV/XLSX)</a>
         <a href="pedidos.html">Pedidos</a>
         <a href="estadisticas.html">Estadísticas</a>
         <a href="usuarios.html" class="activo">Usuarios</a>
@@ -194,8 +193,8 @@
 
     const cuerpo = document.getElementById('cuerpoTabla');
     document.addEventListener('click', function (ev) {
-        if (!ev.target.closest('.celda-menu-fila')) {
-            cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+        if (!ev.target.closest('.celda-menu-fila') && !ev.target.closest('.menu-fila-panel')) {
+            window.cerrarMenusFilaAbiertos_();
         }
     });
     const filtroInput = document.getElementById('filtroUsuarios');
@@ -244,8 +243,8 @@
         const fila = document.createElement('tr');
         fila.innerHTML =
             '<td class="celda-menu-fila">' +
-                '<button type="button" class="menu-fila-boton" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
-                '<div class="menu-fila-panel">' +
+                '<button type="button" class="menu-fila-boton" data-panel-id="menu-panel-' + u.id + '" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
+                '<div class="menu-fila-panel" id="menu-panel-' + u.id + '">' +
                     '<button type="button" class="boton-fila" data-accion="editar" data-id="' + u.id + '">Editar</button>' +
                     '<button type="button" class="boton-fila" data-accion="reset" data-id="' + u.id + '" data-email="' + escapar_(u.email) + '">Restablecer contraseña</button>' +
                     '<button type="button" class="boton-fila boton-estado' + (u.activo ? ' boton-peligro' : '') + '" data-accion="bloquear" data-id="' + u.id + '" data-activo="' + u.activo + '">' + (u.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
@@ -262,6 +261,7 @@
     }
 
     function repintar_() {
+        window.cerrarMenusFilaAbiertos_();
         const filtrada = listaFiltradaYOrdenada_();
         const total = filtrada.length;
         const totalPaginas = Math.max(1, Math.ceil(total / tamanoPagina_));
@@ -503,20 +503,20 @@
         repintar_();
     });
 
-    cuerpo.addEventListener('click', async function (ev) {
+    document.addEventListener('click', async function (ev) {
         // Menú de acciones (⋮) de cada fila — solo uno abierto a la vez.
         const botonMenuFila = ev.target.closest('.menu-fila-boton');
         if (botonMenuFila) {
             ev.stopPropagation();
-            const panel = botonMenuFila.nextElementSibling;
+            const panel = document.getElementById(botonMenuFila.dataset.panelId);
             const yaAbierto = panel.classList.contains('menu-fila-panel--abierto');
-            cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
-            if (!yaAbierto) panel.classList.add('menu-fila-panel--abierto');
+            window.cerrarMenusFilaAbiertos_();
+            if (!yaAbierto) { panel.classList.add('menu-fila-panel--abierto'); window.abrirMenuFila_(botonMenuFila, panel); }
             return;
         }
         // Cualquier otro clic (una acción del propio menú incluida)
         // cierra el que estuviera abierto.
-        cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+        window.cerrarMenusFilaAbiertos_();
 
         const boton = ev.target.closest('button[data-accion]');
         if (!boton) return;

@@ -134,7 +134,6 @@
     <aside class="panel-lateral" id="panelLateral">
         <div class="panel-lateral__titulo">Gestión</div>
         <a href="clientes.html" id="enlaceClientes">Clientes</a>
-        <a href="importar-clientes.html" id="enlaceImportar">Importar (CSV/XLSX)</a>
         <a href="pedidos.html" class="activo">Pedidos</a>
         <a href="estadisticas.html">Estadísticas</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
@@ -156,6 +155,15 @@
                         <option value="en_reparto">En reparto</option>
                         <option value="entregada">Entregada</option>
                     </select>
+                    <div class="tabla-herramientas__tamano">
+                        <label for="tamanoPagina" style="margin:0;">Por página</label>
+                        <select id="tamanoPagina">
+                            <option value="10">10</option>
+                            <option value="25" selected>25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
                     <button type="button" class="boton-recargar-tabla" id="botonRecargarPedidos" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
                 </div>
 
@@ -178,6 +186,17 @@
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
                 </table>
+                </div>
+
+                <div class="paginacion" id="paginacion">
+                    <span id="paginacionResumen"></span>
+                    <div class="paginacion__botones">
+                        <button type="button" id="botonPaginaPrimera" title="Primera página">«</button>
+                        <button type="button" id="botonPaginaAnterior" title="Página anterior" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                        <span id="paginacionTexto"></span>
+                        <button type="button" id="botonPaginaSiguiente" title="Página siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                        <button type="button" id="botonPaginaUltima" title="Última página">»</button>
+                    </div>
                 </div>
             </div>
 
@@ -207,7 +226,7 @@
 
     // Almacén no gestiona clientes/altas — solo pedidos.
     if (rol === 'almacen') {
-        ['enlaceClientes', 'enlaceImportar'].forEach(function (id) {
+        ['enlaceClientes'].forEach(function (id) {
             document.getElementById(id).remove();
         });
     }
@@ -507,14 +526,23 @@
     let filtroClienteId_ = clienteIdFiltro || '';
     let ordenCampo_ = null;
     let ordenAsc_ = true;
+    let paginaActual_ = 1;
+    let tamanoPagina_ = 25;
     const cuerpo = document.getElementById('cuerpoTabla');
     document.addEventListener('click', function (ev) {
-        if (!ev.target.closest('.celda-menu-fila')) {
-            cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+        if (!ev.target.closest('.celda-menu-fila') && !ev.target.closest('.menu-fila-panel')) {
+            window.cerrarMenusFilaAbiertos_();
         }
     });
     const filtroInput = document.getElementById('filtroPedidos');
     const estadoSelect = document.getElementById('filtroEstado');
+    const tamanoSelect = document.getElementById('tamanoPagina');
+    const paginacionResumen = document.getElementById('paginacionResumen');
+    const paginacionTexto = document.getElementById('paginacionTexto');
+    const botonPrimera = document.getElementById('botonPaginaPrimera');
+    const botonAnterior = document.getElementById('botonPaginaAnterior');
+    const botonSiguiente = document.getElementById('botonPaginaSiguiente');
+    const botonUltima = document.getElementById('botonPaginaUltima');
     const chipFiltroCliente = document.getElementById('chipFiltroCliente');
 
     function pintarChipCliente_() {
@@ -561,22 +589,12 @@
         return String(a[campo] || '').localeCompare(String(b[campo] || ''), 'es', { sensitivity: 'base' });
     }
 
-    // Orden por defecto (sin columna elegida a mano): primero los
-    // pedidos en curso (no entregados), y entre ellos el que lleva más
-    // tiempo esperando primero (fechaInicio más antigua). Los ya
-    // entregados van después, con el entregado más recientemente arriba
-    // (son los que acaban de dejar de estar "en curso").
+    // Orden por defecto (sin columna elegida a mano): el más reciente
+    // arriba del todo, sobre todo para que un pedido nuevo recién
+    // llegado se vea de inmediato sin tener que buscarlo.
     function compararDefecto_(a, b) {
-        const aEnCurso = a.estado !== 'entregada' ? 1 : 0;
-        const bEnCurso = b.estado !== 'entregada' ? 1 : 0;
-        if (aEnCurso !== bEnCurso) return bEnCurso - aEnCurso;
-        if (aEnCurso) {
-            const ta = a.fechaInicio ? new Date(a.fechaInicio).getTime() : Infinity;
-            const tb = b.fechaInicio ? new Date(b.fechaInicio).getTime() : Infinity;
-            return ta - tb;
-        }
-        const ta = a.entregado_en ? new Date(a.entregado_en).getTime() : -Infinity;
-        const tb = b.entregado_en ? new Date(b.entregado_en).getTime() : -Infinity;
+        const ta = a.fechaInicio ? new Date(a.fechaInicio).getTime() : -Infinity;
+        const tb = b.fechaInicio ? new Date(b.fechaInicio).getTime() : -Infinity;
         return tb - ta;
     }
 
@@ -611,8 +629,8 @@
         const siguienteEstadoFila = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
         fila.innerHTML =
             '<td class="celda-menu-fila">' +
-                '<button type="button" class="menu-fila-boton" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
-                '<div class="menu-fila-panel">' +
+                '<button type="button" class="menu-fila-boton" data-panel-id="menu-panel-' + p.id + '" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
+                '<div class="menu-fila-panel" id="menu-panel-' + p.id + '">' +
                     '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">Ver detalle</button>' +
                     '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">Descargar PDF</button>' +
                     (window.navigator && typeof window.navigator.share === 'function'
@@ -644,10 +662,30 @@
     }
 
     function repintar_() {
+        window.cerrarMenusFilaAbiertos_();
         const filtrada = listaFiltradaYOrdenada_();
+        const total = filtrada.length;
+        const totalPaginas = Math.max(1, Math.ceil(total / tamanoPagina_));
+        if (paginaActual_ > totalPaginas) paginaActual_ = totalPaginas;
+        if (paginaActual_ < 1) paginaActual_ = 1;
+
+        const inicio = (paginaActual_ - 1) * tamanoPagina_;
+        const pagina = filtrada.slice(inicio, inicio + tamanoPagina_);
+
         cuerpo.innerHTML = '';
-        filtrada.forEach(function (p) { cuerpo.appendChild(pintarFila_(p)); });
-        ayuda.textContent = filtrada.length + ' pedido(s)' + (filtrada.length !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
+        pagina.forEach(function (p) { cuerpo.appendChild(pintarFila_(p)); });
+        ayuda.textContent = total + ' pedido(s)' + (total !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
+
+        if (total === 0) {
+            paginacionResumen.textContent = 'Sin resultados.';
+            paginacionTexto.textContent = '';
+        } else {
+            paginacionResumen.textContent = 'Mostrando ' + (inicio + 1) + '–' + Math.min(inicio + tamanoPagina_, total) + ' de ' + total;
+            paginacionTexto.textContent = 'Página ' + paginaActual_ + ' de ' + totalPaginas;
+        }
+        botonPrimera.disabled = botonAnterior.disabled = paginaActual_ <= 1;
+        botonUltima.disabled = botonSiguiente.disabled = paginaActual_ >= totalPaginas;
+
         actualizarCabecerasOrden_();
     }
 
@@ -677,13 +715,24 @@
         clearTimeout(temporizadorFiltro_);
         temporizadorFiltro_ = setTimeout(function () {
             filtroTexto_ = filtroInput.value.trim().toLowerCase();
+            paginaActual_ = 1;
             repintar_();
         }, 150);
     });
     estadoSelect.addEventListener('change', function () {
         filtroEstado_ = estadoSelect.value;
+        paginaActual_ = 1;
         repintar_();
     });
+    tamanoSelect.addEventListener('change', function () {
+        tamanoPagina_ = parseInt(tamanoSelect.value, 10) || 25;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    botonPrimera.addEventListener('click', function () { paginaActual_ = 1; repintar_(); });
+    botonAnterior.addEventListener('click', function () { paginaActual_--; repintar_(); });
+    botonSiguiente.addEventListener('click', function () { paginaActual_++; repintar_(); });
+    botonUltima.addEventListener('click', function () { paginaActual_ = Infinity; repintar_(); });
 
     document.getElementById('botonRecargarPedidos').addEventListener('click', async function () {
         const boton = this;
@@ -704,19 +753,19 @@
     });
 
     // ── Menú de acciones (⋮) de cada fila ────────────────────────────
-    cuerpo.addEventListener('click', async function (ev) {
+    document.addEventListener('click', async function (ev) {
         const botonMenuFila = ev.target.closest('.menu-fila-boton');
         if (botonMenuFila) {
             ev.stopPropagation();
-            const panel = botonMenuFila.nextElementSibling;
+            const panel = document.getElementById(botonMenuFila.dataset.panelId);
             const yaAbierto = panel.classList.contains('menu-fila-panel--abierto');
-            cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
-            if (!yaAbierto) panel.classList.add('menu-fila-panel--abierto');
+            window.cerrarMenusFilaAbiertos_();
+            if (!yaAbierto) { panel.classList.add('menu-fila-panel--abierto'); window.abrirMenuFila_(botonMenuFila, panel); }
             return;
         }
         // Cualquier otro clic (una acción del propio menú incluida)
         // cierra el que estuviera abierto.
-        cuerpo.querySelectorAll('.menu-fila-panel--abierto').forEach(function (p) { p.classList.remove('menu-fila-panel--abierto'); });
+        window.cerrarMenusFilaAbiertos_();
 
         const botonVerDetalle = ev.target.closest('button.boton-ver-detalle');
         if (botonVerDetalle) { abrirModal_(botonVerDetalle.dataset.id); return; }

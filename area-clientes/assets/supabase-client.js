@@ -202,3 +202,63 @@ document.addEventListener('DOMContentLoaded', function () {
         if (window.innerWidth > 640) alternar_(false);
     });
 });
+
+// Menú de acciones (⋮) de cada fila de tabla (gestion/clientes.html,
+// usuarios.html, pedidos.html) — ".menu-fila-panel" vive normalmente
+// dentro de su celda, posicionado "position:absolute" relativo a ella.
+// El problema: esa celda está dentro de ".tabla-scroll" (overflow-x:
+// auto para las tablas anchas), y un contenedor con overflow en un eje
+// recorta TAMBIÉN el otro eje (y a cualquier descendiente, aunque sea
+// "position:fixed" — el recorte de "overflow" ocurre al pintar, no
+// depende de qué posicionamiento use el descendiente) — así que el
+// menú desplegable se quedaba cortado por el borde de la tabla en vez
+// de flotar por encima de lo que hubiera debajo. Única forma real de
+// librarlo del recorte: sacarlo del todo de ".tabla-scroll" mientras
+// esté abierto (se teletransporta a <body>, con position:fixed y sus
+// coordenadas calculadas a mano) y devolverlo a su sitio original al
+// cerrarse — dónde estaba se guarda con un comentario-marcador en el
+// DOM. Los botones de dentro del panel siguen siendo exactamente los
+// mismos nodos (nunca se clonan), así que cualquier "addEventListener"
+// puesto sobre ellos sigue funcionando iguel; lo único que cambia es
+// que la delegación de clics de cada página tiene que escuchar en
+// "document" en vez de en el cuerpo de la tabla, para seguir oyendo
+// los clics de un panel que, mientras está abierto, ya no cuelga de
+// ahí.
+window.abrirMenuFila_ = function (boton, panel) {
+    if (!panel.dataset.flotando) {
+        const marcador = document.createComment('menu-fila-marcador');
+        panel.before(marcador);
+        panel._marcadorMenuFila = marcador;
+        document.body.appendChild(panel);
+        panel.dataset.flotando = '1';
+    }
+    panel.style.position = 'fixed';
+    const r = boton.getBoundingClientRect();
+    const anchoMenu = panel.offsetWidth || 200;
+    let izquierda = r.right - anchoMenu;
+    if (izquierda < 8) izquierda = 8;
+    const alturaMenu = panel.offsetHeight || 0;
+    // Si no cabe debajo del botón, se abre hacia arriba en su lugar —
+    // para filas cerca del final de la pantalla.
+    const arriba = (r.bottom + alturaMenu + 8) > window.innerHeight && r.top > alturaMenu;
+    panel.style.top = (arriba ? (r.top - alturaMenu - 4) : (r.bottom + 4)) + 'px';
+    panel.style.left = izquierda + 'px';
+};
+window.cerrarMenuFila_ = function (panel) {
+    if (panel.dataset.flotando && panel._marcadorMenuFila && panel._marcadorMenuFila.parentNode) {
+        panel._marcadorMenuFila.replaceWith(panel);
+        panel.style.position = '';
+        panel.style.top = '';
+        panel.style.left = '';
+        delete panel.dataset.flotando;
+    }
+    panel.classList.remove('menu-fila-panel--abierto');
+};
+// Cierra cualquier menú de fila abierto en la página — se usa tanto al
+// hacer clic fuera como antes de abrir otro distinto (solo uno a la
+// vez) y antes de repintar la tabla entera.
+window.cerrarMenusFilaAbiertos_ = function () {
+    document.querySelectorAll('.menu-fila-panel--abierto').forEach(window.cerrarMenuFila_);
+};
+document.addEventListener('scroll', function () { window.cerrarMenusFilaAbiertos_(); }, true);
+window.addEventListener('resize', function () { window.cerrarMenusFilaAbiertos_(); });
