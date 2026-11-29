@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
 
   const { data: mensaje, error: errorMensaje } = await admin
     .from('chat_mensajes')
-    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en, cita:chat_mensajes!chat_mensajes_cita_id_fkey(texto, eliminado_en, autor_rol, profiles(nombre, apellidos))')
+    .select('id, cliente_id, autor_id, autor_rol, texto, creado_en, cita:chat_mensajes!cita_id(texto, eliminado_en, autor_rol, profiles(nombre, apellidos))')
     .eq('id', mensajeId)
     .maybeSingle();
   if (errorMensaje || !mensaje) return responder({ error: 'Mensaje no encontrado' }, 404);

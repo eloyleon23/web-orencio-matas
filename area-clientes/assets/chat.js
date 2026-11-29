@@ -76,7 +76,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     async function cargarYPintar_() {
         const { data: mensajes, error } = await cliente
             .from('chat_mensajes')
-            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, profiles(nombre, apellidos), cita:chat_mensajes!chat_mensajes_cita_id_fkey(id, texto, eliminado_en, autor_rol, profiles(nombre, apellidos))')
+            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, profiles(nombre, apellidos), cita:chat_mensajes!cita_id(id, texto, eliminado_en, autor_rol, profiles(nombre, apellidos))')
             .eq('cliente_id', idCliente)
             .order('creado_en', { ascending: true });
 
