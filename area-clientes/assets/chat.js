@@ -159,14 +159,14 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
 
     const boton = document.createElement('button');
     boton.type = 'button';
-    boton.className = 'campana-notificaciones';
+    boton.className = 'boton-chat-navbar';
     boton.id = 'botonChatCliente';
     boton.title = 'Chat con tu comercial';
     boton.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
             '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>' +
         '</svg>' +
-        '<span class="campana-notificaciones__badge" id="chatClienteBadge" hidden></span>';
+        '<span class="boton-chat-navbar__badge" id="chatClienteBadge" hidden></span>';
     contenedorUsuario.insertBefore(boton, contenedorUsuario.firstChild);
 
     async function actualizarBadge_() {
@@ -186,7 +186,7 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
         const badge = boton.querySelector('#chatClienteBadge');
         badge.hidden = sinLeer === 0;
         badge.textContent = sinLeer > 99 ? '99+' : String(sinLeer);
-        boton.classList.toggle('campana-notificaciones--con-avisos', sinLeer > 0);
+        boton.classList.toggle('boton-chat-navbar--con-avisos', sinLeer > 0);
     }
 
     boton.addEventListener('click', async function () {
