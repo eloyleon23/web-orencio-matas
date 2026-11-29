@@ -288,16 +288,18 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     }
 };
 
-// Botón de chat en el navbar de las páginas de CLIENTE (idCliente ===
-// miId, miRol es siempre 'cliente' aquí) — con aviso sin leer, igual
-// patrón visual que la campana de notificaciones del gestor.
+// Botón flotante de chat para las páginas de CLIENTE (idCliente ===
+// miId, miRol es siempre 'cliente' aquí) — con aviso sin leer.
 window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
-    const contenedorUsuario = document.querySelector('.navbar-om__usuario');
-    if (!contenedorUsuario) return;
-
+    // Botón flotante (no en el navbar) — abajo a la derecha, siempre
+    // accesible al hacer scroll, pero más arriba que "subir arriba"
+    // (#btnSubirArriba) para no solaparse con él donde exista esa
+    // página (catalogo.html); en las páginas que no lo tienen
+    // (mis-pedidos.html, propuesta.html) no pasa nada por dejar ahí
+    // el mismo margen, por coherencia visual entre páginas.
     const boton = document.createElement('button');
     boton.type = 'button';
-    boton.className = 'boton-chat-navbar';
+    boton.className = 'boton-chat-flotante';
     boton.id = 'botonChatCliente';
     boton.title = 'Chat con tu comercial';
     boton.innerHTML =
@@ -305,7 +307,7 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
             '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>' +
         '</svg>' +
         '<span class="boton-chat-navbar__badge" id="chatClienteBadge" hidden></span>';
-    contenedorUsuario.insertBefore(boton, contenedorUsuario.firstChild);
+    document.body.appendChild(boton);
 
     async function actualizarBadge_() {
         const { data: mensajes } = await cliente
@@ -324,7 +326,7 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
         const badge = boton.querySelector('#chatClienteBadge');
         badge.hidden = sinLeer === 0;
         badge.textContent = sinLeer > 99 ? '99+' : String(sinLeer);
-        boton.classList.toggle('boton-chat-navbar--con-avisos', sinLeer > 0);
+        boton.classList.toggle('boton-chat-flotante--con-avisos', sinLeer > 0);
     }
 
     const iconoOriginal_ = boton.innerHTML;

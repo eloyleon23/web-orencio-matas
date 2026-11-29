@@ -414,20 +414,27 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     border-radius: 999px; text-align: center; padding: 0 3px; box-shadow: 0 0 0 2px var(--white);
 }
 
-/* Botón de chat en el navbar de las páginas de CLIENTE — relleno y en
-   un color propio (a diferencia de la campana, en contorno) para que
-   se note de un vistazo que es una acción distinta, no otro aviso más. */
-.boton-chat-navbar {
-    position: relative; width: 38px; height: 38px; margin: 0; padding: 0; flex: none;
+/* Botón flotante de chat en las páginas de CLIENTE — abajo a la
+   derecha, por encima de "#btnSubirArriba" (46px + 22px de margen en
+   catalogo.html) para que nunca se solapen aunque los dos estén
+   visibles a la vez. Relleno y en un color propio (a diferencia de la
+   campana del gestor, en contorno) para que se note de un vistazo que
+   es una acción distinta, no otro aviso más. */
+.boton-chat-flotante {
+    position: fixed; right: 22px; bottom: 86px; z-index: 40;
+    width: 46px; height: 46px; margin: 0; padding: 0;
     border: none; border-radius: 50%; cursor: pointer;
     background: #0f9d6e; color: #fff;
     display: inline-flex; align-items: center; justify-content: center;
     box-shadow: 0 4px 12px rgba(15, 157, 110, 0.35);
     transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
-.boton-chat-navbar svg { width: 19px; height: 19px; }
-.boton-chat-navbar:hover { background: #0c7f5a; transform: translateY(-1px); }
-.boton-chat-navbar--con-avisos { box-shadow: 0 4px 14px rgba(15, 157, 110, 0.55), 0 0 0 3px rgba(15, 157, 110, 0.18); }
+.boton-chat-flotante svg { width: 21px; height: 21px; }
+.boton-chat-flotante:hover { background: #0c7f5a; transform: translateY(-1px); }
+.boton-chat-flotante--con-avisos { box-shadow: 0 4px 14px rgba(15, 157, 110, 0.55), 0 0 0 3px rgba(15, 157, 110, 0.18); }
+@media (max-width: 640px) {
+    .boton-chat-flotante { right: 14px; bottom: 60px; width: 40px; height: 40px; }
+}
 .boton-chat-navbar__badge {
     position: absolute; top: -3px; right: -3px; background: var(--danger); color: #fff;
     font-size: 0.64rem; font-weight: 800; min-width: 16px; height: 16px; line-height: 16px;
