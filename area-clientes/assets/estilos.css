@@ -45,6 +45,7 @@ h1, h2, .marca__nombre {
     padding: 12px 24px;
     background: var(--white);
     border-bottom: 1px solid var(--border);
+    position: relative; /* ancla el desplegable del menú de hamburguesa en móvil */
 }
 
 .navbar-om__marca {
@@ -79,7 +80,40 @@ h1, h2, .marca__nombre {
     .navbar-om { padding: 10px 14px; }
     .navbar-om__logo { height: 26px; }
     .navbar-om__etiqueta { display: none; } /* el logo ya identifica la marca; en pantallas muy estrechas sobra */
-    .navbar-om__usuario .boton-secundario { padding: 7px 10px; font-size: 0.82rem; }
+}
+
+/* ── Menú de hamburguesa de ".navbar-om__usuario" en móvil ───────────
+   Montado solo (sin tocar cada página) por supabase-client.js en
+   cualquier página que tenga esa clase en el DOM. En vez de amontonar
+   la insignia de rol, "Mis pedidos", la campana de avisos y "Cerrar
+   sesión" envueltos en varias líneas, se recogen en un desplegable —
+   que además sirve de sitio único para lo que se añada en el futuro,
+   sin que vuelva a pasar lo mismo. */
+.navbar-om__menu-boton {
+    display: none; width: 38px; height: 38px; margin: 0; padding: 0; flex: none;
+    border: none; background: none; color: var(--dark); border-radius: 8px;
+    align-items: center; justify-content: center; cursor: pointer;
+}
+.navbar-om__menu-boton svg { width: 22px; height: 22px; }
+.navbar-om__menu-boton:hover { background: var(--light); }
+
+@media (max-width: 640px) {
+    .navbar-om__usuario { flex-wrap: nowrap; }
+    .navbar-om__usuario > :not(.navbar-om__menu-boton) { display: none; }
+    .navbar-om__menu-boton { display: inline-flex; }
+
+    .navbar-om__usuario--abierto {
+        position: absolute; top: 100%; right: 14px; z-index: 55;
+        margin-top: 6px; flex-direction: column; align-items: stretch; gap: 2px;
+        background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+        box-shadow: var(--sombra); padding: 8px; min-width: 200px;
+    }
+    .navbar-om__usuario--abierto > :not(.navbar-om__menu-boton) {
+        display: flex !important; align-items: center; gap: 8px;
+        width: 100%; margin: 0 !important; justify-content: flex-start; text-align: left;
+        border-radius: 6px; padding: 9px 10px; box-sizing: border-box;
+    }
+    .navbar-om__usuario--abierto .navbar-om__menu-boton { align-self: flex-end; margin-bottom: 2px; }
 }
 
 /* ── Páginas de una sola tarjeta centrada (login, solicitar acceso...) */
@@ -207,6 +241,7 @@ select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 }
 
 .boton-secundario:hover { background: var(--light); border-color: #cbd5e1; }
+.boton-secundario svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
 
 a.enlace-discreto {
     display: block;
@@ -460,9 +495,17 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     justify-content: space-between; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--border);
 }
 .modal-notificaciones__cabecera h2 { margin: 0; font-size: 1.05rem; }
+/* Mismo tamaño/estilo que los demás botones de cerrar modal del área
+   de clientes (.modal-detalle__cerrar en catalogo.html,
+   .modal-pedido-gestion__cerrar-x en gestion/pedidos.html,
+   .modal-usuario__cerrar-x en gestion/usuarios.html) — antes este se
+   veía más pequeño que los otros por no fijar un font-size ni centrar
+   el icono. */
 .modal-notificaciones__cerrar {
-    width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--light);
-    color: var(--muted); cursor: pointer; margin: 0; padding: 0;
+    width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--light);
+    color: var(--muted); cursor: pointer; margin: 0; padding: 0; flex: none;
+    font-size: 1.15rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
 }
 .modal-notificaciones__cerrar:hover { background: var(--danger-soft); color: var(--danger); }
 .modal-notificaciones__lista { padding: 0; }
@@ -529,6 +572,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 }
 #chatBotonImagen:hover, #chatBotonAudio:hover { background: rgba(15, 23, 42, 0.06); }
 #chatBotonImagen:disabled, #chatBotonAudio:disabled { opacity: 0.5; cursor: wait; }
+#chatBotonImagen svg, #chatBotonAudio svg { width: 20px; height: 20px; }
 /* Botón de enviar — circular, con un icono de flecha en vez de texto,
    para que el campo de texto gane todo el ancho que antes se comía la
    palabra "Enviar". */

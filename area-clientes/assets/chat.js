@@ -27,6 +27,13 @@ const MIME_IMAGEN_PERMITIDOS_ = ['image/jpeg', 'image/png', 'image/webp', 'image
 const TAMANO_MAXIMO_AUDIO_ = 8 * 1024 * 1024;
 const DURACION_MAXIMA_AUDIO_MS_ = 120000; // 2 minutos — corta sola la grabación a partir de ahí.
 
+// Iconos de línea (mismo estilo que el de enviar) en vez de los
+// emoji de cámara/micrófono, que cada sistema operativo dibuja de una
+// forma distinta — con estos el chat se ve igual en cualquier sitio.
+const ICONO_CAMARA_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>';
+const ICONO_MICROFONO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>';
+const ICONO_DETENER_ = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>';
+
 // "alAbrirse" (opcional) se llama en cuanto la modal ya es visible en
 // pantalla — antes de empezar a cargar los mensajes, que es lo que
 // puede tardar. Así el botón que la abrió (flotante o de la fila de
@@ -63,8 +70,8 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '<div class="modal-chat__cita-actual" id="chatCitaActual" style="display:none;"></div>' +
             '<form class="modal-chat__formulario" id="chatFormulario">' +
                 '<input type="file" id="chatArchivoImagen" accept="' + MIME_IMAGEN_PERMITIDOS_.join(',') + '" hidden>' +
-                '<button type="button" class="boton-fila" id="chatBotonImagen" title="Adjuntar imagen (máx. 5 MB)">📷</button>' +
-                '<button type="button" class="boton-fila" id="chatBotonAudio" title="Grabar audio (máx. 2 min)">🎤</button>' +
+                '<button type="button" class="boton-fila" id="chatBotonImagen" title="Adjuntar imagen (máx. 5 MB)">' + ICONO_CAMARA_ + '</button>' +
+                '<button type="button" class="boton-fila" id="chatBotonAudio" title="Grabar audio (máx. 2 min)">' + ICONO_MICROFONO_ + '</button>' +
                 '<textarea id="chatTexto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…"></textarea>' +
                 '<button type="submit" class="boton-principal" id="chatBotonEnviar" title="Enviar" aria-label="Enviar">' +
                     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -579,7 +586,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         grabadorAudio_.addEventListener('stop', async function () {
             flujo.getTracks().forEach(function (t) { t.stop(); });
             clearTimeout(temporizadorMaxAudio_);
-            botonAudio.textContent = '🎤';
+            botonAudio.innerHTML = ICONO_MICROFONO_;
             botonAudio.classList.remove('boton-fila--grabando');
             if (grabacionDescartada_) return;
 
@@ -599,7 +606,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             pintarCitaActual_();
         });
         grabadorAudio_.start();
-        botonAudio.textContent = '⏹';
+        botonAudio.innerHTML = ICONO_DETENER_;
         botonAudio.classList.add('boton-fila--grabando');
         temporizadorMaxAudio_ = setTimeout(function () {
             if (grabadorAudio_ && grabadorAudio_.state === 'recording') grabadorAudio_.stop();

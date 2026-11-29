@@ -253,9 +253,11 @@
     }
     .producto-tarjeta__ref span { overflow: hidden; text-overflow: ellipsis; }
     .producto-tarjeta__ref-copiar {
-        border: none; background: none; cursor: pointer; font-size: 0.8rem;
-        line-height: 1; padding: 2px 4px; border-radius: 4px; opacity: 0.6;
+        border: none; background: none; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        line-height: 1; padding: 2px 4px; border-radius: 4px; opacity: 0.6; flex: none;
     }
+    .producto-tarjeta__ref-copiar svg { width: 13px; height: 13px; }
     .producto-tarjeta__ref-copiar:hover { opacity: 1; background: var(--light); }
     .producto-tarjeta__precios { margin-top: auto; }
     .producto-tarjeta__etiqueta-precio {
@@ -310,8 +312,11 @@
     }
     .modal-detalle__cerrar {
         position: absolute; top: 14px; right: 14px; border: none; background: var(--light);
-        width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; color: var(--muted);
+        width: 34px; height: 34px; border-radius: 50%; font-size: 1.15rem; cursor: pointer; color: var(--muted);
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease;
     }
+    .modal-detalle__cerrar:hover { background: var(--danger-soft); color: var(--danger); }
     .modal-detalle__cuerpo { display: flex; gap: 24px; flex-wrap: wrap; }
     .modal-detalle__img { flex: 1 1 220px; background: var(--light); border-radius: 10px; padding: 20px; text-align: center; }
     .modal-detalle__img img { max-width: 100%; max-height: 220px; object-fit: contain; }
@@ -530,9 +535,9 @@
         <span class="insignia-descuento" id="insigniaDescuento" style="display:none;"></span>
     </div>
     <div class="navbar-om__usuario">
-        <a href="mis-pedidos.html" class="boton-secundario" id="enlaceMisPedidos" style="width:auto; margin:0; padding:8px 14px; text-decoration:none; display:none;">Mis pedidos</a>
+        <a href="mis-pedidos.html" class="boton-secundario" id="enlaceMisPedidos" style="width:auto; margin:0; padding:8px 14px; text-decoration:none; display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11h6M9 15h6M9 7h6"></path><path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2Z"></path></svg>Mis pedidos</a>
         <span class="insignia-rol" id="insigniaRol">cliente</span>
-        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;">Cerrar sesión</button>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
     </div>
 </nav>
 
@@ -628,7 +633,7 @@
             <div class="modal-detalle__info">
                 <p class="modal-detalle__ref">
                     <span id="modalDetalleRef"></span>
-                    <button type="button" id="modalDetalleRefCopiar" class="producto-tarjeta__ref-copiar" title="Copiar referencia" aria-label="Copiar referencia">📋</button>
+                    <button type="button" id="modalDetalleRefCopiar" class="producto-tarjeta__ref-copiar" title="Copiar referencia" aria-label="Copiar referencia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>
                 </p>
                 <h2 class="modal-detalle__nombre" id="modalDetalleNombre"></h2>
                 <div class="modal-detalle__meta" id="modalDetalleMeta"></div>
@@ -758,6 +763,12 @@ const CATALOGO_ESTATICO_URL_ = '../data/productos.json';
 // de Eloy, no el logo con el nombre de la empresa que se usaba antes.
 // Se pinta difuminado vía CSS (img[src*="logo_transparente.png"]).
 const PLACEHOLDER_IMG_ = '../assets/logos/logo_transparente.png';
+
+// Icono de "copiar" (dos cuadrados superpuestos, el habitual) en vez
+// del portapapeles anterior — reutilizado por el botón de la tarjeta
+// del grid y por el del modal de detalle.
+const ICONO_COPIAR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+const ICONO_COPIADO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>';
 
 function urlImagenProducto_(p) {
     if (!p.img) return PLACEHOLDER_IMG_;
@@ -929,9 +940,8 @@ document.getElementById('lightboxImagenOverlay').addEventListener('click', funct
 window.copiarReferencia_ = function (ref, boton) {
     const marcarCopiado_ = function () {
         if (!boton) return;
-        const original = boton.textContent;
-        boton.textContent = '✓';
-        setTimeout(function () { boton.textContent = original; }, 1200);
+        boton.innerHTML = ICONO_COPIADO_;
+        setTimeout(function () { boton.innerHTML = ICONO_COPIAR_; }, 1200);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(ref).then(marcarCopiado_).catch(function () {});
@@ -1405,6 +1415,18 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         });
     }
 
+    // Se lanzan ya mismo, en paralelo con todo lo que sigue (perfil,
+    // última visita, borrador del pedido, ficha de personalización...)
+    // — antes se esperaba a tener resuelto TODO eso antes de ni
+    // siquiera empezar a pedir el catálogo, lo que sumaba 1-2 s muertos
+    // (puro ping-pong con Supabase) antes de que se viera un solo
+    // producto, encima de los varios segundos que ya tarda de por sí
+    // el catálogo en vivo (Apps Script, fuera de nuestro control desde
+    // aquí). fetch() dispara la petición nada más llamarla — el
+    // resultado solo se consume más abajo, donde antes se lanzaba.
+    const promesaCatalogoEstatico_ = fetch(CATALOGO_ESTATICO_URL_, { cache: 'default' });
+    const promesaCatalogoEnVivo_ = fetch(CATALOGO_URL_ + '&token_cliente=' + encodeURIComponent(sesion.access_token), { cache: 'no-store' });
+
     const { data: perfil } = await cliente.from('profiles').select('nombre, apellidos, rol').eq('id', sesion.user.id).single();
     if (!enSimulacion && perfil && perfil.rol !== 'cliente') {
         // Comercial/oficina/administrador viendo esta URL directamente
@@ -1427,9 +1449,11 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
 
     // Registro de "último acceso" para que comercial/administrador lo
     // vean en el panel de gestión — nunca durante una simulación (eso
-    // no es una visita real del cliente). No bloquea nada si falla.
+    // no es una visita real del cliente). Ni bloquea nada si falla ni
+    // hace esperar a nada más: su resultado no lo usa nadie aquí, así
+    // que no tiene sentido retrasar el resto de la carga por él.
     if (!enSimulacion) {
-        try { await cliente.rpc('registrar_ultimo_acceso_'); } catch (e) { /* no crítico */ }
+        cliente.rpc('registrar_ultimo_acceso_').catch(function () { /* no crítico */ });
     }
 
     // Fase 4: enlace a "Mis pedidos" + borrador de propuesta (para el
@@ -1840,7 +1864,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
                 '<div class="producto-tarjeta__nombre" title="' + p.nombre.replace(/"/g, '&quot;') + '">' + p.nombre + '</div>' +
                 '<div class="producto-tarjeta__ref">' +
                     '<span>Ref. ' + p.ref + '</span>' +
-                    '<button type="button" class="producto-tarjeta__ref-copiar" title="Copiar referencia" aria-label="Copiar referencia">📋</button>' +
+                    '<button type="button" class="producto-tarjeta__ref-copiar" title="Copiar referencia" aria-label="Copiar referencia">' + ICONO_COPIAR_ + '</button>' +
                 '</div>' +
                 '<div class="producto-tarjeta__precios">' + htmlPrecio + '</div>' +
             '</div>';
@@ -2683,7 +2707,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // tarjeta muestre "calculando precio…" en vez de un precio
     // equivocado, hasta que llegue la fase 2.
     try {
-        const respEstatico = await fetch(CATALOGO_ESTATICO_URL_, { cache: 'default' });
+        const respEstatico = await promesaCatalogoEstatico_;
         if (respEstatico.ok) {
             const datosEstaticos = await respEstatico.json();
             familiasOrden = datosEstaticos.familias_orden || {};
@@ -2697,7 +2721,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // ── Fase 2: reconciliar con la respuesta en vivo (con precio de
     //    mayor real, ya validado contra Supabase) ─────────────────────
     try {
-        const resp = await fetch(CATALOGO_URL_ + '&token_cliente=' + encodeURIComponent(sesion.access_token), { cache: 'no-store' });
+        const resp = await promesaCatalogoEnVivo_;
         const datos = await resp.json();
         const productosEnVivo = (datos.productos || []).filter(function (p) {
             return !p.fecha_baja && productoVisibleParaCliente_(p, personalizacion);
