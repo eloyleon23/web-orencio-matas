@@ -551,6 +551,11 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     padding: 6px; background: var(--white); border: 1px solid var(--border);
     border-radius: 10px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15);
 }
+/* "display: flex" de arriba tiene la misma prioridad que la regla del
+   navegador que oculta [hidden] — sin este desempate explícito (más
+   específico por combinar clase + atributo) el popover se vería
+   siempre, ignorando el atributo "hidden". */
+.selector-reaccion[hidden] { display: none; }
 .selector-reaccion .boton-reaccion-rapida {
     width: 34px; height: 30px; margin: 0; padding: 0; background: none; border: none;
     border-radius: 6px; font-size: 1.05rem; line-height: 1; cursor: pointer;
