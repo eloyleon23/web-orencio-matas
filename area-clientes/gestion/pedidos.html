@@ -52,6 +52,12 @@
         display: flex; justify-content: space-between; font-weight: 700; margin-top: 10px; padding-top: 10px;
         border-top: 1px solid var(--border);
     }
+    .campo-editor-manual {
+        margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+    .campo-editor-manual input { width: auto; flex: 1; min-width: 200px; margin: 0; }
     .modal-pedido-gestion__acciones { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
     .modal-pedido-gestion__acciones button, .modal-pedido-gestion__acciones a {
         width: auto; padding: 10px 18px; font-size: 0.88rem; min-height: 38px;
@@ -128,7 +134,6 @@
     <aside class="panel-lateral" id="panelLateral">
         <div class="panel-lateral__titulo">Gestión</div>
         <a href="clientes.html" id="enlaceClientes">Clientes</a>
-        <a href="alta-cliente.html" id="enlaceAlta">Dar de alta</a>
         <a href="importar-clientes.html" id="enlaceImportar">Importar (CSV/XLSX)</a>
         <a href="pedidos.html" class="activo">Pedidos</a>
         <a href="estadisticas.html">Estadísticas</a>
@@ -201,7 +206,7 @@
 
     // Almacén no gestiona clientes/altas — solo pedidos.
     if (rol === 'almacen') {
-        ['enlaceClientes', 'enlaceAlta', 'enlaceImportar'].forEach(function (id) {
+        ['enlaceClientes', 'enlaceImportar'].forEach(function (id) {
             document.getElementById(id).remove();
         });
     }
@@ -309,7 +314,7 @@
     const { data: pedidosBrutos, error } = await cliente
         .from('propuestas_pedido')
         .select(
-            'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, actualizado_en, transportista, numero_seguimiento, albaran, factura, ' +
+            'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, ' +
             'clientes(empresa, crm_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
             'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
             'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
@@ -349,9 +354,27 @@
             return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
         }, 0);
     }
-    function marcarEditadoPorMi_(p) {
+    // Recuerda, de un pedido al siguiente dentro del mismo navegador, el
+    // último nombre escrito — para no tener que volver a teclearlo en
+    // cada cambio si es la misma persona quien sigue gestionando.
+    const CLAVE_NOMBRE_EDITOR_ = 'om_pedidos_nombre_editor_manual';
+    async function marcarEditadoPorMi_(p) {
         p.editorNombre = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : p.editorNombre;
         p.actualizado_en = new Date().toISOString();
+
+        // "Editado por" a mano — la cuenta usada para entrar (arriba)
+        // suele ser la misma para varias personas distintas del equipo;
+        // este campo de texto libre deja constancia de quién hizo ESTE
+        // cambio en concreto. Si se deja en blanco no se toca lo que ya
+        // hubiera guardado antes.
+        const inputEditor = document.getElementById('inputEditorManual');
+        const nombreManual = inputEditor ? inputEditor.value.trim() : '';
+        if (nombreManual) {
+            localStorage.setItem(CLAVE_NOMBRE_EDITOR_, nombreManual);
+            p.editadoPorNombre = nombreManual;
+            const { error: errorEditor } = await cliente.from('propuestas_pedido').update({ editado_por_nombre: nombreManual }).eq('id', p.id);
+            if (errorEditor) console.warn('No se ha podido guardar el nombre de quien edita:', errorEditor.message);
+        }
     }
 
     const pedidos_ = pedidosBrutos.map(function (p) {
@@ -371,6 +394,7 @@
         return {
             id: p.id, clienteId: p.cliente_id, estado: p.estado, notas: p.notas, creado_en: p.creado_en,
             enviado_en: p.enviado_en, entregado_en: p.entregado_en, actualizado_en: p.actualizado_en,
+            editadoPorNombre: p.editado_por_nombre || '',
             transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
             albaran: p.albaran || '', factura: p.factura || '',
             lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
@@ -510,7 +534,7 @@
                 'Cerrado: ' + escapar_(p.cerradoPorNombre) + '<br>' +
                 'Entregado: ' + escapar_(p.entregadoPorNombre) +
             '</td>' +
-            '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + '</span></td>' +
+            '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>' +
             '<td><button type="button" class="boton-fila" data-id="' + p.id + '">Ver detalle</button></td>';
         fila.querySelector('button').addEventListener('click', function () { abrirModal_(p.id); });
         return fila;
@@ -696,7 +720,7 @@
                     '<div class="modal-pedido-gestion__meta">' +
                         '<span>Enviado el ' + formatearFecha_(p.enviado_en || p.creado_en) + '</span>' +
                         '<span>' + textoDias_(p) + '</span>' +
-                        '<span>Última edición: ' + escapar_(p.editorNombre) + '</span>' +
+                        '<span>Última edición: ' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span>' +
                     '</div>' +
                 '</div>' +
                 '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
@@ -707,6 +731,10 @@
             '<div class="modal-pedido-gestion__resumen"><span>Total</span><span>' + formatearEuros_(p.totalImporte) + '</span></div>' +
             seguimientoHtml +
             avisoAyudaHtml +
+            '<div class="campo-editor-manual">' +
+                '<label for="inputEditorManual" style="margin:0;">Editado por (nombre de quien hace este cambio)</label>' +
+                '<input type="text" id="inputEditorManual" placeholder="Nombre y apellidos" value="' + escapar_(localStorage.getItem(CLAVE_NOMBRE_EDITOR_) || p.editadoPorNombre || '') + '">' +
+            '</div>' +
             '<div class="aviso aviso--error" id="modalAvisoError"></div>' +
             '<div class="aviso aviso--ok" id="modalAvisoOk"></div>' +
             '<div class="modal-pedido-gestion__acciones">' +
@@ -767,7 +795,7 @@
                             cantidad_confirmada: null, motivo_rectificacion: null,
                         });
                         recomputarTotal_(p);
-                        marcarEditadoPorMi_(p);
+                        await marcarEditadoPorMi_(p);
                         modalAvisoOk.textContent = 'Producto sustituido.';
                         modalAvisoOk.classList.add('activo');
                         repintar_();
@@ -806,7 +834,7 @@
                     }
                     p.lineas = p.lineas.filter(function (l) { return l.id !== lineaId; });
                     recomputarTotal_(p);
-                    marcarEditadoPorMi_(p);
+                    await marcarEditadoPorMi_(p);
                     modalAvisoOk.textContent = 'Producto quitado del pedido.';
                     modalAvisoOk.classList.add('activo');
                     repintar_();
@@ -866,7 +894,7 @@
                     }
                     p.lineas.push(insertada);
                     recomputarTotal_(p);
-                    marcarEditadoPorMi_(p);
+                    await marcarEditadoPorMi_(p);
                     modalAvisoOk.textContent = 'Producto añadido al pedido.';
                     modalAvisoOk.classList.add('activo');
                     repintar_();
@@ -950,7 +978,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                marcarEditadoPorMi_(p);
+                await marcarEditadoPorMi_(p);
                 modalAvisoOk.textContent = 'Rectificación guardada.';
                 modalAvisoOk.classList.add('activo');
                 pintarModal_(p);
@@ -980,7 +1008,7 @@
                 p.numero_seguimiento = nuevoSeguimiento || '';
                 p.albaran = nuevoAlbaran || '';
                 p.factura = nuevaFactura || '';
-                marcarEditadoPorMi_(p);
+                await marcarEditadoPorMi_(p);
                 modalAvisoOk.textContent = 'Seguimiento guardado.';
                 modalAvisoOk.classList.add('activo');
                 repintar_();
@@ -1015,7 +1043,7 @@
                     else if (estadoAnterior === 'lista_para_enviar' && nuevoEstado === 'en_reparto') p.cerradoPorNombre = miNombre_;
                     else if (estadoAnterior === 'en_reparto' && nuevoEstado === 'entregada') p.entregadoPorNombre = miNombre_;
                 }
-                marcarEditadoPorMi_(p);
+                await marcarEditadoPorMi_(p);
                 repintar_();
                 pintarModal_(p);
 
