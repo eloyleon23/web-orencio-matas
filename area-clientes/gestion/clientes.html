@@ -83,6 +83,33 @@
     </main>
 </div>
 
+<!-- Modal "Editar cliente" — mismo patrón que .modal-usuario en
+     usuarios.html (overlay + tarjeta con un formulario dentro). -->
+<style>
+    .modal-editar-cliente-overlay {
+        display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+        align-items: center; justify-content: center; z-index: 200; padding: 16px;
+    }
+    .modal-editar-cliente-overlay.activo { display: flex; }
+    .modal-editar-cliente {
+        background: var(--white); border-radius: var(--radius); max-width: 480px; width: 100%;
+        max-height: 85vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
+    }
+    .modal-editar-cliente__cerrar-x {
+        position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%;
+        border: none; background: var(--light); color: var(--muted); font-size: 1.15rem; cursor: pointer;
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .modal-editar-cliente__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
+    .modal-editar-cliente h2 { margin: 0 0 14px; padding-right: 30px; }
+    .modal-editar-cliente__acciones { margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px; }
+    .modal-editar-cliente__acciones button { width: auto; margin: 0; }
+</style>
+<div class="modal-editar-cliente-overlay" id="modalEditarClienteOverlay">
+    <div class="modal-editar-cliente" id="modalEditarClienteContenido"></div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
@@ -113,7 +140,7 @@
             // "clientes" tiene DOS referencias a "profiles" (id y
             // comercial_id) — hay que decirle a PostgREST cuál de las dos
             // seguir aquí (la del propio cliente, no la del comercial).
-            .select('id, crm_id, empresa, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email)')
+            .select('id, crm_id, empresa, telefono, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email)')
             .order('created_at', { ascending: false }),
         // Pedidos en curso (ni borrador ni ya entregados) de todos los
         // clientes — solo para calcular, por cliente, el más antiguo sin
@@ -180,6 +207,14 @@
         const datos = {
             id: c.id,
             nombre: [c.profiles.nombre, c.profiles.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
+            // Campos en bruto (sin combinar) — para el formulario de
+            // "Editar", que necesita cada uno por separado.
+            nombrePerfil: c.profiles.nombre || '',
+            apellidosPerfil: c.profiles.apellidos || '',
+            telefono: c.telefono || '',
+            direccionCalle: c.direccion_calle || '',
+            direccionCp: c.direccion_cp || '',
+            direccionPoblacion: c.direccion_poblacion || '',
             email: c.profiles.email || '',
             empresa: c.empresa || '',
             direccion: direccionTexto_(c),
@@ -224,6 +259,7 @@
             '<td class="celda-menu-fila">' +
                 '<button type="button" class="menu-fila-boton" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
                 '<div class="menu-fila-panel">' +
+                    '<button class="boton-fila boton-editar-cliente" data-id="' + c.id + '">Editar</button>' +
                     '<a class="boton-fila" style="text-decoration:none;" href="personalizar-cliente.html?id=' + c.id + '">Personalizar</a>' +
                     '<a class="boton-fila" style="text-decoration:none;" href="pedidos.html?cliente=' + c.id + '">Ver pedidos</a>' +
                     '<button class="boton-fila boton-chat" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">Chat</button>' +
@@ -324,6 +360,116 @@
 
     const chipFiltroCliente = document.getElementById('chipFiltroCliente');
     function escaparChip_(s) { return String(s || '').replace(/</g, '&lt;'); }
+
+    // Modal "Editar cliente" — nombre/apellidos, empresa, teléfono, CRM
+    // y dirección. Email e id nunca se muestran editables: el email es
+    // el que identifica la cuenta y no se puede cambiar desde aquí, y
+    // el id no tiene sentido tocarlo. Pasa por la Edge Function
+    // editar-cliente (no una actualización directa) porque
+    // nombre/apellidos viven en "profiles", donde la RLS solo deja
+    // escribir a un administrador — así también puede hacerlo un
+    // comercial u oficina sobre sus propios clientes.
+    const overlayEditar = document.getElementById('modalEditarClienteOverlay');
+    const contenidoEditar = document.getElementById('modalEditarClienteContenido');
+    function cerrarModalEditarCliente_() { overlayEditar.classList.remove('activo'); }
+    overlayEditar.addEventListener('click', function (ev) { if (ev.target === overlayEditar) cerrarModalEditarCliente_(); });
+
+    function abrirModalEditarCliente_(c) {
+        contenidoEditar.innerHTML =
+            '<button type="button" class="modal-editar-cliente__cerrar-x" id="cerrarEditarCliente" aria-label="Cerrar">✕</button>' +
+            '<h2>Editar cliente</h2>' +
+            '<form id="formEditarCliente">' +
+                '<label for="editarClienteNombre">Nombre</label>' +
+                '<input id="editarClienteNombre" type="text" value="' + escaparChip_(c.nombrePerfil) + '" required>' +
+                '<label for="editarClienteApellidos">Apellidos</label>' +
+                '<input id="editarClienteApellidos" type="text" value="' + escaparChip_(c.apellidosPerfil) + '" required>' +
+                '<label>Email</label>' +
+                '<input type="email" value="' + escaparChip_(c.email) + '" disabled>' +
+                '<label for="editarClienteEmpresa">Empresa</label>' +
+                '<input id="editarClienteEmpresa" type="text" value="' + escaparChip_(c.empresa) + '">' +
+                '<label for="editarClienteTelefono">Teléfono</label>' +
+                '<input id="editarClienteTelefono" type="tel" value="' + escaparChip_(c.telefono) + '">' +
+                '<label for="editarClienteCrm">ID en el CRM</label>' +
+                '<input id="editarClienteCrm" type="text" value="' + escaparChip_(c.crm) + '">' +
+                '<label for="editarClienteCalle">Dirección — calle</label>' +
+                '<input id="editarClienteCalle" type="text" value="' + escaparChip_(c.direccionCalle) + '">' +
+                '<label for="editarClienteCp">Código postal</label>' +
+                '<input id="editarClienteCp" type="text" value="' + escaparChip_(c.direccionCp) + '">' +
+                '<label for="editarClientePoblacion">Población</label>' +
+                '<input id="editarClientePoblacion" type="text" value="' + escaparChip_(c.direccionPoblacion) + '">' +
+                '<div class="aviso aviso--error" id="modalEditarClienteAvisoError"></div>' +
+                '<div class="modal-editar-cliente__acciones">' +
+                    '<button type="button" class="boton-secundario" id="cancelarEditarCliente">Cancelar</button>' +
+                    '<button type="submit" class="boton-principal">Guardar cambios</button>' +
+                '</div>' +
+            '</form>';
+        overlayEditar.classList.add('activo');
+
+        document.getElementById('cerrarEditarCliente').addEventListener('click', cerrarModalEditarCliente_);
+        document.getElementById('cancelarEditarCliente').addEventListener('click', cerrarModalEditarCliente_);
+
+        document.getElementById('formEditarCliente').addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const avisoModalError = document.getElementById('modalEditarClienteAvisoError');
+            avisoModalError.classList.remove('activo');
+
+            const cuerpoPeticion = {
+                cliente_id: c.id,
+                nombre: document.getElementById('editarClienteNombre').value.trim(),
+                apellidos: document.getElementById('editarClienteApellidos').value.trim(),
+                empresa: document.getElementById('editarClienteEmpresa').value.trim(),
+                telefono: document.getElementById('editarClienteTelefono').value.trim(),
+                crm_id: document.getElementById('editarClienteCrm').value.trim(),
+                direccion_calle: document.getElementById('editarClienteCalle').value.trim(),
+                direccion_cp: document.getElementById('editarClienteCp').value.trim(),
+                direccion_poblacion: document.getElementById('editarClientePoblacion').value.trim(),
+            };
+
+            const botonGuardar = ev.submitter;
+            botonGuardar.disabled = true;
+            const textoOriginal = botonGuardar.textContent;
+            botonGuardar.textContent = 'Guardando…';
+
+            try {
+                const resp = await fetch(window.SUPABASE_URL + '/functions/v1/editar-cliente', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                    body: JSON.stringify(cuerpoPeticion),
+                });
+                const json = await resp.json();
+                botonGuardar.disabled = false;
+                botonGuardar.textContent = textoOriginal;
+
+                if (!resp.ok) {
+                    avisoModalError.textContent = json.error || 'No se ha podido guardar los cambios.';
+                    avisoModalError.classList.add('activo');
+                    return;
+                }
+            } catch (e) {
+                botonGuardar.disabled = false;
+                botonGuardar.textContent = textoOriginal;
+                avisoModalError.textContent = 'Error de red al guardar los cambios.';
+                avisoModalError.classList.add('activo');
+                return;
+            }
+
+            // Refleja los cambios en la fila sin tener que recargar toda
+            // la tabla desde Supabase.
+            c.nombrePerfil = cuerpoPeticion.nombre;
+            c.apellidosPerfil = cuerpoPeticion.apellidos;
+            c.nombre = [cuerpoPeticion.nombre, cuerpoPeticion.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
+            c.empresa = cuerpoPeticion.empresa;
+            c.telefono = cuerpoPeticion.telefono;
+            c.crm = cuerpoPeticion.crm_id;
+            c.direccionCalle = cuerpoPeticion.direccion_calle;
+            c.direccionCp = cuerpoPeticion.direccion_cp;
+            c.direccionPoblacion = cuerpoPeticion.direccion_poblacion;
+            c.direccion = [cuerpoPeticion.direccion_calle, [cuerpoPeticion.direccion_cp, cuerpoPeticion.direccion_poblacion].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+            c.textoBusqueda = construirTextoBusqueda_(c);
+            cerrarModalEditarCliente_();
+            repintar_();
+        });
+    }
     function pintarChipCliente_() {
         if (!filtroClienteId_) { chipFiltroCliente.style.display = 'none'; return; }
         const c = clientesPreparados_.find(function (c) { return c.id === filtroClienteId_; });
@@ -499,6 +645,13 @@
             avisoError.classList.remove('activo');
             botonReset.textContent = 'Correo enviado ✓';
             setTimeout(function () { botonReset.textContent = textoOriginal; }, 2500);
+            return;
+        }
+
+        const botonEditar = ev.target.closest('button.boton-editar-cliente');
+        if (botonEditar) {
+            const c = clientesPreparados_.find(function (c) { return c.id === botonEditar.dataset.id; });
+            if (c) abrirModalEditarCliente_(c);
             return;
         }
 
