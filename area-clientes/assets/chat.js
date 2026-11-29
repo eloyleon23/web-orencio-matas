@@ -27,7 +27,13 @@ const MIME_IMAGEN_PERMITIDOS_ = ['image/jpeg', 'image/png', 'image/webp', 'image
 const TAMANO_MAXIMO_AUDIO_ = 8 * 1024 * 1024;
 const DURACION_MAXIMA_AUDIO_MS_ = 120000; // 2 minutos — corta sola la grabación a partir de ahí.
 
-window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idCliente, nombreCliente) {
+// "alAbrirse" (opcional) se llama en cuanto la modal ya es visible en
+// pantalla — antes de empezar a cargar los mensajes, que es lo que
+// puede tardar. Así el botón que la abrió (flotante o de la fila de
+// "gestion/clientes.html") puede quitar su propio spinner enseguida en
+// vez de esperar a que termine de cargar, cosa que la modal ya avisa
+// por su cuenta con el suyo.
+window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idCliente, nombreCliente, alAbrirse) {
     const ROL_LABEL_ = {
         cliente: 'Cliente', comercial: 'Comercial', almacen: 'Almacén', oficina: 'Oficina', administrador: 'Administrador',
     };
@@ -68,6 +74,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '</form>' +
         '</div>';
     overlay.classList.add('activo');
+    if (typeof alAbrirse === 'function') alAbrirse();
 
     const contenedorMensajes = document.getElementById('chatMensajes');
     const avisoError = document.getElementById('chatAvisoError');
@@ -664,13 +671,20 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
             boton.innerHTML = '<span class="cargando-spinner"></span>' + badgeHtml;
             boton.disabled = true;
         }
-        try {
-            await window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miId, null);
-        } finally {
+        // Restaura el botón en cuanto la modal ya se ve en pantalla —
+        // no cuando termine de cargar los mensajes, que puede tardar
+        // unos segundos y la modal ya avisa de eso con su propio
+        // spinner interno.
+        function restaurarBoton_() {
             if (!yaAbierta) {
                 boton.innerHTML = iconoOriginal_;
                 boton.disabled = false;
             }
+        }
+        try {
+            await window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miId, null, restaurarBoton_);
+        } finally {
+            restaurarBoton_();
         }
         actualizarBadge_();
     });

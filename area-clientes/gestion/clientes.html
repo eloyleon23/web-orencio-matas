@@ -392,13 +392,20 @@
                 botonChat.disabled = true;
                 botonChat.innerHTML = '<span class="cargando-spinner cargando-spinner--oscuro"></span>';
             }
-            try {
-                await window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, botonChat.dataset.id, botonChat.dataset.nombre);
-            } finally {
+            // Restaura el botón en cuanto la modal ya se ve en pantalla
+            // — no cuando termine de cargar los mensajes (puede tardar
+            // unos segundos; la modal ya avisa de eso con su propio
+            // spinner interno).
+            function restaurarBotonChat_() {
                 if (!yaAbierta) {
                     botonChat.disabled = false;
                     botonChat.textContent = textoOriginal;
                 }
+            }
+            try {
+                await window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, botonChat.dataset.id, botonChat.dataset.nombre, restaurarBotonChat_);
+            } finally {
+                restaurarBotonChat_();
             }
             return;
         }
