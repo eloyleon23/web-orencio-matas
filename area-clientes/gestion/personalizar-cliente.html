@@ -209,8 +209,8 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
     if (!resultado) return;
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
     if (resultado.perfil.rol === 'administrador') {
-        document.getElementById('enlaceUsuarios').style.display = 'block';
-        document.getElementById('enlaceAccesos').style.display = 'block';
+        document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
+        document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
     }
     window.iniciarNotificaciones_(window.obtenerClienteSupabase_(), resultado.sesion.user.id);
 
