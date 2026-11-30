@@ -43,6 +43,7 @@
             añadir cada producto) — el pedido definitivo lo confirma tu
             comercial.
         </p>
+        <p class="ayuda" id="ayudaPedidoMinimo" style="margin-top:-6px; display:none;"></p>
         <div class="notas-pedido-general">
             <label for="notasPedidoGeneral">Instrucciones generales para el comercial (opcional)</label>
             <textarea id="notasPedidoGeneral" placeholder="Por ejemplo: entregar en el almacén, llamar antes de venir…"></textarea>
@@ -93,7 +94,30 @@
         return;
     }
 
+    // Permitir/impedir pedidos online e importe mínimo (Fase 16) — se
+    // comprueban también en la base de datos (defensa en profundidad);
+    // aquí es solo para dar un mensaje claro sin tener que intentarlo
+    // primero.
+    const miClienteId_ = await window.obtenerMiClienteId_(cliente, sesion.user.id);
+    const { data: datosPedidoCliente_ } = await cliente
+        .from('clientes')
+        .select('permite_pedidos_online, pedido_minimo_importe')
+        .eq('id', miClienteId_)
+        .maybeSingle();
+    const permitePedidosOnline_ = !datosPedidoCliente_ || datosPedidoCliente_.permite_pedidos_online !== false;
+    const pedidoMinimoImporte_ = datosPedidoCliente_ ? Number(datosPedidoCliente_.pedido_minimo_importe) || null : null;
+    if (!permitePedidosOnline_) {
+        document.getElementById('botonEnviar').style.display = 'none';
+        avisoError.textContent = 'Tu cuenta no permite enviar pedidos online — contacta con tu comercial para tramitarlo.';
+        avisoError.classList.add('activo');
+    } else if (pedidoMinimoImporte_ !== null) {
+        const ayudaMinimo = document.getElementById('ayudaPedidoMinimo');
+        ayudaMinimo.textContent = 'Importe mínimo de pedido: ' + pedidoMinimoImporte_.toFixed(2).replace('.', ',') + ' €.';
+        ayudaMinimo.style.display = 'block';
+    }
+
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
+    let totalActual_ = 0;
 
     async function repintar_() {
         const { data: lineas, error } = await window.obtenerLineasPropuesta_(borrador.id);
@@ -204,6 +228,7 @@
         });
 
         document.getElementById('totalPropuesta').textContent = formatearEuros_(total);
+        totalActual_ = total;
     }
 
     await repintar_();
@@ -241,6 +266,13 @@
     });
 
     document.getElementById('botonEnviar').addEventListener('click', async function () {
+        if (pedidoMinimoImporte_ !== null && totalActual_ < pedidoMinimoImporte_) {
+            avisoError.textContent = 'El importe mínimo de pedido es de ' + formatearEuros_(pedidoMinimoImporte_) +
+                ' — tu pedido actual es de ' + formatearEuros_(totalActual_) + '.';
+            avisoError.classList.add('activo');
+            return;
+        }
+
         const confirmado = await window.confirmarModal_(
             'Enviar pedido',
             'Tu comercial recibirá este pedido tal y como está ahora mismo. Una vez enviado, ya no podrás modificarlo desde aquí.',

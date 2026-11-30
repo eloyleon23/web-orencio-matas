@@ -1490,7 +1490,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
 
     const { data: datosCliente, error: errorCliente } = await cliente
         .from('clientes')
-        .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo')
+        .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo, ver_precios, permite_pedidos_online')
         .eq('id', miClienteId)
         .single();
 
@@ -1519,6 +1519,17 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         modoProductos: datosCliente.modo_productos_visibles || 'incluir',
     };
     const descuentoPct = Number(datosCliente.descuento_pct || 0);
+    // Si es false, se le retira el precio de mayor a CADA producto
+    // justo al entrar al catálogo (ver más abajo, en las dos fases de
+    // carga) — así reutiliza tal cual el camino que ya existía para un
+    // producto sin precio de mayor conocido ("Precio a confirmar" en
+    // vez de un número), en vez de tener que tocar cada sitio donde se
+    // pinta un precio.
+    const verPrecios_ = datosCliente.ver_precios !== false;
+    function ocultarPrecioSiHaceFalta_(p) {
+        if (!verPrecios_) { delete p.precio_mayor_con; delete p.precio_mayor_sin; }
+        return p;
+    }
 
     let productos = [];
     let familiasOrden = {};
@@ -2731,7 +2742,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             familiasOrden = datosEstaticos.familias_orden || {};
             const productosEstaticos = (datosEstaticos.productos || [])
                 .filter(function (p) { return !p.fecha_baja && productoVisibleParaCliente_(p, personalizacion); })
-                .map(function (p) { return Object.assign({ _precioProvisional: true }, p); });
+                .map(function (p) { return ocultarPrecioSiHaceFalta_(Object.assign({ _precioProvisional: true }, p)); });
             if (productosEstaticos.length) mostrarContenidoInicial_(productosEstaticos, true);
         }
     } catch (e) { /* si falla, no pasa nada — la fase 2 (en vivo) es la que de verdad importa */ }
@@ -2741,9 +2752,9 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     try {
         const resp = await promesaCatalogoEnVivo_;
         const datos = await resp.json();
-        const productosEnVivo = (datos.productos || []).filter(function (p) {
-            return !p.fecha_baja && productoVisibleParaCliente_(p, personalizacion);
-        });
+        const productosEnVivo = (datos.productos || [])
+            .filter(function (p) { return !p.fecha_baja && productoVisibleParaCliente_(p, personalizacion); })
+            .map(ocultarPrecioSiHaceFalta_);
         mostrarContenidoInicial_(productosEnVivo);
     } catch (e) {
         if (!huboPintadoInicial) {

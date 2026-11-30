@@ -63,6 +63,18 @@
                 <label for="descuento">Descuento general sobre el precio de mayor (%)</label>
                 <input id="descuento" type="number" min="0" max="100" step="0.5" value="0" style="max-width:160px;">
 
+                <label style="margin-top:18px; display:flex; align-items:center; gap:8px;"><input type="checkbox" id="verPrecios" style="width:auto; margin:0;" checked> Mostrar precios en el catálogo</label>
+                <p class="ayuda" style="margin:2px 0 0;">Si se desactiva, el cliente navega el catálogo sin ver ningún precio y sus pedidos se guardan como solicitud de presupuesto (sin importe) — tú confirmas el precio luego.</p>
+
+                <label style="margin-top:14px; display:flex; align-items:center; gap:8px;"><input type="checkbox" id="permitePedidosOnline" style="width:auto; margin:0;" checked> Permitir enviar pedidos online</label>
+                <p class="ayuda" style="margin:2px 0 0;">Si se desactiva, el cliente puede seguir mirando el catálogo y armando su pedido, pero no puede enviarlo — verá un aviso para que contacte contigo.</p>
+
+                <label for="pedidoMinimo" style="margin-top:14px;">Importe mínimo de pedido (€, con IVA — vacío = sin mínimo)</label>
+                <input id="pedidoMinimo" type="number" min="0" step="0.01" style="max-width:160px;">
+
+                <label for="condicionesParticulares" style="margin-top:14px;">Condiciones particulares (nota interna — el cliente nunca la ve)</label>
+                <textarea id="condicionesParticulares" rows="3" placeholder="Por ejemplo: pago a 60 días, entrega solo en horario de mañana…"></textarea>
+
                 <div id="bloqueAreaFamilia">
                 <label>Áreas visibles (vacío = todas)</label>
                 <div id="selectorAreas"></div>
@@ -220,7 +232,7 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
     const [{ data: fila, error }, respCatalogo] = await Promise.all([
         cliente
             .from('clientes')
-            .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, profiles!clientes_id_fkey(nombre, apellidos, email)')
+            .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, ver_precios, permite_pedidos_online, pedido_minimo_importe, condiciones_particulares, profiles!clientes_id_fkey(nombre, apellidos, email)')
             .eq('id', idCliente)
             .single(),
         fetch(CATALOGO_URL_, { cache: 'no-store' }).catch(function () { return null; }),
@@ -243,6 +255,10 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
     document.getElementById('titulo').textContent = 'Personalizar catálogo — ' + nombreCliente;
     ayuda.textContent = fila.profiles.email;
     document.getElementById('descuento').value = fila.descuento_pct || 0;
+    document.getElementById('verPrecios').checked = fila.ver_precios !== false;
+    document.getElementById('permitePedidosOnline').checked = fila.permite_pedidos_online !== false;
+    document.getElementById('pedidoMinimo').value = fila.pedido_minimo_importe !== null && fila.pedido_minimo_importe !== undefined ? fila.pedido_minimo_importe : '';
+    document.getElementById('condicionesParticulares').value = fila.condiciones_particulares || '';
 
     function familiasDisponibles_(areasElegidas) {
         const base = areasElegidas.length ? productosCatalogo.filter(function (p) { return areasElegidas.includes(p.area); }) : productosCatalogo;
@@ -334,6 +350,10 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
                 familias_visibles: selectorFamilias.obtenerSeleccion(),
                 productos_visibles: selectorProductos.obtenerSeleccion(),
                 modo_productos_visibles: selectModoProductos.value,
+                ver_precios: document.getElementById('verPrecios').checked,
+                permite_pedidos_online: document.getElementById('permitePedidosOnline').checked,
+                pedido_minimo_importe: document.getElementById('pedidoMinimo').value ? parseFloat(document.getElementById('pedidoMinimo').value) : null,
+                condiciones_particulares: document.getElementById('condicionesParticulares').value.trim() || null,
             })
             .eq('id', idCliente);
 
