@@ -282,9 +282,24 @@ window.iniciarNotificaciones_ = async function (cliente, miId, miToken) {
     // usuario (u otra pestaña propia) acaba encendiendo la campana sin
     // tener que recargar la página.
     setInterval(async function () {
+        // Para detectar qué avisos son NUEVOS desde el refresco
+        // anterior (y no simplemente "todavía sin leer") — si la
+        // modal de chat está abierta y le llega un mensaje nuevo, se
+        // refresca sola (ver chat.js); si no hay nada nuevo, no se
+        // toca para no interrumpir si se está escribiendo.
+        const idsAntes_ = new Set(estado_.avisos.map(function (a) { return a.id; }));
         await cargar_();
         actualizarBadge_();
         if (overlay.classList.contains('activo')) pintarLista_();
+        if (window.refrescarChatSiAbierto_) {
+            const clientesConMensajeNuevo_ = new Set();
+            estado_.avisos.forEach(function (a) {
+                if (a.tipo === 'chat_mensaje' && !a.leido_en && !idsAntes_.has(a.id) && a.cliente_id) {
+                    clientesConMensajeNuevo_.add(a.cliente_id);
+                }
+            });
+            clientesConMensajeNuevo_.forEach(function (idCliente) { window.refrescarChatSiAbierto_(idCliente); });
+        }
         notificarCambio_();
     }, 60000);
 
