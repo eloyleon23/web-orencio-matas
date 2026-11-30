@@ -1439,20 +1439,60 @@ textarea.form-input {
   color: var(--primary-white);
 }
 
+/* CONTACTAR: contorno — a petición de Eloy (28/11/2026), para dejarle
+   el protagonismo relleno a "Área de Clientes" (justo a su izquierda).
+   Sobrescribe el relleno/sombra que .btn-primary pone por defecto
+   (la combinación de clases en el HTML es "btn-primary navbar__cta"). */
 .navbar__cta {
   flex: 0 0 auto;
-  /* El rojo de alarma de .btn-primary no es el tono adecuado para un
-     botón de "Contactar" (invita, no advierte) — se sustituye aquí por
-     el azul de marca, reservando el rojo para los CTAs que sí necesitan
-     urgencia. */
-  background: var(--primary-blue);
-  border-bottom-color: var(--primary-yellow);
-  box-shadow: 0 14px 30px rgba(0, 109, 174, 0.28);
+  border: 1.5px solid var(--primary-black);
+  background: var(--primary-white);
+  color: var(--primary-black);
+  box-shadow: none;
+  transition: border-color 0.2s ease, color 0.2s ease;
 }
 
 .navbar__cta:hover,
 .navbar__cta:focus-visible {
+  border-color: var(--primary-blue);
+  color: var(--primary-blue);
+  background: var(--primary-white);
+  transform: none;
+  box-shadow: none;
+}
+
+/* Enlace al Área de Clientes — relleno, con el mismo tratamiento que
+   tenía CONTACTAR antes del cambio de arriba: es el botón con más
+   protagonismo del navbar. Autocontenido (no depende de .btn-primary)
+   por el mismo motivo que .navbar__cta ya lo era antes en navbar.css. */
+.navbar__client {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--radius-small);
+  color: var(--primary-white);
+  background: var(--primary-blue);
+  border-bottom: 4px solid var(--primary-yellow);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 14px 30px rgba(0, 109, 174, 0.28);
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.navbar__client svg { flex: none; }
+
+.navbar__client:hover,
+.navbar__client:focus-visible {
   background: color-mix(in srgb, var(--primary-blue) 86%, #000000);
+  transform: translateY(-2px);
   box-shadow: 0 18px 38px rgba(0, 109, 174, 0.34);
 }
 
@@ -1602,38 +1642,49 @@ textarea.form-input {
     display: inline-flex;
   }
 
+  /* Panel lateral (no un desplegable a todo lo ancho): fijo al borde
+     derecho, con un ancho limitado — así en portátiles grandes y
+     tablets el menú abierto deja ver el resto de la página al lado,
+     en vez de taparla entera. Ver captura real de Eloy en portátil de
+     escritorio (ventana ancha, no tablet/móvil): el desplegable
+     anterior ("left:20px; right:20px") ocupaba casi todo el ancho de
+     la ventana. Mismo cambio replicado en src/css/navbar.css (mismo
+     bloque, mismo breakpoint). */
   .navbar__nav {
-    position: absolute;
-    top: calc(100% + 1px);
-    left: 20px;
-    right: 20px;
+    position: fixed;
+    top: 73px;
+    right: 0;
+    left: auto;
+    bottom: 0;
+    width: min(340px, 86vw);
+    z-index: 110;
     display: grid;
+    align-content: start;
     gap: 18px;
     padding: 22px;
-    border: 1px solid rgba(15, 17, 21, 0.08);
-    border-radius: var(--radius-medium);
+    border: none;
+    border-left: 1px solid rgba(15, 17, 21, 0.08);
+    border-radius: 0;
     background: var(--primary-white);
     box-shadow: var(--shadow-hover);
-    opacity: 0;
     visibility: hidden;
-    transform: translateY(-8px);
-    transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
+    transform: translateX(100%);
+    transition: transform 0.25s ease, visibility 0.25s ease;
     /* Con "Profesionales" sumado al resto de enlaces (y el submenú de
        Productos, que en móvil se muestra siempre en línea, no plegado),
        el contenido del menú puede superar la altura de pantallas bajas
-       o en horizontal — sin límite de altura ni scroll propio, las
-       últimas opciones (p. ej. Actualidad/Contacto) quedaban recortadas
-       fuera de la pantalla y no había forma de llegar a ellas. */
-    max-height: calc(100vh - 100px);
-    max-height: calc(100dvh - 100px);
+       o en horizontal — el panel ocupa toda la altura disponible bajo
+       la cabecera y desplaza internamente en vez de recortar. */
+    max-height: none;
+    height: calc(100vh - 73px);
+    height: calc(100dvh - 73px);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
 
   .navbar__nav.is-open {
-    opacity: 1;
     visibility: visible;
-    transform: translateY(0);
+    transform: translateX(0);
   }
 
   .navbar__menu {
@@ -1655,6 +1706,14 @@ textarea.form-input {
 
   .navbar__cta {
     width: 100%;
+  }
+
+  /* "order: -1" lo sube al principio del menú desplegable — ver el
+     mismo comentario en src/css/navbar.css. */
+  .navbar__client {
+    width: 100%;
+    justify-content: center;
+    order: -1;
   }
 
   /* En móvil el submenú no depende de hover (no funciona con el dedo):

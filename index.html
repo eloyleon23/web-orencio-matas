@@ -58,7 +58,7 @@
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800;900&display=swap"></noscript>
     <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"></noscript>
-    <link rel="stylesheet" href="./src/css/navbar.css?v=20261121a" />
+    <link rel="stylesheet" href="./src/css/navbar.css?v=20261129a" />
     <style>
         :root {
             --red: #D32F2F;
@@ -6500,6 +6500,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <li><a href="anuncios.html">Anuncios/Recursos</a></li>
         <li><a href="actualidad.html">Actualidad</a></li>
       </ul>
+      <a class="navbar__client" href="https://clientes.orenciomatas.es/index.html" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
+        Área de Clientes
+      </a>
       <a class="btn-primary navbar__cta" href="quienes-somos.html#contacto">CONTACTAR</a>
     </nav>
     <button class="navbar__toggle" type="button" aria-label="Abrir menú de navegación" aria-controls="main-navigation" aria-expanded="false" data-menu-toggle>
@@ -6542,6 +6546,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 </button>
             </form>
             <button type="button" class="ap-modal-btn-enlace" id="ap-modal-btn-ir-solicitar">¿No tienes código de acceso? Solicítalo por email</button>
+            <p style="margin:14px 0 0; padding-top:14px; border-top:1px dashed rgba(15,17,21,0.14); font-size:0.82rem; color:#374151; text-align:center;">
+                ¿Ya tienes cuenta en el <a href="https://clientes.orenciomatas.es/index.html" target="_blank" rel="noopener" style="color:var(--blue); font-weight:700; text-decoration:none;">Área de Clientes</a>?
+            </p>
         </div>
 
         <!-- Paso 2: solicitar código por email — mismo formulario/envío
@@ -26637,6 +26644,12 @@ if (window.OM_PREPRODUCCION) {
         actualizarBotonesEtiqueta_();
         actualizarVistaPreviaEtiqueta_();
         $('modal-etiqueta-overlay').classList.add('activo');
+        // La primera vista previa sale sin código de barras ni QR (las
+        // librerías todavía no están cargadas, ver cargarEtiquetaLibsSiFalta_)
+        // — en cuanto terminen de cargar, se repinta ya con ambos.
+        cargarEtiquetaLibsSiFalta_().then(() => {
+            if (productoEtiquetaActual_ === p) actualizarVistaPreviaEtiqueta_();
+        });
     }
 
     function cerrarModalEtiquetaPrecio_() {
@@ -26690,6 +26703,12 @@ if (window.OM_PREPRODUCCION) {
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generando...';
         try {
+            // Mismo fallo que ya se cuidaba en descargarEtiquetasPdf_: sin
+            // esto, JsBarcode/qrcode-generator pueden seguir sin cargar en
+            // este punto (nunca se piden al abrir la modal, solo al
+            // generar) y la etiqueta sale sin código de barras ni QR —
+            // bug detectado en preproducción, 28/11/2026.
+            await cargarEtiquetaLibsSiFalta_();
             const datos = datosEtiquetaParaProducto_(p);
             const imagenConfig = etiquetaImagenConfigActual_();
             const opts0 = etiquetaOptsComunesActual_();
@@ -27033,6 +27052,11 @@ if (window.OM_PREPRODUCCION) {
         etiquetasListaCargarPagina_(0);
         etiquetasListaActualizarBotones_();
         $('modal-etiquetas-lista-overlay').classList.add('activo');
+        // Ver el mismo comentario en abrirModalEtiquetaPrecio_ — repinta
+        // en cuanto JsBarcode/qrcode terminen de cargar.
+        cargarEtiquetaLibsSiFalta_().then(() => {
+            if ($('modal-etiquetas-lista-overlay').classList.contains('activo')) actualizarVistaPreviaEtiquetasLista_();
+        });
     }
 
     function cerrarModalEtiquetasLista_() {
@@ -27110,6 +27134,9 @@ if (window.OM_PREPRODUCCION) {
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generando...';
         try {
+            // Ver el mismo comentario en descargarEtiquetaPng_: sin esto,
+            // la etiqueta puede salir sin código de barras ni QR.
+            await cargarEtiquetaLibsSiFalta_();
             const { datos, opts } = await etiquetasListaDatosYOpts_(0);
             const { w, h } = etiquetasListaTamanoActual_();
             const PXMM = 12;
