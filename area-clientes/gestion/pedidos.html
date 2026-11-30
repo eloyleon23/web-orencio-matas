@@ -1355,6 +1355,8 @@
                     pintarBuscadorProducto_(contenedor, async function (nuevoProducto) {
                         const lineaActual = p.lineas.find(function (l) { return l.id === lineaId; });
                         if (!lineaActual) return;
+                        const nombreManual = exigirNombreEditor_();
+                        if (!nombreManual) return;
                         const precioNuevo = parsearPrecio_(nuevoProducto.precio_con);
                         const confirmado1 = await window.confirmarModal_(
                             'Sustituir producto',
@@ -1390,7 +1392,7 @@
                             cantidad_confirmada: null, motivo_rectificacion: null,
                         });
                         recomputarTotal_(p);
-                        await marcarEditadoPorMi_(p);
+                        await marcarEditadoPorMi_(p, nombreManual);
                         modalAvisoOk.textContent = 'Producto sustituido.';
                         modalAvisoOk.classList.add('activo');
                         repintar_();
@@ -1404,6 +1406,8 @@
                     const lineaId = boton.dataset.lineaId;
                     const lineaActual = p.lineas.find(function (l) { return l.id === lineaId; });
                     if (!lineaActual) return;
+                    const nombreManual = exigirNombreEditor_();
+                    if (!nombreManual) return;
                     const confirmado1 = await window.confirmarModal_(
                         'Quitar producto del pedido',
                         '¿Seguro que quieres quitar "' + lineaActual.nombre + '" (Ref. ' + lineaActual.ref + ') de este pedido?',
@@ -1429,7 +1433,7 @@
                     }
                     p.lineas = p.lineas.filter(function (l) { return l.id !== lineaId; });
                     recomputarTotal_(p);
-                    await marcarEditadoPorMi_(p);
+                    await marcarEditadoPorMi_(p, nombreManual);
                     modalAvisoOk.textContent = 'Producto quitado del pedido.';
                     modalAvisoOk.classList.add('activo');
                     repintar_();
@@ -1457,6 +1461,8 @@
                 document.getElementById('botonConfirmarAnadirProducto').addEventListener('click', async function () {
                     const boton = this;
                     const cantidad = Math.max(1, parseInt(document.getElementById('inputCantidadNuevoProducto').value, 10) || 1);
+                    const nombreManual = exigirNombreEditor_();
+                    if (!nombreManual) return;
                     const confirmado1 = await window.confirmarModal_(
                         'Añadir producto',
                         '¿Añadir ' + cantidad + ' unidad(es) de "' + productoElegido.nombre + '" (Ref. ' + productoElegido.ref + ') a este pedido?',
@@ -1489,7 +1495,7 @@
                     }
                     p.lineas.push(insertada);
                     recomputarTotal_(p);
-                    await marcarEditadoPorMi_(p);
+                    await marcarEditadoPorMi_(p, nombreManual);
                     modalAvisoOk.textContent = 'Producto añadido al pedido.';
                     modalAvisoOk.classList.add('activo');
                     repintar_();
@@ -1532,6 +1538,8 @@
 
         if (puedeRectificar) {
             document.getElementById('botonGuardarRectificacion').addEventListener('click', async function () {
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const boton = this;
                 boton.disabled = true;
                 modalAvisoError.classList.remove('activo');
@@ -1560,7 +1568,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                await marcarEditadoPorMi_(p);
+                await marcarEditadoPorMi_(p, nombreManual);
                 modalAvisoOk.textContent = 'Rectificación guardada.';
                 modalAvisoOk.classList.add('activo');
                 pintarModal_(p);
@@ -1571,6 +1579,8 @@
         // esta página (todos son gestión; el cliente nunca entra aquí),
         // sea cual sea el estado del pedido.
         document.getElementById('botonGuardarNotaInterna').addEventListener('click', async function () {
+            const nombreManual = exigirNombreEditor_();
+            if (!nombreManual) return;
             const boton = this;
             boton.disabled = true;
             modalAvisoError.classList.remove('activo');
@@ -1586,7 +1596,7 @@
                 return;
             }
             p.comentarioInterno = nuevaNota || '';
-            await marcarEditadoPorMi_(p);
+            await marcarEditadoPorMi_(p, nombreManual);
             modalAvisoOk.textContent = 'Nota interna guardada.';
             modalAvisoOk.classList.add('activo');
         });
