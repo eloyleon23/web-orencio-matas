@@ -969,7 +969,11 @@
                 avisoOk.textContent = 'Usuario añadido — recibirá un correo para fijar su contraseña.';
                 avisoOk.classList.add('activo');
                 document.getElementById('formAnadirUsuarioCliente').reset();
-                cargarYPintarUsuarios_();
+                // Pequeño margen antes de releer la lista — la fila en
+                // "profiles" se crea por un trigger en Auth al invitar
+                // al usuario, que puede tardar un instante en estar
+                // visible a una lectura inmediata.
+                setTimeout(cargarYPintarUsuarios_, 1200);
             } catch (e) {
                 boton.disabled = false;
                 boton.textContent = textoOriginal;
