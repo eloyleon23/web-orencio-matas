@@ -27,6 +27,12 @@
 // (a mis-pedidos.html/el propio chat flotante, en vez de a
 // gestion/pedidos.html o gestion/clientes.html).
 window.iniciarNotificaciones_ = async function (cliente, miId, miToken) {
+    // Solo tiene valor real para un cliente (varios usuarios de la
+    // misma empresa comparten "esParaMi" — Fase 15); para gestión
+    // siempre sale null, que es justo lo que ya se quería (nunca
+    // "esParaMi" para un interno viendo el aviso de un cliente).
+    const miClienteId = await window.obtenerMiClienteId_(cliente, miId);
+
     const ESTADOS_LABEL_ = {
         recibida: 'Recibida', en_preparacion: 'En preparación', lista_para_enviar: 'Lista para enviar',
         en_reparto: 'En reparto', entregada: 'Entregada',
@@ -99,7 +105,7 @@ window.iniciarNotificaciones_ = async function (cliente, miId, miToken) {
                 // El aviso es "para mí como cliente" cuando SOY el
                 // cliente del pedido/chat en cuestión — nunca pasa para
                 // un miembro del equipo viendo el aviso de otro cliente.
-                esParaMi: n.cliente_id === miId,
+                esParaMi: !!miClienteId && n.cliente_id === miClienteId,
             };
         });
         ordenarAvisos_(estado_.avisos);
@@ -245,7 +251,7 @@ window.iniciarNotificaciones_ = async function (cliente, miId, miToken) {
                 ev.preventDefault();
                 cerrarModal_();
                 marcarLeida_(enlace.dataset.idAviso, true);
-                if (window.abrirChatCliente_) window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miId, null);
+                if (window.abrirChatCliente_) window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miClienteId, null);
             });
         });
     }

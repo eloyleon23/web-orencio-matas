@@ -142,6 +142,10 @@
     <div class="modal-editar-cliente modal-importar-clientes" id="modalImportarClientesContenido"></div>
 </div>
 
+<div class="modal-editar-cliente-overlay" id="modalUsuariosClienteOverlay">
+    <div class="modal-editar-cliente" id="modalUsuariosClienteContenido"></div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -322,6 +326,7 @@
                     '<a class="boton-fila" style="text-decoration:none;" href="personalizar-cliente.html?id=' + c.id + '">Personalizar</a>' +
                     '<a class="boton-fila" style="text-decoration:none;" href="pedidos.html?cliente=' + c.id + '">Ver pedidos</a>' +
                     '<button class="boton-fila boton-chat" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">Ver conversación</button>' +
+                    '<button class="boton-fila boton-usuarios-cliente" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">Usuarios de acceso</button>' +
                     '<button class="boton-fila" data-id="' + c.id + '">Simular</button>' +
                     '<button class="boton-fila boton-reset" data-id="' + c.id + '" data-email="' + c.email + '">Restablecer contraseña</button>' +
                     '<button class="boton-fila boton-estado' + (c.activo ? ' boton-peligro' : '') + '" data-id="' + c.id + '" data-activo="' + c.activo + '">' + (c.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
@@ -847,6 +852,105 @@
 
     document.getElementById('botonImportarClientes').addEventListener('click', abrirModalImportarClientes_);
 
+    // ── Usuarios de acceso de un cliente (Fase 15 — varios usuarios
+    // para una misma empresa) ───────────────────────────────────────
+    const overlayUsuarios = document.getElementById('modalUsuariosClienteOverlay');
+    const contenidoUsuarios = document.getElementById('modalUsuariosClienteContenido');
+    function cerrarModalUsuariosCliente_() { overlayUsuarios.classList.remove('activo'); }
+    overlayUsuarios.addEventListener('click', function (ev) { if (ev.target === overlayUsuarios) cerrarModalUsuariosCliente_(); });
+
+    async function abrirModalUsuariosCliente_(clienteId, nombreCliente) {
+        contenidoUsuarios.innerHTML =
+            '<button type="button" class="modal-editar-cliente__cerrar-x" id="cerrarUsuariosCliente" aria-label="Cerrar">✕</button>' +
+            '<h2>Usuarios de acceso — ' + escaparChip_(nombreCliente) + '</h2>' +
+            '<p class="ayuda" style="margin-top:-8px;">El contacto principal ya tiene su login de siempre. Añade aquí más personas de esta empresa para que puedan entrar cada una con su propia cuenta, compartiendo el mismo catálogo, precios, pedidos y chat.</p>' +
+            '<div id="listaUsuariosCliente">Cargando…</div>' +
+            '<form id="formAnadirUsuarioCliente" style="margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">' +
+                '<label for="nuevoUsuarioNombre">Nombre *</label>' +
+                '<input id="nuevoUsuarioNombre" type="text" required>' +
+                '<label for="nuevoUsuarioApellidos">Apellidos *</label>' +
+                '<input id="nuevoUsuarioApellidos" type="text" required>' +
+                '<label for="nuevoUsuarioEmail">Email *</label>' +
+                '<input id="nuevoUsuarioEmail" type="email" required>' +
+                '<div class="aviso aviso--error" id="modalUsuariosClienteAvisoError"></div>' +
+                '<div class="aviso aviso--ok" id="modalUsuariosClienteAvisoOk"></div>' +
+                '<div class="modal-editar-cliente__acciones">' +
+                    '<button type="submit" class="boton-principal">Añadir usuario</button>' +
+                '</div>' +
+            '</form>';
+        overlayUsuarios.classList.add('activo');
+        document.getElementById('cerrarUsuariosCliente').addEventListener('click', cerrarModalUsuariosCliente_);
+
+        async function cargarYPintarUsuarios_() {
+            const listaDiv = document.getElementById('listaUsuariosCliente');
+            const { data: usuarios, error } = await cliente
+                .from('profiles')
+                .select('id, nombre, apellidos, email, activo')
+                .eq('cliente_id', clienteId)
+                .neq('id', clienteId)
+                .order('created_at');
+            if (error) { listaDiv.textContent = 'No se han podido cargar los usuarios: ' + error.message; return; }
+            if (!usuarios || !usuarios.length) { listaDiv.innerHTML = '<p class="ayuda" style="margin:0;">Todavía no hay usuarios adicionales.</p>'; return; }
+            listaDiv.innerHTML = usuarios.map(function (u) {
+                const nombre = [u.nombre, u.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
+                return '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); font-size:0.88rem;">' +
+                    '<span>' + escaparChip_(nombre) + ' <span style="color:var(--muted);">(' + escaparChip_(u.email) + ')</span>' + (!u.activo ? ' — <strong style="color:var(--danger);">bloqueado</strong>' : '') + '</span>' +
+                    '<button type="button" class="boton-secundario boton-usuario-cliente-estado" data-id="' + u.id + '" data-activo="' + u.activo + '" style="width:auto; margin:0; padding:5px 10px; font-size:0.78rem;">' + (u.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
+                '</div>';
+            }).join('');
+            listaDiv.querySelectorAll('.boton-usuario-cliente-estado').forEach(function (boton) {
+                boton.addEventListener('click', async function () {
+                    const activoActual = boton.dataset.activo === 'true';
+                    const { error: errorToggle } = await cliente.from('profiles').update({ activo: !activoActual }).eq('id', boton.dataset.id);
+                    if (!errorToggle) cargarYPintarUsuarios_();
+                });
+            });
+        }
+        await cargarYPintarUsuarios_();
+
+        document.getElementById('formAnadirUsuarioCliente').addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const avisoErr = document.getElementById('modalUsuariosClienteAvisoError');
+            const avisoOk = document.getElementById('modalUsuariosClienteAvisoOk');
+            avisoErr.classList.remove('activo');
+            avisoOk.classList.remove('activo');
+            const boton = ev.submitter;
+            boton.disabled = true;
+            const textoOriginal = boton.textContent;
+            boton.textContent = 'Añadiendo…';
+            try {
+                const resp = await fetch(window.SUPABASE_URL + '/functions/v1/anadir-usuario-cliente', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                    body: JSON.stringify({
+                        cliente_id: clienteId,
+                        nombre: document.getElementById('nuevoUsuarioNombre').value.trim(),
+                        apellidos: document.getElementById('nuevoUsuarioApellidos').value.trim(),
+                        email: document.getElementById('nuevoUsuarioEmail').value.trim(),
+                        redirect_to: new URL('../establecer-contrasena.html', window.location.href).href,
+                    }),
+                });
+                const json = await resp.json();
+                boton.disabled = false;
+                boton.textContent = textoOriginal;
+                if (!resp.ok) {
+                    avisoErr.textContent = json.error || 'No se ha podido añadir el usuario.';
+                    avisoErr.classList.add('activo');
+                    return;
+                }
+                avisoOk.textContent = 'Usuario añadido — recibirá un correo para fijar su contraseña.';
+                avisoOk.classList.add('activo');
+                document.getElementById('formAnadirUsuarioCliente').reset();
+                cargarYPintarUsuarios_();
+            } catch (e) {
+                boton.disabled = false;
+                boton.textContent = textoOriginal;
+                avisoErr.textContent = 'Error de red al añadir el usuario.';
+                avisoErr.classList.add('activo');
+            }
+        });
+    }
+
     function pintarChipCliente_() {
         if (!filtroClienteId_) { chipFiltroCliente.style.display = 'none'; return; }
         const c = clientesPreparados_.find(function (c) { return c.id === filtroClienteId_; });
@@ -1035,6 +1139,12 @@
         if (botonEditar) {
             const c = clientesPreparados_.find(function (c) { return c.id === botonEditar.dataset.id; });
             if (c) abrirModalEditarCliente_(c);
+            return;
+        }
+
+        const botonUsuariosCliente = ev.target.closest('button.boton-usuarios-cliente');
+        if (botonUsuariosCliente) {
+            abrirModalUsuariosCliente_(botonUsuariosCliente.dataset.id, botonUsuariosCliente.dataset.nombre);
             return;
         }
 

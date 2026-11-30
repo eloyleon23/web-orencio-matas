@@ -725,6 +725,11 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
 // Botón flotante de chat para las páginas de CLIENTE (idCliente ===
 // miId, miRol es siempre 'cliente' aquí) — con aviso sin leer.
 window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
+    // La empresa (clientes.id), no el usuario — así cualquier usuario
+    // de la misma empresa ve/escribe en LA MISMA conversación (Fase
+    // 15). "miId" sigue siendo correcto para autor/lector de cada
+    // mensaje concreto.
+    const miClienteId = await window.obtenerMiClienteId_(cliente, miId);
     // Botón flotante (no en el navbar) — abajo a la derecha, siempre
     // accesible al hacer scroll, pero más arriba que "subir arriba"
     // (#btnSubirArriba) para no solaparse con él donde exista esa
@@ -748,7 +753,7 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
         const { data: mensajes } = await cliente
             .from('chat_mensajes')
             .select('id, autor_id')
-            .eq('cliente_id', miId)
+            .eq('cliente_id', miClienteId)
             .neq('autor_id', miId);
         if (!mensajes || mensajes.length === 0) { boton.querySelector('#chatClienteBadge').hidden = true; return; }
         const { data: leidos } = await cliente
@@ -789,7 +794,7 @@ window.montarBotonChatCliente_ = async function (cliente, miId, miToken) {
             }
         }
         try {
-            await window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miId, null, restaurarBoton_);
+            await window.abrirChatCliente_(cliente, miId, 'cliente', miToken, miClienteId, null, restaurarBoton_);
         } finally {
             restaurarBoton_();
         }

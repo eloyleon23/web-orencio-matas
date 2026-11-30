@@ -30,6 +30,21 @@ window.obtenerClienteSupabase_ = function (simulacion) {
     return window[clave];
 };
 
+// Empresa (clientes.id) a la que pertenece el usuario autenticado —
+// Fase 15 (varios usuarios de acceso por cliente). El contacto
+// original de cada empresa sigue teniendo el mismo uuid que su propio
+// id; un usuario adicional tiene uno distinto, apuntando a la misma
+// empresa vía profiles.cliente_id. TODO el código del lado cliente
+// (catálogo, pedidos, chat, notificaciones) debe usar esto como "mi
+// cliente_id" en vez de su propio id de usuario — su propio id sigue
+// siendo correcto para lo que de verdad es por-usuario (autor de un
+// mensaje de chat, lector, destinatario de una notificación…).
+window.obtenerMiClienteId_ = async function (cliente, miId) {
+    const { data, error } = await cliente.from('profiles').select('cliente_id').eq('id', miId).single();
+    if (error || !data) return null;
+    return data.cliente_id;
+};
+
 // Comprueba que haya una sesión activa; si no, redirige al login.
 // Usarlo al principio de cualquier página que requiera estar logueado.
 // "rutaLogin" varía según la profundidad de la página (p. ej.

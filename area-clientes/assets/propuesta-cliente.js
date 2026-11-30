@@ -16,7 +16,11 @@ window.obtenerOCrearBorradorPropuesta_ = async function () {
     const cliente = window.obtenerClienteSupabase_();
     const { data: sesion } = await cliente.auth.getSession();
     if (!sesion.session) return { error: 'Sesión no válida.' };
-    const clienteId = sesion.session.user.id;
+    // La empresa (clientes.id), no el usuario que ha iniciado sesión —
+    // así el "carrito" es el mismo para cualquier usuario de la misma
+    // empresa (Fase 15).
+    const clienteId = await window.obtenerMiClienteId_(cliente, sesion.session.user.id);
+    if (!clienteId) return { error: 'No se ha podido determinar tu cliente.' };
 
     const { data: existente, error: errorBusqueda } = await cliente
         .from('propuestas_pedido')
