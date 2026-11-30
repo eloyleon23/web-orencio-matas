@@ -895,7 +895,10 @@
                 const nombre = [u.nombre, u.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
                 return '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); font-size:0.88rem;">' +
                     '<span>' + escaparChip_(nombre) + ' <span style="color:var(--muted);">(' + escaparChip_(u.email) + ')</span>' + (!u.activo ? ' — <strong style="color:var(--danger);">bloqueado</strong>' : '') + '</span>' +
-                    '<button type="button" class="boton-secundario boton-usuario-cliente-estado" data-id="' + u.id + '" data-activo="' + u.activo + '" style="width:auto; margin:0; padding:5px 10px; font-size:0.78rem;">' + (u.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
+                    '<span style="display:inline-flex; gap:6px;">' +
+                        '<button type="button" class="boton-secundario boton-usuario-cliente-simular" data-id="' + u.id + '" style="width:auto; margin:0; padding:5px 10px; font-size:0.78rem;">Simular</button>' +
+                        '<button type="button" class="boton-secundario boton-usuario-cliente-estado" data-id="' + u.id + '" data-activo="' + u.activo + '" style="width:auto; margin:0; padding:5px 10px; font-size:0.78rem;">' + (u.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
+                    '</span>' +
                 '</div>';
             }).join('');
             listaDiv.querySelectorAll('.boton-usuario-cliente-estado').forEach(function (boton) {
@@ -903,6 +906,31 @@
                     const activoActual = boton.dataset.activo === 'true';
                     const { error: errorToggle } = await cliente.from('profiles').update({ activo: !activoActual }).eq('id', boton.dataset.id);
                     if (!errorToggle) cargarYPintarUsuarios_();
+                });
+            });
+            listaDiv.querySelectorAll('.boton-usuario-cliente-simular').forEach(function (boton) {
+                boton.addEventListener('click', async function () {
+                    boton.disabled = true;
+                    boton.textContent = 'Generando…';
+                    try {
+                        const resp = await fetch(window.SUPABASE_URL + '/functions/v1/simular-acceso', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                            body: JSON.stringify({ cliente_id: clienteId, usuario_id: boton.dataset.id }),
+                        });
+                        const json = await resp.json();
+                        boton.disabled = false;
+                        boton.textContent = 'Simular';
+                        if (!resp.ok) {
+                            document.getElementById('modalUsuariosClienteAvisoError').textContent = json.error || 'No se ha podido generar el acceso de simulación.';
+                            document.getElementById('modalUsuariosClienteAvisoError').classList.add('activo');
+                            return;
+                        }
+                        window.open('../simular.html?token=' + encodeURIComponent(json.token_hash), '_blank');
+                    } catch (e) {
+                        boton.disabled = false;
+                        boton.textContent = 'Simular';
+                    }
                 });
             });
         }

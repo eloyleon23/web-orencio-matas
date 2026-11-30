@@ -89,7 +89,23 @@ Deno.serve(async (req) => {
     return responder({ error: 'Ese cliente no está asignado a tu cartera' }, 403);
   }
 
-  const clienteEmail = (cliente as any).profiles.email as string;
+  // Por defecto se simula al contacto original de la empresa (igual
+  // que siempre) — opcionalmente (Fase 15) se puede pedir simular a
+  // uno de sus usuarios adicionales en concreto, pasando su propio
+  // profiles.id en "usuario_id".
+  let clienteEmail = (cliente as any).profiles.email as string;
+  const usuarioId = cuerpo.usuario_id ? String(cuerpo.usuario_id) : null;
+  if (usuarioId && usuarioId !== clienteId) {
+    const { data: perfilUsuario, error: errorUsuario } = await admin
+      .from('profiles')
+      .select('email, rol, cliente_id')
+      .eq('id', usuarioId)
+      .single();
+    if (errorUsuario || !perfilUsuario || perfilUsuario.rol !== 'cliente' || perfilUsuario.cliente_id !== clienteId) {
+      return responder({ error: 'Ese usuario no pertenece a este cliente' }, 403);
+    }
+    clienteEmail = perfilUsuario.email;
+  }
 
   const { data: enlace, error: errorEnlace } = await admin.auth.admin.generateLink({
     type: 'magiclink',
