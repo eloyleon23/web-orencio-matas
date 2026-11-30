@@ -116,6 +116,7 @@
 <script src="../assets/entorno.js?v=20261130a"></script>
 <script src="../assets/supabase-client.js?v=20261130a"></script>
 <script src="../assets/notificaciones.js?v=20261130a"></script>
+<script src="../assets/ayuda-gestion.js?v=20261130a"></script>
 <script>
 const CATALOGO_URL_ = 'https://script.google.com/macros/s/AKfycbwqJOASK7XTqZ_XH2wt512Es5DlItsjIQn24JYGuuNMcuolzvi5P8L-m0N5Sf0oHzQ7/exec?accion=obtener_productos';
 
@@ -210,6 +211,7 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
     );
     if (!resultado) return;
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
+    window.iniciarAyudaGestion_(resultado.perfil.rol);
     if (resultado.perfil.rol === 'administrador') {
         document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
         document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });

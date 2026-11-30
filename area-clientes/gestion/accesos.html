@@ -122,6 +122,7 @@
 <script src="../assets/entorno.js?v=20261130a"></script>
 <script src="../assets/supabase-client.js?v=20261130a"></script>
 <script src="../assets/notificaciones.js?v=20261130a"></script>
+<script src="../assets/ayuda-gestion.js?v=20261130a"></script>
 <script>
 (async function () {
     const resultado = await window.exigirRolAreaClientes_(
@@ -129,6 +130,7 @@
     );
     if (!resultado) return;
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
+    window.iniciarAyudaGestion_(resultado.perfil.rol);
 
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');
