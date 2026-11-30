@@ -59,8 +59,17 @@
         margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);
         display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
-    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; font-weight: 700; }
     .campo-editor-manual input { width: auto; flex: 1; min-width: 200px; margin: 0; }
+    /* Resalta el botón "Guardar" en cuanto hay cambios de seguimiento
+       sin guardar — a petición de Eloy (30/11/2026), para que no pase
+       desapercibido que hace falta guardar antes de cambiar de estado
+       o de cerrar la modal. */
+    #botonGuardarSeguimiento.boton-guardar--pendiente {
+        background: var(--blue); color: #fff; border-color: var(--blue);
+        box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.22);
+    }
+    #botonGuardarSeguimiento.boton-guardar--pendiente:hover { background: #1456a0; }
 
     .bloque-nota-interna {
         margin-top: 14px; padding: 10px; border-radius: 8px; background: #fff7ed; border: 1px solid #fed7aa;
@@ -475,27 +484,42 @@
             return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
         }, 0);
     }
-    // Recuerda, de un pedido al siguiente dentro del mismo navegador, el
-    // último nombre escrito — para no tener que volver a teclearlo en
-    // cada cambio si es la misma persona quien sigue gestionando.
-    const CLAVE_NOMBRE_EDITOR_ = 'om_pedidos_nombre_editor_manual';
-    async function marcarEditadoPorMi_(p) {
+    // "Editado por" a mano — la cuenta usada para entrar (arriba) suele
+    // ser la misma para varias personas distintas del equipo; este
+    // campo de texto libre deja constancia de quién hizo ESTE cambio en
+    // concreto. A petición de Eloy (30/11/2026) pasa de opcional (y
+    // recordado de un pedido al siguiente) a OBLIGATORIO en cada
+    // cambio — "exigirNombreEditor_" se llama siempre ANTES de tocar
+    // nada, y el campo se deja vacío después de cada cambio para que
+    // haya que volver a escribirlo en el siguiente (nunca se reutiliza
+    // sin querer el nombre de otra persona).
+    function exigirNombreEditor_() {
+        const input = document.getElementById('inputEditorManual');
+        const nombre = input ? input.value.trim() : '';
+        if (!nombre) {
+            modalAvisoError.textContent = 'Indica quién hace este cambio (campo «Editado por») antes de continuar.';
+            modalAvisoError.classList.add('activo');
+            if (input) input.focus();
+            return null;
+        }
+        return nombre;
+    }
+
+    // "nombreManual" ya viene validado por "exigirNombreEditor_" — esta
+    // función solo registra el cambio con el nombre que se le pasa
+    // (nunca vuelve a leer el input, que para entonces puede que ya se
+    // haya vaciado si el cambio de estado también guardó antes el
+    // seguimiento pendiente). Se llama siempre DESPUÉS de que la acción
+    // principal haya tenido éxito.
+    async function marcarEditadoPorMi_(p, nombreManual) {
         p.editorNombre = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : p.editorNombre;
         p.actualizado_en = new Date().toISOString();
-
-        // "Editado por" a mano — la cuenta usada para entrar (arriba)
-        // suele ser la misma para varias personas distintas del equipo;
-        // este campo de texto libre deja constancia de quién hizo ESTE
-        // cambio en concreto. Si se deja en blanco no se toca lo que ya
-        // hubiera guardado antes.
+        if (!nombreManual) return;
+        p.editadoPorNombre = nombreManual;
+        const { error: errorEditor } = await cliente.from('propuestas_pedido').update({ editado_por_nombre: nombreManual }).eq('id', p.id);
+        if (errorEditor) console.warn('No se ha podido guardar el nombre de quien edita:', errorEditor.message);
         const inputEditor = document.getElementById('inputEditorManual');
-        const nombreManual = inputEditor ? inputEditor.value.trim() : '';
-        if (nombreManual) {
-            localStorage.setItem(CLAVE_NOMBRE_EDITOR_, nombreManual);
-            p.editadoPorNombre = nombreManual;
-            const { error: errorEditor } = await cliente.from('propuestas_pedido').update({ editado_por_nombre: nombreManual }).eq('id', p.id);
-            if (errorEditor) console.warn('No se ha podido guardar el nombre de quien edita:', errorEditor.message);
-        }
+        if (inputEditor) inputEditor.value = '';
     }
 
     // Compartido entre el botón "Pasar a «...»" de la modal de detalle
@@ -504,7 +528,7 @@
     // dos sitios. Nunca decide por su cuenta a qué estado se puede
     // pasar (eso ya lo filtra TRANSICION_POR_ROL_ en cada sitio que la
     // llama): solo ejecuta la transición ya elegida.
-    async function avanzarEstadoPedido_(p, nuevoEstado) {
+    async function avanzarEstadoPedido_(p, nuevoEstado, nombreManual) {
         const { error: errorEstado } = await cliente.from('propuestas_pedido').update({ estado: nuevoEstado }).eq('id', p.id);
         if (errorEstado) return { ok: false, error: errorEstado.message };
 
@@ -521,7 +545,7 @@
             else if (estadoAnterior === 'lista_para_enviar' && nuevoEstado === 'en_reparto') p.cerradoPorNombre = miNombre_;
             else if (estadoAnterior === 'en_reparto' && nuevoEstado === 'entregada') p.entregadoPorNombre = miNombre_;
         }
-        await marcarEditadoPorMi_(p);
+        await marcarEditadoPorMi_(p, nombreManual);
         repintar_();
 
         // Aviso por correo (Fase 6) — al cliente en en_reparto/entregada,
@@ -1200,7 +1224,7 @@
             accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarRectificacion">Guardar rectificación</button>';
         }
         if (puedeEditarSeguimiento) {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">Guardar seguimiento</button>';
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">Guardar</button>';
         }
         accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">Descargar PDF</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">Imprimir etiquetas</button>';
@@ -1298,8 +1322,8 @@
             seguimientoHtml +
             avisoAyudaHtml +
             '<div class="campo-editor-manual">' +
-                '<label for="inputEditorManual" style="margin:0;">Editado por (nombre de quien hace este cambio)</label>' +
-                '<input type="text" id="inputEditorManual" placeholder="Nombre y apellidos" value="' + escapar_(localStorage.getItem(CLAVE_NOMBRE_EDITOR_) || p.editadoPorNombre || '') + '">' +
+                '<label for="inputEditorManual" style="margin:0;">Editado por (obligatorio — nombre de quien hace ESTE cambio)</label>' +
+                '<input type="text" id="inputEditorManual" placeholder="Nombre y apellidos" value="">' +
             '</div>' +
             '<div class="aviso aviso--error" id="modalAvisoError"></div>' +
             '<div class="aviso aviso--ok" id="modalAvisoOk"></div>' +
@@ -1602,7 +1626,7 @@
             );
         }
 
-        async function guardarSeguimiento_() {
+        async function guardarSeguimiento_(nombreManual) {
             const nuevo = leerSeguimientoFormulario_();
             const { error: errorSeguimiento } = await cliente.from('propuestas_pedido').update(nuevo).eq('id', p.id);
             if (errorSeguimiento) return { ok: false, error: errorSeguimiento.message };
@@ -1612,7 +1636,8 @@
             p.factura = nuevo.factura || '';
             p.bultos = nuevo.bultos;
             p.fecha_estimada_entrega = nuevo.fecha_estimada_entrega || '';
-            await marcarEditadoPorMi_(p);
+            await marcarEditadoPorMi_(p, nombreManual);
+            actualizarEstiloBotonGuardar_();
             return { ok: true };
         }
 
@@ -1620,8 +1645,11 @@
         // reactivar) con cambios de seguimiento sin guardar: la modal
         // se vuelve a pintar desde "p", que todavía no los tiene, así
         // que se perderían en silencio. Avisa y obliga a guardarlos
-        // (o a cancelar) — nunca deja continuar sin guardar.
-        async function confirmarCambioEstadoConSeguimientoPendiente_() {
+        // (o a cancelar) — nunca deja continuar sin guardar. Reutiliza
+        // el mismo nombre ya validado por "exigirNombreEditor_" al
+        // principio del gesto (avanzar/retroceder/…), antes de que este
+        // guardado intermedio vacíe el campo.
+        async function confirmarCambioEstadoConSeguimientoPendiente_(nombreManual) {
             if (!haySeguimientoSinGuardar_()) return true;
             const confirmado = await window.confirmarModal_(
                 'Cambios sin guardar',
@@ -1629,7 +1657,7 @@
                 'Guardar y continuar'
             );
             if (!confirmado) return false;
-            const resultadoGuardado = await guardarSeguimiento_();
+            const resultadoGuardado = await guardarSeguimiento_(nombreManual);
             if (!resultadoGuardado.ok) {
                 modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + resultadoGuardado.error;
                 modalAvisoError.classList.add('activo');
@@ -1638,12 +1666,27 @@
             return true;
         }
 
+        // Resalta el botón "Guardar" en cuanto hay algo sin guardar en
+        // el bloque de seguimiento — para que se note de un vistazo que
+        // hace falta guardar antes de cambiar de estado o de cerrar.
+        function actualizarEstiloBotonGuardar_() {
+            const boton = document.getElementById('botonGuardarSeguimiento');
+            if (!boton) return;
+            boton.classList.toggle('boton-guardar--pendiente', haySeguimientoSinGuardar_());
+        }
+        if (puedeEditarSeguimiento) {
+            ['inputTransportista', 'inputSeguimiento', 'inputAlbaran', 'inputFactura', 'inputBultos', 'inputFechaEstimadaEntrega']
+                .forEach(function (id) { document.getElementById(id).addEventListener('input', actualizarEstiloBotonGuardar_); });
+        }
+
         if (puedeEditarSeguimiento) {
             document.getElementById('botonGuardarSeguimiento').addEventListener('click', async function () {
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const boton = this;
                 boton.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoGuardado = await guardarSeguimiento_();
+                const resultadoGuardado = await guardarSeguimiento_(nombreManual);
                 boton.disabled = false;
                 if (!resultadoGuardado.ok) {
                     modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + resultadoGuardado.error;
@@ -1660,11 +1703,19 @@
         const botonAvanzar = document.getElementById('botonAvanzarEstado');
         if (botonAvanzar) {
             botonAvanzar.addEventListener('click', async function () {
-                if (!(await confirmarCambioEstadoConSeguimientoPendiente_())) return;
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const nuevoEstado = botonAvanzar.dataset.siguiente;
+                const confirmado = await window.confirmarModal_(
+                    'Cambiar estado',
+                    '¿Seguro que quieres pasar este pedido a «' + ESTADOS_LABEL_[nuevoEstado] + '»?',
+                    'Continuar'
+                );
+                if (!confirmado) return;
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonAvanzar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado);
+                const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado, nombreManual);
                 botonAvanzar.disabled = false;
                 if (!resultadoAvance.ok) {
                     modalAvisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
@@ -1678,7 +1729,8 @@
         const botonRetroceder = document.getElementById('botonRetrocederEstado');
         if (botonRetroceder) {
             botonRetroceder.addEventListener('click', async function () {
-                if (!(await confirmarCambioEstadoConSeguimientoPendiente_())) return;
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const nuevoEstadoAnterior = document.getElementById('selectRetrocederEstado').value;
                 const confirmado = await window.confirmarModal_(
                     'Retroceder pedido',
@@ -1686,9 +1738,10 @@
                     'Retroceder'
                 );
                 if (!confirmado) return;
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonRetroceder.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoRetroceso = await avanzarEstadoPedido_(p, nuevoEstadoAnterior);
+                const resultadoRetroceso = await avanzarEstadoPedido_(p, nuevoEstadoAnterior, nombreManual);
                 botonRetroceder.disabled = false;
                 if (!resultadoRetroceso.ok) {
                     modalAvisoError.textContent = 'No se ha podido retroceder el estado: ' + resultadoRetroceso.error;
@@ -1702,7 +1755,8 @@
         const botonRechazar = document.getElementById('botonRechazarPedido');
         if (botonRechazar) {
             botonRechazar.addEventListener('click', async function () {
-                if (!(await confirmarCambioEstadoConSeguimientoPendiente_())) return;
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const confirmado = await window.confirmarModal_(
                     'Rechazar pedido',
                     '¿Seguro que quieres rechazar este pedido? El cliente lo verá como rechazado y podrá hablar con su comercial.',
@@ -1710,9 +1764,10 @@
                     true
                 );
                 if (!confirmado) return;
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonRechazar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoRechazo = await avanzarEstadoPedido_(p, 'rechazada');
+                const resultadoRechazo = await avanzarEstadoPedido_(p, 'rechazada', nombreManual);
                 botonRechazar.disabled = false;
                 if (!resultadoRechazo.ok) {
                     modalAvisoError.textContent = 'No se ha podido rechazar el pedido: ' + resultadoRechazo.error;
@@ -1726,10 +1781,18 @@
         const botonReactivar = document.getElementById('botonReactivarPedido');
         if (botonReactivar) {
             botonReactivar.addEventListener('click', async function () {
-                if (!(await confirmarCambioEstadoConSeguimientoPendiente_())) return;
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
+                const confirmado = await window.confirmarModal_(
+                    'Reactivar pedido',
+                    '¿Seguro que quieres reactivar este pedido y devolverlo a «En revisión»?',
+                    'Continuar'
+                );
+                if (!confirmado) return;
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonReactivar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoReactivacion = await avanzarEstadoPedido_(p, 'en_revision');
+                const resultadoReactivacion = await avanzarEstadoPedido_(p, 'en_revision', nombreManual);
                 botonReactivar.disabled = false;
                 if (!resultadoReactivacion.ok) {
                     modalAvisoError.textContent = 'No se ha podido reactivar el pedido: ' + resultadoReactivacion.error;
