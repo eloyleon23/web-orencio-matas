@@ -563,6 +563,64 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     align-items: flex-start; justify-content: center; z-index: 300; padding: 60px 16px 16px;
 }
 .modal-notificaciones-overlay.activo { display: flex; }
+
+/* ── Ayuda (botón + modal en acordeón) ───────────────────────────────
+   Inyectadas por assets/ayuda-cliente.js (área de clientes) y
+   assets/ayuda-gestion.js (panel de gestión) en cualquier página con
+   ".navbar-om__usuario" — Fase A/B del desarrollo de ayuda
+   (30/11/2026). Mismo patrón visual que la campana de notificaciones,
+   en contorno para no competir con ella. */
+.boton-ayuda-navbar {
+    position: relative; width: auto; margin: 0; padding: 6px;
+    background: none; border: none; cursor: pointer; color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.boton-ayuda-navbar svg { width: 21px; height: 21px; }
+.boton-ayuda-navbar:hover,
+.boton-ayuda-navbar:focus-visible { color: var(--dark); }
+.boton-ayuda-navbar:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 50%; }
+
+.modal-ayuda-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+    align-items: flex-start; justify-content: center; z-index: 300; padding: 60px 16px 16px;
+}
+.modal-ayuda-overlay.activo { display: flex; }
+.modal-ayuda {
+    background: var(--white); border-radius: var(--radius); max-width: 640px; width: 100%;
+    max-height: 80vh; overflow-y: auto; box-shadow: var(--sombra);
+}
+.modal-ayuda__cabecera {
+    position: sticky; top: 0; background: var(--white); display: flex; align-items: center;
+    justify-content: space-between; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--border);
+}
+.modal-ayuda__cabecera h2 { margin: 0; font-size: 1.05rem; }
+.modal-ayuda__cerrar {
+    width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--light);
+    color: var(--muted); cursor: pointer; margin: 0; padding: 0; flex: none;
+    font-size: 1.15rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.modal-ayuda__cerrar:hover { background: var(--danger-soft); color: var(--danger); }
+.modal-ayuda__cerrar:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.modal-ayuda__cuerpo { padding: 8px 18px 18px; }
+
+.ayuda-acordeon__item { border-bottom: 1px dashed var(--border); }
+.ayuda-acordeon__item:last-child { border-bottom: none; }
+.ayuda-acordeon__item summary {
+    padding: 14px 4px; font-weight: 700; color: var(--dark); cursor: pointer;
+    list-style: none; display: flex; align-items: center; gap: 8px;
+}
+.ayuda-acordeon__item summary::-webkit-details-marker { display: none; }
+.ayuda-acordeon__item summary::before {
+    content: ''; width: 8px; height: 8px; flex: none; border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s ease;
+}
+.ayuda-acordeon__item[open] summary::before { transform: rotate(45deg); }
+.ayuda-acordeon__item summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+.ayuda-acordeon__contenido { padding: 0 4px 16px 20px; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+.ayuda-acordeon__contenido p { margin: 0 0 10px; }
+.ayuda-acordeon__contenido p:last-child { margin-bottom: 0; }
+.ayuda-acordeon__contenido strong { color: var(--dark); }
 .modal-notificaciones {
     background: var(--white); border-radius: var(--radius); max-width: 560px; width: 100%;
     max-height: 80vh; overflow-y: auto; box-shadow: var(--sombra);
