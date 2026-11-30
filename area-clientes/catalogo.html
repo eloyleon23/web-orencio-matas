@@ -1486,6 +1486,20 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // cargan ambos (solo para consultar — nunca para crear un
     // borrador nuevo si no existiera ya) — ver más abajo, el propio
     // modal/página se pintan en modo solo lectura.
+    // El enlace navega de verdad a otra página (nunca es una SPA) —
+    // hasta que esa página cargue y haga su propia comprobación de
+    // sesión puede tardar un momento en notarse algo en pantalla. Un
+    // spinner en el propio enlace, en cuanto se pulsa, evita la
+    // sensación de que no ha pasado nada o de que ha fallado — la
+    // navegación sigue su curso normal, esto solo cambia lo que se ve
+    // mientras tanto. Se adjunta YA, en cuanto el enlace se hace
+    // visible (antes de las consultas de más abajo, que tardan) — si
+    // se deja para el final, hay unos segundos en los que el botón ya
+    // se puede pulsar pero el spinner todavía no está enganchado.
+    document.getElementById('enlaceMisPedidos').addEventListener('click', function () {
+        this.innerHTML = '<span class="cargando-spinner" style="border-color:rgba(15,23,42,0.15); border-top-color:var(--blue);"></span>Mis pedidos';
+    });
+
     if (enSimulacion) {
         document.getElementById('enlaceMisPedidos').href = 'mis-pedidos.html?simulacion=1';
         document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
@@ -1516,17 +1530,6 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         // nombre del cliente).
         window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
     }
-
-    // El enlace navega de verdad a otra página (nunca es una SPA) —
-    // hasta que esa página cargue y haga su propia comprobación de
-    // sesión puede tardar un momento en notarse algo en pantalla. Un
-    // spinner en el propio enlace, en cuanto se pulsa, evita la
-    // sensación de que no ha pasado nada o de que ha fallado — la
-    // navegación sigue su curso normal, esto solo cambia lo que se ve
-    // mientras tanto.
-    document.getElementById('enlaceMisPedidos').addEventListener('click', function () {
-        this.innerHTML = '<span class="cargando-spinner" style="border-color:rgba(15,23,42,0.15); border-top-color:var(--blue);"></span>Mis pedidos';
-    });
 
     const { data: datosCliente, error: errorCliente } = await cliente
         .from('clientes')
