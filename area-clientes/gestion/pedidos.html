@@ -113,6 +113,23 @@
         box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
         text-decoration: none; margin: 0;
     }
+    .modal-pedido-gestion__acciones svg { width: 15px; height: 15px; flex: none; margin-right: 6px; }
+    .acciones-retroceder { display: inline-flex; gap: 6px; margin: 0; }
+    .acciones-retroceder select { width: auto; margin: 0; }
+    /* En móvil se apilan en una sola columna, en vez de envolver en
+       varias líneas con justify-content:flex-end (que mezclaba el
+       orden visual sin ningún criterio) — el orden que ya traen en el
+       HTML (guardar, avanzar de estado, retroceder, reactivar/
+       rechazar, y al final las "de salida" que no cambian nada del
+       pedido: descargar, imprimir, compartir) se respeta tal cual. */
+    @media (max-width: 640px) {
+        .modal-pedido-gestion__acciones { flex-direction: column; align-items: stretch; }
+        .modal-pedido-gestion__acciones > button, .modal-pedido-gestion__acciones > a,
+        .modal-pedido-gestion__acciones > .acciones-retroceder { width: 100%; }
+        .acciones-retroceder { flex-wrap: wrap; }
+        .acciones-retroceder select { flex: 1; min-width: 0; }
+        .acciones-retroceder button { flex: none; width: auto; }
+    }
     .modal-pedido-gestion__cerrar { position: sticky; top: 0; }
     .modal-pedido-gestion__aviso-ayuda {
         font-size: 0.82rem; color: var(--muted); background: var(--light); border-radius: 8px;
@@ -151,6 +168,7 @@
 
     .linea-gestion__acciones-gestion { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .linea-gestion__acciones-gestion button { width: auto; margin: 0; padding: 5px 10px; font-size: 0.76rem; }
+    .linea-gestion__acciones-gestion button svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; flex: none; }
     .linea-gestion__sustituir-contenedor { margin-top: 8px; }
 
     .buscador-producto { position: relative; }
@@ -381,6 +399,14 @@
     // opciones ofrecer en el desplegable. "rechazada" no entra aquí:
     // es una rama lateral, no un paso de esta secuencia.
     const ESTADOS_ORDEN_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada'];
+    // Estos dos se usaban más abajo pero se declaraban después del
+    // punto donde "abrirModal_" (llamada al cargar con "?pedido=<id>"
+    // en la URL, como hace ahora el modal del día en Calendario) ya
+    // los necesitaba — "ReferenceError: Cannot access... before
+    // initialization" en cuanto se entraba directo a un pedido por
+    // enlace en vez de hacer clic en la tabla.
+    const ESTADOS_CON_SEGUIMIENTO_ = ['confirmada', 'lista_para_enviar', 'en_reparto', 'entregada'];
+    const ESTADOS_EDITABLES_LINEAS_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion'];
 
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
     function formatearFecha_(valor) {
@@ -389,6 +415,22 @@
         return f.toLocaleDateString('es-ES') + ' ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
     }
     function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
+
+    // Iconos de las acciones del detalle de pedido — a petición de
+    // Eloy (30/11/2026), para que se puedan reconocer de un vistazo
+    // en vez de leer el texto de cada botón.
+    const ICONOS_ACCION_ = {
+        guardar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>',
+        descargar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>',
+        imprimir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>',
+        compartir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>',
+        retroceder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>',
+        rechazar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>',
+        reactivar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>',
+        avanzar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>',
+        sustituir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
+        quitar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+    };
     // Solo fecha, sin hora — para "fecha estimada de entrega" (columna
     // "date" sin franja horaria, formatearFecha_ le añadiría una hora
     // fantasma por el desfase de zona al parsear "YYYY-MM-DD").
@@ -905,9 +947,6 @@
     pintarChipCliente_();
     repintar_();
     notificaciones.onCambio(function () { repintar_(); });
-    if (pedidoIdDestacado && pedidos_.some(function (p) { return p.id === pedidoIdDestacado; })) {
-        abrirModal_(pedidoIdDestacado);
-    }
 
     document.querySelectorAll('#tablaPedidos th[data-campo]').forEach(function (th) {
         th.addEventListener('click', function () {
@@ -1226,9 +1265,13 @@
         overlay.classList.add('activo');
     }
 
-    const ESTADOS_CON_SEGUIMIENTO_ = ['confirmada', 'lista_para_enviar', 'en_reparto', 'entregada'];
-
-    const ESTADOS_EDITABLES_LINEAS_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion'];
+    // Entrada directa a un pedido por "?pedido=<id>" en la URL (enlace
+    // "Ver pedido" del calendario, o una notificación) — tiene que
+    // disparase aquí, no antes, porque "abrirModal_" ya necesita
+    // "overlay"/"contenido" (justo arriba) y "pintarModal_" (abajo).
+    if (pedidoIdDestacado && pedidos_.some(function (p) { return p.id === pedidoIdDestacado; })) {
+        abrirModal_(pedidoIdDestacado);
+    }
 
     function pintarModal_(p) {
         const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && p.estado === 'en_preparacion';
@@ -1279,8 +1322,8 @@
                         : '') +
                     (puedeEditarLineas
                         ? '<div class="linea-gestion__acciones-gestion">' +
-                            '<button type="button" class="boton-fila boton-sustituir-linea" data-linea-id="' + l.id + '">Sustituir producto</button>' +
-                            '<button type="button" class="boton-fila boton-peligro boton-quitar-linea" data-linea-id="' + l.id + '">Quitar del pedido</button>' +
+                            '<button type="button" class="boton-fila boton-sustituir-linea" data-linea-id="' + l.id + '">' + ICONOS_ACCION_.sustituir + 'Sustituir producto</button>' +
+                            '<button type="button" class="boton-fila boton-peligro boton-quitar-linea" data-linea-id="' + l.id + '">' + ICONOS_ACCION_.quitar + 'Quitar del pedido</button>' +
                           '</div>' +
                           '<div class="linea-gestion__sustituir-contenedor" data-linea-id="' + l.id + '" style="display:none;"></div>'
                         : '') +
@@ -1302,32 +1345,32 @@
 
         let accionesHtml = '';
         if (puedeRectificar) {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarRectificacion">Guardar rectificación</button>';
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarRectificacion">' + ICONOS_ACCION_.guardar + 'Guardar rectificación</button>';
         }
         if (puedeEditarSeguimiento) {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">Guardar</button>';
-        }
-        accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">Descargar PDF</button>';
-        accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">Imprimir etiquetas</button>';
-        if (window.navigator && typeof window.navigator.share === 'function') {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">Compartir</button>';
-        }
-        if (estadosAnteriores.length) {
-            accionesHtml += '<span style="display:inline-flex; gap:6px; margin:0;">' +
-                '<select id="selectRetrocederEstado" style="width:auto; margin:0;">' +
-                    estadosAnteriores.map(function (e) { return '<option value="' + e + '">' + ESTADOS_LABEL_[e] + '</option>'; }).join('') +
-                '</select>' +
-                '<button type="button" class="boton-secundario" id="botonRetrocederEstado">Retroceder a…</button>' +
-            '</span>';
-        }
-        if (puedeRechazar) {
-            accionesHtml += '<button type="button" class="boton-secundario boton-peligro" id="botonRechazarPedido">Rechazar pedido</button>';
-        }
-        if (puedeReactivar) {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonReactivarPedido">Reactivar (volver a revisión)</button>';
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">' + ICONOS_ACCION_.guardar + 'Guardar</button>';
         }
         if (siguienteEstado) {
-            accionesHtml += '<button type="button" class="boton-principal" id="botonAvanzarEstado" data-siguiente="' + siguienteEstado + '">Pasar a «' + ESTADOS_LABEL_[siguienteEstado] + '»</button>';
+            accionesHtml += '<button type="button" class="boton-principal" id="botonAvanzarEstado" data-siguiente="' + siguienteEstado + '">' + ICONOS_ACCION_.avanzar + 'Pasar a «' + ESTADOS_LABEL_[siguienteEstado] + '»</button>';
+        }
+        if (estadosAnteriores.length) {
+            accionesHtml += '<span class="acciones-retroceder">' +
+                '<select id="selectRetrocederEstado">' +
+                    estadosAnteriores.map(function (e) { return '<option value="' + e + '">' + ESTADOS_LABEL_[e] + '</option>'; }).join('') +
+                '</select>' +
+                '<button type="button" class="boton-secundario" id="botonRetrocederEstado">' + ICONOS_ACCION_.retroceder + 'Retroceder a…</button>' +
+            '</span>';
+        }
+        if (puedeReactivar) {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonReactivarPedido">' + ICONOS_ACCION_.reactivar + 'Reactivar (volver a revisión)</button>';
+        }
+        if (puedeRechazar) {
+            accionesHtml += '<button type="button" class="boton-secundario boton-peligro" id="botonRechazarPedido">' + ICONOS_ACCION_.rechazar + 'Rechazar pedido</button>';
+        }
+        accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>';
+        accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
+        if (window.navigator && typeof window.navigator.share === 'function') {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">' + ICONOS_ACCION_.compartir + 'Compartir</button>';
         }
 
         const seguimientoHtml = !mostrarSeguimiento ? '' : (
@@ -1398,7 +1441,7 @@
             '<div class="bloque-nota-interna">' +
                 '<label for="inputNotaInterna" style="margin:0;">Notas internas (el cliente nunca las ve)</label>' +
                 '<textarea id="inputNotaInterna" rows="2" placeholder="Para el equipo — negociaciones, incidencias, lo que sea…">' + escapar_(p.comentarioInterno) + '</textarea>' +
-                '<button type="button" class="boton-secundario" id="botonGuardarNotaInterna">Guardar nota interna</button>' +
+                '<button type="button" class="boton-secundario" id="botonGuardarNotaInterna">' + ICONOS_ACCION_.guardar + 'Guardar nota interna</button>' +
             '</div>' +
             seguimientoHtml +
             avisoAyudaHtml +
