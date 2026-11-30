@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceso — Área de Clientes · Orencio Matas</title>
+<link rel="icon" type="image/x-icon" href="../assets/logos/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
+<link rel="stylesheet" href="assets/estilos.css">
+<style>
+    /* Truco para detectar el autorrelleno del navegador (no dispara
+       "input"/"change" en todos los navegadores) — al autorrellenar un
+       campo, Chrome/Edge/Safari le aplican esta animación de 0 fotogramas,
+       lo que sí dispara un evento "animationstart" que podemos escuchar. */
+    @keyframes detectarAutocompletado { from {} to {} }
+    #formLogin input:-webkit-autofill { animation-name: detectarAutocompletado; animation-duration: 0.001s; }
+</style>
+</head>
+<body>
+<div class="login-pagina">
+    <div class="login-marca">
+        <div class="login-marca__cabecera">
+            <div class="login-marca__fila-icono">
+                <img src="assets/logo-icono.png" alt="" class="login-marca__icono">
+                <span class="login-marca__insignia">Desde 1919 · Más de un siglo de tradición</span>
+            </div>
+            <div class="login-marca__etiqueta">Área de Clientes</div>
+        </div>
+        <h1 class="login-marca__titulo">Tu catálogo,<br>tus condiciones,<br>un solo sitio.</h1>
+        <p class="login-marca__texto">
+            Accede a tu catálogo personalizado, sigue tus pedidos y gestiona
+            tu cuenta con Orencio Matas desde cualquier dispositivo.
+        </p>
+        <div class="login-marca__sectores">
+            <span>Droguería</span><span>Perfumería</span><span>Pinturas</span><span>Talleres</span>
+        </div>
+        <p class="login-marca__pie">© Orencio Matas y Hnos, S.L.</p>
+    </div>
+    <div class="login-formulario">
+    <div class="tarjeta">
+        <img src="assets/logo-orencio.png" alt="Orencio Matas" class="navbar-om__logo">
+        <h1>Iniciar sesión</h1>
+        <p class="ayuda">Accede con el email y la contraseña de tu cuenta.</p>
+
+        <form id="formLogin">
+            <label for="email">Email</label>
+            <input id="email" type="email" autocomplete="username" required>
+
+            <label for="password">Contraseña</label>
+            <input id="password" type="password" autocomplete="current-password" required>
+
+            <button type="submit" class="boton-principal" id="botonEntrar">Entrar</button>
+        </form>
+
+        <div class="aviso aviso--error" id="avisoError"></div>
+
+        <a class="enlace-discreto" href="solicitar-acceso.html">¿No tienes acceso todavía? Solicítalo aquí</a>
+    </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="assets/entorno.js"></script>
+<script src="assets/supabase-client.js"></script>
+<script>
+(function () {
+    const form = document.getElementById('formLogin');
+    const aviso = document.getElementById('avisoError');
+    const boton = document.getElementById('botonEntrar');
+
+    function mostrarError_(mensaje) {
+        aviso.textContent = mensaje;
+        aviso.classList.add('activo');
+    }
+
+    // Enlace profundo al que volver tras iniciar sesión (ver el
+    // comentario de exigirSesionAreaClientes_ en assets/supabase-client.js)
+    // — solo si es del propio sitio, nunca una URL externa a la que
+    // alguien pudiera intentar redirigir manipulando el enlace.
+    function destinoTrasLogin_(porDefecto) {
+        const next = new URLSearchParams(window.location.search).get('next');
+        if (!next) return porDefecto;
+        try {
+            const url = new URL(next, window.location.href);
+            if (url.origin === window.location.origin) return url.href;
+        } catch (e) { /* next inválido — se ignora */ }
+        return porDefecto;
+    }
+
+    // Si ya hay sesión activa, no tiene sentido mostrar el login.
+    (async function comprobarSesionExistente_() {
+        const cliente = window.obtenerClienteSupabase_();
+        const { data } = await cliente.auth.getSession();
+        if (data.session) window.location.href = destinoTrasLogin_('app.html');
+    })();
+
+    // Si el navegador ya ha rellenado email y contraseña solas (usuario
+    // guardado en el dispositivo), se entra directo sin esperar a que
+    // haga clic en "Entrar" — para eso hace falta DETECTAR que ha
+    // pasado el autorrelleno, porque no todos los navegadores disparan
+    // eventos normales de teclado/input al hacerlo.
+    const inputEmail = document.getElementById('email');
+    const inputPassword = document.getElementById('password');
+    let envioAutomaticoIntentado_ = false;
+    function intentarEnvioAutomatico_() {
+        if (envioAutomaticoIntentado_) return;
+        if (!inputEmail.value.trim() || !inputPassword.value) return;
+        envioAutomaticoIntentado_ = true;
+        form.requestSubmit();
+    }
+    [inputEmail, inputPassword].forEach(function (input) {
+        // Dispara en cuanto el navegador autorrellena ESTE campo en
+        // concreto — si el otro ya estaba relleno también, se envía.
+        input.addEventListener('animationstart', function (ev) {
+            if (ev.animationName === 'detectarAutocompletado') intentarEnvioAutomatico_();
+        });
+    });
+    // Red de seguridad para autorrellenos que no disparan ese truco
+    // (algunos gestores de contraseñas, o volver atrás con bfcache).
+    setTimeout(intentarEnvioAutomatico_, 400);
+
+    form.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        aviso.classList.remove('activo');
+        boton.disabled = true;
+        boton.innerHTML = '<span class="cargando-spinner"></span>Entrando…';
+
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        const cliente = window.obtenerClienteSupabase_();
+        const { data, error } = await cliente.auth.signInWithPassword({ email, password });
+
+        if (error) {
+            mostrarError_('Email o contraseña incorrectos.');
+            boton.disabled = false;
+            boton.textContent = 'Entrar';
+            return;
+        }
+
+        // Baja lógica: si es una cuenta de cliente y está desactivada,
+        // fuera inmediatamente — nunca se borra nada, solo se bloquea
+        // el acceso.
+        const { data: fichaCliente } = await cliente.from('clientes').select('activo').eq('id', data.user.id).maybeSingle();
+        if (fichaCliente && fichaCliente.activo === false) {
+            await cliente.auth.signOut();
+            mostrarError_('Tu acceso está desactivado. Contacta con tu comercial.');
+            boton.disabled = false;
+            boton.textContent = 'Entrar';
+            return;
+        }
+
+        // Mismo criterio para comercial/almacén/administrador —
+        // profiles.activo (panel de Usuarios, solo administrador).
+        const { data: perfil } = await cliente.from('profiles').select('activo, rol').eq('id', data.user.id).maybeSingle();
+        if (perfil && perfil.activo === false) {
+            await cliente.auth.signOut();
+            mostrarError_('Tu acceso está desactivado. Contacta con el administrador.');
+            boton.disabled = false;
+            boton.textContent = 'Entrar';
+            return;
+        }
+
+        // Marca el primer/último acceso real de esta cuenta y añade una
+        // fila al historial de accesos (Fase 18) — nunca bloquea el
+        // login si falla, solo queda sin registrar esa vez.
+        try { await cliente.rpc('registrar_acceso_'); } catch (e) { /* no crítico */ }
+
+        // En móvil, redirigir justo después de cerrarse el teclado (tras
+        // enviar el formulario) deja a veces la página "congelada" hasta
+        // que el usuario toca la pantalla. Quitar el foco del campo
+        // explícitamente, antes de navegar, evita esa carrera. Además,
+        // se va directo al destino final según el rol en vez de pasar
+        // por app.html (que solo añadía un salto intermedio).
+        document.activeElement && document.activeElement.blur();
+
+        let destino = 'app.html';
+        if (perfil) {
+            if (['comercial', 'oficina', 'administrador'].includes(perfil.rol)) destino = 'gestion/pedidos.html';
+            else if (perfil.rol === 'almacen') destino = 'gestion/pedidos.html';
+            else if (perfil.rol === 'cliente') destino = 'catalogo.html';
+        }
+        window.location.href = destinoTrasLogin_(destino);
+    });
+})();
+</script>
+</body>
+</html>

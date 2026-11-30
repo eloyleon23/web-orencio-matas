@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Área de Clientes · Orencio Matas</title>
+<link rel="icon" type="image/x-icon" href="../assets/logos/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
+<link rel="stylesheet" href="assets/estilos.css">
+</head>
+<body>
+<nav class="navbar-om">
+    <div class="navbar-om__marca">
+        <img src="assets/logo-orencio.png" alt="Orencio Matas" class="navbar-om__logo">
+        <span class="navbar-om__etiqueta">Área de Clientes</span>
+    </div>
+    <div class="navbar-om__usuario">
+        <span class="insignia-rol" id="insigniaRol">…</span>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
+    </div>
+</nav>
+<div class="envoltorio-centrado">
+<div class="tarjeta tarjeta--ancha">
+    <h1 id="saludo">Hola</h1>
+    <p class="ayuda" id="aviso">
+        En construcción: el catálogo personalizado y las propuestas de
+        pedido llegan en las fases siguientes del plan.
+    </p>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="assets/entorno.js"></script>
+<script src="assets/supabase-client.js"></script>
+<script>
+(async function () {
+    const sesion = await window.exigirSesionAreaClientes_();
+    if (!sesion) return;
+
+    const cliente = window.obtenerClienteSupabase_();
+    document.getElementById('saludo').textContent = 'Hola, ' + sesion.user.email;
+
+    const { data: perfil, error } = await cliente
+        .from('profiles')
+        .select('rol, nombre, apellidos')
+        .eq('id', sesion.user.id)
+        .single();
+
+    const insignia = document.getElementById('insigniaRol');
+    if (error || !perfil) {
+        insignia.textContent = 'rol desconocido';
+    } else {
+        // Ninguno de los roles de gestión tiene nada que hacer en esta
+        // pantalla (pensada para el cliente) — cada uno va directo a
+        // su parte del panel. Comercial/oficina/administrador gestionan
+        // clientes (administrador sin ninguna limitación — además es
+        // el único que gestiona la sección Usuarios, accesible desde
+        // el menú); almacén solo pedidos.
+        if (['comercial', 'oficina', 'administrador'].includes(perfil.rol)) {
+            window.location.href = 'gestion/pedidos.html';
+            return;
+        }
+        if (perfil.rol === 'almacen') {
+            window.location.href = 'gestion/pedidos.html';
+            return;
+        }
+        // Rol "cliente" — directos a su catálogo, esta pantalla no
+        // tiene nada propio que mostrarles.
+        window.location.href = 'catalogo.html';
+        return;
+    }
+
+    document.getElementById('botonSalir').addEventListener('click', async function () {
+        await cliente.auth.signOut();
+        window.location.href = 'index.html';
+    });
+})();
+</script>
+</body>
+</html>

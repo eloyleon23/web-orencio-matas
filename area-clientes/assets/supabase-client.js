@@ -1,0 +1,312 @@
+// Cliente Supabase compartido por todas las páginas del área de
+// clientes. La clave "anon" es pública por diseño de Supabase: lo que
+// protege los datos es Row Level Security, nunca el secreto de esta
+// clave.
+//
+// window.SUPABASE_URL/SUPABASE_ANON_KEY NUNCA se hardcodean aquí — los
+// define assets/entorno.js (que tiene que cargarse ANTES que este
+// archivo en cada página), para poder apuntar a demo o a producción
+// sin tocar ni una línea de este archivo. Si faltan, falla ruidosamente
+// en vez de intentar seguir con un cliente roto o sin definir.
+if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) {
+    throw new Error('Falta assets/entorno.js (o no se cargó antes que supabase-client.js) — SUPABASE_URL/SUPABASE_ANON_KEY sin definir.');
+}
+
+// "simulacion", si se pasa true, usa una clave de almacenamiento
+// distinta ('sb-simulacion-auth') — así la sesión de simulación de un
+// cliente vive aparte de la sesión normal del comercial/administrador
+// en el mismo navegador (misma pestaña o distinta, da igual): abrir
+// una simulación nunca puede cerrar ni pisar la sesión de quien la
+// abre. Ver area-clientes/simular.html.
+// Si no se indica explícitamente (true/false), se usa el valor
+// ambiente "window.enSimulacionAreaClientes_" — lo fija cada página
+// nada más detectar "?simulacion=1" (catalogo.html, mis-pedidos.html,
+// propuesta.html) y vale "false"/"undefined" en cualquier otra
+// página, así que esto nunca cambia nada fuera de esas tres. Hace
+// falta porque las funciones compartidas de assets/propuesta-cliente.js
+// (obtenerOCrearBorradorPropuesta_, listarPropuestasCliente_…) llaman
+// a esta función SIN pasarle nada — si no fuera por este valor
+// ambiente, usarían siempre el almacenamiento normal (el de quien está
+// simulando) en vez del de la simulación, por mucho que la propia
+// página ya hubiera resuelto bien su "cliente" local.
+window.obtenerClienteSupabase_ = function (simulacion) {
+    const usarSimulacion = simulacion !== undefined ? simulacion : !!window.enSimulacionAreaClientes_;
+    const clave = usarSimulacion ? '_clienteSupabaseSimulacion' : '_clienteSupabase';
+    if (!window[clave]) {
+        window[clave] = window.supabase.createClient(
+            window.SUPABASE_URL,
+            window.SUPABASE_ANON_KEY,
+            usarSimulacion ? { auth: { storageKey: 'sb-simulacion-auth' } } : undefined
+        );
+    }
+    return window[clave];
+};
+
+// Empresa (clientes.id) a la que pertenece el usuario autenticado —
+// Fase 15 (varios usuarios de acceso por cliente). El contacto
+// original de cada empresa sigue teniendo el mismo uuid que su propio
+// id; un usuario adicional tiene uno distinto, apuntando a la misma
+// empresa vía profiles.cliente_id. TODO el código del lado cliente
+// (catálogo, pedidos, chat, notificaciones) debe usar esto como "mi
+// cliente_id" en vez de su propio id de usuario — su propio id sigue
+// siendo correcto para lo que de verdad es por-usuario (autor de un
+// mensaje de chat, lector, destinatario de una notificación…).
+window.obtenerMiClienteId_ = async function (cliente, miId) {
+    const { data, error } = await cliente.from('profiles').select('cliente_id').eq('id', miId).single();
+    if (error || !data) return null;
+    return data.cliente_id;
+};
+
+// Comprueba que haya una sesión activa; si no, redirige al login.
+// Usarlo al principio de cualquier página que requiera estar logueado.
+// "rutaLogin" varía según la profundidad de la página (p. ej.
+// '../index.html' desde dentro de gestion/).
+//
+// Se añade "?next=<URL completa de esta página>" al login — así, tras
+// iniciar sesión, index.html puede volver exactamente a donde se
+// quería ir (p. ej. el enlace "Ver chat" de un aviso por correo,
+// gestion/clientes.html?cliente=...&chat=1) en vez de acabar siempre
+// en la pantalla por defecto de su rol, que no llevaba ningún parámetro.
+// Sin esto, cualquier enlace profundo abierto sin sesión activa en ese
+// navegador (el caso típico: el correo se abre en el móvil, no en el
+// ordenador donde ya se había iniciado sesión) se perdía en el salto
+// por el login.
+window.exigirSesionAreaClientes_ = async function (rutaLogin) {
+    const cliente = window.obtenerClienteSupabase_();
+    const { data } = await cliente.auth.getSession();
+    if (!data.session) {
+        const base = rutaLogin || 'index.html';
+        const separador = base.indexOf('?') === -1 ? '?' : '&';
+        window.location.href = base + separador + 'next=' + encodeURIComponent(window.location.href);
+        return null;
+    }
+    return data.session;
+};
+
+// Exige además que el rol del usuario sea uno de los permitidos — para
+// las páginas del panel de gestión. Si no hay sesión o el rol no
+// cuadra, redirige y no deja seguir.
+window.exigirRolAreaClientes_ = async function (rolesPermitidos, rutaLogin, rutaSinPermiso) {
+    const sesion = await window.exigirSesionAreaClientes_(rutaLogin);
+    if (!sesion) return null;
+
+    const cliente = window.obtenerClienteSupabase_();
+    const { data: perfil, error } = await cliente
+        .from('profiles')
+        .select('rol, nombre, apellidos')
+        .eq('id', sesion.user.id)
+        .single();
+
+    if (error || !perfil || !rolesPermitidos.includes(perfil.rol)) {
+        window.location.href = rutaSinPermiso || rutaLogin || 'index.html';
+        return null;
+    }
+    // Se guarda el rol ya confirmado para que la página de gestión
+    // SIGUIENTE pueda mostrar de entrada los enlaces de "Usuarios"/
+    // "Accesos" sin esperar a esta misma consulta (ver
+    // aplicarCacheRolSidebar_ más abajo) — nunca se usa para decidir
+    // permisos de verdad, solo para no hacer parpadear el sidebar
+    // mientras se repite esta comprobación real en cada página.
+    try { sessionStorage.setItem('om_rol_cache_', perfil.rol); } catch (e) { /* almacenamiento no disponible */ }
+    return { sesion, perfil };
+};
+
+// Aplica YA, sin esperar red, el último rol confirmado (si lo hay) a
+// los enlaces de sidebar que solo ve administrador — para que no se
+// vean parpadear (aparecer tarde) al navegar entre páginas de gestión.
+// Se llama como primera línea del script de cada página, antes del
+// "await exigirRolAreaClientes_"; ese await, al resolver, confirma o
+// corrige esto con el dato real (siempre gana la comprobación real).
+window.aplicarCacheRolSidebar_ = function () {
+    try {
+        if (sessionStorage.getItem('om_rol_cache_') === 'administrador') {
+            document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+        }
+    } catch (e) { /* almacenamiento no disponible — se queda como estaba, sin parpadeo que evitar */ }
+};
+
+// Modal de confirmación con estilo propio, en vez del confirm()
+// nativo del navegador (sin marca y sin forma de resaltar que la
+// acción es delicada). Crea la modal en el DOM la primera vez que se
+// llama y la reutiliza después. Devuelve una promesa: true si se
+// confirma, false si se cancela o se cierra de cualquier otra forma.
+window.confirmarModal_ = function (titulo, texto, textoBotonConfirmar, peligroso) {
+    let overlay = document.getElementById('modalConfirmarOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modalConfirmarOverlay';
+        overlay.className = 'modal-confirmar-overlay';
+        overlay.innerHTML =
+            '<div class="modal-confirmar">' +
+                '<h3 class="modal-confirmar__titulo" id="modalConfirmarTitulo"></h3>' +
+                '<p class="modal-confirmar__texto" id="modalConfirmarTexto"></p>' +
+                '<div class="modal-confirmar__botones">' +
+                    '<button type="button" class="boton-secundario" id="modalConfirmarCancelar">Cancelar</button>' +
+                    '<button type="button" class="boton-principal" id="modalConfirmarAceptar"></button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+    }
+
+    document.getElementById('modalConfirmarTitulo').textContent = titulo;
+    document.getElementById('modalConfirmarTexto').textContent = texto;
+    const botonAceptar = document.getElementById('modalConfirmarAceptar');
+    botonAceptar.textContent = textoBotonConfirmar || 'Confirmar';
+    botonAceptar.style.background = peligroso ? 'var(--danger)' : '';
+
+    overlay.classList.add('activo');
+
+    return new Promise(function (resolve) {
+        function cerrar_(resultado) {
+            overlay.classList.remove('activo');
+            botonAceptar.removeEventListener('click', onAceptar_);
+            document.getElementById('modalConfirmarCancelar').removeEventListener('click', onCancelar_);
+            overlay.removeEventListener('click', onFondo_);
+            resolve(resultado);
+        }
+        function onAceptar_() { cerrar_(true); }
+        function onCancelar_() { cerrar_(false); }
+        function onFondo_(ev) { if (ev.target === overlay) cerrar_(false); }
+
+        botonAceptar.addEventListener('click', onAceptar_);
+        document.getElementById('modalConfirmarCancelar').addEventListener('click', onCancelar_);
+        overlay.addEventListener('click', onFondo_);
+    });
+};
+
+// Menú de hamburguesa de ".navbar-om__usuario" en móvil — se monta
+// solo, sin que cada página tenga que llamarlo ni tocar su HTML: en
+// cuanto el DOM está listo, si hay un ".navbar-om__usuario" (lo tienen
+// todas las páginas del área de clientes), envuelve todo lo que ya
+// hubiera ahí (insignia de rol, "Mis pedidos", campana de avisos,
+// "Cerrar sesión"...) en un panel propio y le añade delante el botón
+// de hamburguesa. En escritorio no se nota (el panel es
+// "display:contents" — sus hijos se comportan como si colgaran
+// directamente de ".navbar-om__usuario", igual que antes). En móvil,
+// el botón es lo único que se ve siempre EN SU SITIO (nunca se mueve
+// ni pasa a formar parte del desplegable) y solo cambia de icono
+// (☰ / ✕); el panel es lo único que se abre y cierra debajo. También
+// sirve de sitio único para alojar lo que se añada ahí en el futuro,
+// sin volver a amontonar botones envueltos en varias líneas.
+document.addEventListener('DOMContentLoaded', function () {
+    const contenedor = document.querySelector('.navbar-om__usuario');
+    if (!contenedor || contenedor.querySelector('.navbar-om__menu-boton')) return;
+
+    const panel = document.createElement('div');
+    panel.className = 'navbar-om__menu-panel';
+    while (contenedor.firstChild) panel.appendChild(contenedor.firstChild);
+
+    // Páginas de gestion/*.html: el menú lateral ("Clientes", "Dar de
+    // alta", "Pedidos"...) se amontonaba envuelto en varias líneas en
+    // móvil — se clonan sus enlaces (nunca se mueven: en escritorio
+    // tiene que seguir viéndose el propio menú lateral) delante de lo
+    // demás, con un separador, y ".panel-lateral" se oculta en móvil
+    // por CSS a partir de aquí en adelante.
+    const menuLateral = document.querySelector('.panel-lateral');
+    if (menuLateral) {
+        const grupoLateral = document.createDocumentFragment();
+        menuLateral.querySelectorAll('a').forEach(function (a) {
+            const clon = a.cloneNode(true);
+            clon.classList.add('navbar-om__enlace-lateral');
+            grupoLateral.appendChild(clon);
+        });
+        const separador = document.createElement('div');
+        separador.className = 'navbar-om__menu-separador';
+        grupoLateral.appendChild(separador);
+        panel.insertBefore(grupoLateral, panel.firstChild);
+    }
+
+    const ICONO_MENU_ =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line>' +
+        '</svg>';
+    const ICONO_CERRAR_MENU_ =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>' +
+        '</svg>';
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'navbar-om__menu-boton';
+    boton.setAttribute('aria-label', 'Menú');
+    boton.innerHTML = ICONO_MENU_;
+
+    contenedor.appendChild(boton);
+    contenedor.appendChild(panel);
+
+    function alternar_(abrir) {
+        panel.classList.toggle('navbar-om__menu-panel--abierto', abrir);
+        boton.innerHTML = abrir ? ICONO_CERRAR_MENU_ : ICONO_MENU_;
+    }
+
+    boton.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        alternar_(!panel.classList.contains('navbar-om__menu-panel--abierto'));
+    });
+    document.addEventListener('click', function (ev) {
+        if (!panel.classList.contains('navbar-om__menu-panel--abierto')) return;
+        if (!ev.target.closest('.navbar-om__usuario')) alternar_(false);
+    });
+    window.addEventListener('resize', function () {
+        if (window.innerWidth > 640) alternar_(false);
+    });
+});
+
+// Menú de acciones (⋮) de cada fila de tabla (gestion/clientes.html,
+// usuarios.html, pedidos.html) — ".menu-fila-panel" vive normalmente
+// dentro de su celda, posicionado "position:absolute" relativo a ella.
+// El problema: esa celda está dentro de ".tabla-scroll" (overflow-x:
+// auto para las tablas anchas), y un contenedor con overflow en un eje
+// recorta TAMBIÉN el otro eje (y a cualquier descendiente, aunque sea
+// "position:fixed" — el recorte de "overflow" ocurre al pintar, no
+// depende de qué posicionamiento use el descendiente) — así que el
+// menú desplegable se quedaba cortado por el borde de la tabla en vez
+// de flotar por encima de lo que hubiera debajo. Única forma real de
+// librarlo del recorte: sacarlo del todo de ".tabla-scroll" mientras
+// esté abierto (se teletransporta a <body>, con position:fixed y sus
+// coordenadas calculadas a mano) y devolverlo a su sitio original al
+// cerrarse — dónde estaba se guarda con un comentario-marcador en el
+// DOM. Los botones de dentro del panel siguen siendo exactamente los
+// mismos nodos (nunca se clonan), así que cualquier "addEventListener"
+// puesto sobre ellos sigue funcionando iguel; lo único que cambia es
+// que la delegación de clics de cada página tiene que escuchar en
+// "document" en vez de en el cuerpo de la tabla, para seguir oyendo
+// los clics de un panel que, mientras está abierto, ya no cuelga de
+// ahí.
+window.abrirMenuFila_ = function (boton, panel) {
+    if (!panel.dataset.flotando) {
+        const marcador = document.createComment('menu-fila-marcador');
+        panel.before(marcador);
+        panel._marcadorMenuFila = marcador;
+        document.body.appendChild(panel);
+        panel.dataset.flotando = '1';
+    }
+    panel.style.position = 'fixed';
+    const r = boton.getBoundingClientRect();
+    const anchoMenu = panel.offsetWidth || 200;
+    let izquierda = r.right - anchoMenu;
+    if (izquierda < 8) izquierda = 8;
+    const alturaMenu = panel.offsetHeight || 0;
+    // Si no cabe debajo del botón, se abre hacia arriba en su lugar —
+    // para filas cerca del final de la pantalla.
+    const arriba = (r.bottom + alturaMenu + 8) > window.innerHeight && r.top > alturaMenu;
+    panel.style.top = (arriba ? (r.top - alturaMenu - 4) : (r.bottom + 4)) + 'px';
+    panel.style.left = izquierda + 'px';
+};
+window.cerrarMenuFila_ = function (panel) {
+    if (panel.dataset.flotando && panel._marcadorMenuFila && panel._marcadorMenuFila.parentNode) {
+        panel._marcadorMenuFila.replaceWith(panel);
+        panel.style.position = '';
+        panel.style.top = '';
+        panel.style.left = '';
+        delete panel.dataset.flotando;
+    }
+    panel.classList.remove('menu-fila-panel--abierto');
+};
+// Cierra cualquier menú de fila abierto en la página — se usa tanto al
+// hacer clic fuera como antes de abrir otro distinto (solo uno a la
+// vez) y antes de repintar la tabla entera.
+window.cerrarMenusFilaAbiertos_ = function () {
+    document.querySelectorAll('.menu-fila-panel--abierto').forEach(window.cerrarMenuFila_);
+};
+document.addEventListener('scroll', function () { window.cerrarMenusFilaAbiertos_(); }, true);
+window.addEventListener('resize', function () { window.cerrarMenusFilaAbiertos_(); });
