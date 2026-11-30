@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accesos — Panel de gestión · Orencio Matas</title>
+<link rel="icon" type="image/x-icon" href="../../assets/logos/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/logos/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../assets/logos/favicon-16x16.png">
+<link rel="stylesheet" href="../assets/estilos.css">
+<style>
+    .insignia-rol-usuario {
+        font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+        text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; display: inline-block;
+    }
+    .insignia-rol-usuario--cliente { color: var(--muted); background: var(--light); }
+    .insignia-rol-usuario--comercial { color: var(--blue); background: rgba(25, 118, 210, 0.12); }
+    .insignia-rol-usuario--almacen { color: #b7791f; background: rgba(183, 121, 31, 0.14); }
+    .insignia-rol-usuario--oficina { color: #0f766e; background: rgba(15, 118, 110, 0.14); }
+    .insignia-rol-usuario--administrador { color: #6b46c1; background: rgba(107, 70, 193, 0.14); }
+</style>
+</head>
+<body>
+<nav class="navbar-om">
+    <div class="navbar-om__marca">
+        <img src="../assets/logo-orencio.png" alt="Orencio Matas" class="navbar-om__logo">
+        <span class="navbar-om__etiqueta">Panel de gestión</span>
+    </div>
+    <div class="navbar-om__usuario">
+        <span class="insignia-rol" id="insigniaRol">…</span>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
+    </div>
+</nav>
+<div class="layout-panel">
+    <aside class="panel-lateral">
+        <div class="panel-lateral__titulo">Gestión</div>
+        <a href="clientes.html">Clientes</a>
+        <a href="pedidos.html">Pedidos</a>
+        <a href="calendario.html">Calendario</a>
+        <a href="estadisticas.html">Estadísticas</a>
+        <a href="actividad.html">Actividad</a>
+        <a href="usuarios.html">Usuarios</a>
+        <a href="accesos.html" class="activo">Accesos</a>
+    </aside>
+    <main class="panel-contenido">
+        <div class="panel-tarjeta">
+            <h1>Registro de accesos</h1>
+            <p class="ayuda" id="ayuda">Cargando…</p>
+            <p class="ayuda" style="margin-top:-6px;">Solo el administrador ve esta página — cada inicio de sesión real (nunca una simulación), de cualquier cuenta: cliente o personal de gestión.</p>
+
+            <div id="bloqueTabla" style="display:none;">
+                <div class="tabla-herramientas">
+                    <input type="search" id="filtroAccesos" placeholder="Buscar por nombre o email…" autocomplete="off">
+                    <select id="filtroUsuario" style="width:auto;">
+                        <option value="">Todos los usuarios</option>
+                    </select>
+                    <select id="filtroRol" style="width:auto;">
+                        <option value="">Todos los roles</option>
+                        <option value="cliente">Cliente</option>
+                        <option value="comercial">Comercial</option>
+                        <option value="almacen">Almacén</option>
+                        <option value="oficina">Oficina</option>
+                        <option value="administrador">Administrador</option>
+                    </select>
+                    <select id="filtroEstado" style="width:auto;">
+                        <option value="">Todos los estados</option>
+                        <option value="pendiente">Pendiente de activar</option>
+                        <option value="activo">Activo</option>
+                        <option value="bloqueado">Bloqueado</option>
+                    </select>
+                    <div class="tabla-herramientas__fechas">
+                        <label for="filtroFechaDesde" style="margin:0; font-size:0.78rem; color:var(--muted);">Desde</label>
+                        <input type="date" id="filtroFechaDesde" style="width:auto;">
+                        <label for="filtroFechaHasta" style="margin:0; font-size:0.78rem; color:var(--muted);">Hasta</label>
+                        <input type="date" id="filtroFechaHasta" style="width:auto;">
+                    </div>
+                </div>
+                <div class="tabla-herramientas tabla-herramientas--acciones">
+                    <button type="button" class="boton-recargar-tabla" id="botonRecargarAccesos" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
+                </div>
+
+                <div class="tabla-scroll tabla-adaptativa">
+                <table>
+                    <thead><tr>
+                        <th>Fecha y hora</th>
+                        <th>Usuario</th>
+                        <th>Email</th>
+                        <th>Rol</th>
+                        <th>Estado actual</th>
+                    </tr></thead>
+                    <tbody id="cuerpoTabla"></tbody>
+                </table>
+                </div>
+
+                <div class="paginacion" id="paginacion">
+                    <span id="paginacionResumen"></span>
+                    <div class="tabla-herramientas__tamano">
+                        <label for="tamanoPagina" style="margin:0;">Por página</label>
+                        <select id="tamanoPagina">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    <div class="paginacion__botones">
+                        <button type="button" id="botonPaginaPrimera" title="Primera página">«</button>
+                        <button type="button" id="botonPaginaAnterior" title="Página anterior" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                        <span id="paginacionTexto"></span>
+                        <button type="button" id="botonPaginaSiguiente" title="Página siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                        <button type="button" id="botonPaginaUltima" title="Última página">»</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="aviso aviso--error" id="avisoError"></div>
+        </div>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../assets/entorno.js"></script>
+<script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
+<script>
+(async function () {
+    const resultado = await window.exigirRolAreaClientes_(
+        ['administrador'], '../index.html', '../app.html'
+    );
+    if (!resultado) return;
+    document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
+
+    const cliente = window.obtenerClienteSupabase_();
+    const ayuda = document.getElementById('ayuda');
+    const avisoError = document.getElementById('avisoError');
+    window.iniciarNotificaciones_(cliente, resultado.sesion.user.id);
+
+    document.getElementById('botonSalir').addEventListener('click', async function () {
+        await cliente.auth.signOut();
+        window.location.href = '../index.html';
+    });
+
+    const ETIQUETAS_ROL_ = { cliente: 'Cliente', comercial: 'Comercial', almacen: 'Almacén', oficina: 'Oficina', administrador: 'Administrador' };
+    const ETIQUETAS_ESTADO_ = { pendiente: 'Pendiente de activar', activo: 'Activo', bloqueado: 'Bloqueado' };
+    function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
+    function desenvolver_(x) { return Array.isArray(x) ? x[0] : x; }
+    function formatearFecha_(valor) {
+        const f = new Date(valor);
+        return f.toLocaleDateString('es-ES') + ' ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Últimos 1000 accesos — de sobra para un historial que se
+    // consulta puntualmente (no es un informe de analítica).
+    async function obtenerAccesosPreparados_() {
+        const { data: filasBrutas, error } = await cliente
+            .from('registro_actividad')
+            .select('id, creado_en, usuario_id, profiles!registro_actividad_usuario_id_fkey(nombre, apellidos, email, rol, activo, primer_acceso_en)')
+            .eq('tipo', 'acceso')
+            .order('creado_en', { ascending: false })
+            .limit(1000);
+
+        if (error) return { ok: false, error: error.message };
+
+        const datos = (filasBrutas || []).map(function (f, i) {
+            const perfil = desenvolver_(f.profiles) || {};
+            // Estado ACTUAL de la cuenta (no el de en el momento de
+            // aquel acceso) — mismo criterio de tres valores que en
+            // Usuarios (Fase 18).
+            const estado = perfil.activo === false ? 'bloqueado' : (perfil.primer_acceso_en ? 'activo' : 'pendiente');
+            return {
+                id: f.id, creado_en: f.creado_en, rol: perfil.rol || '', estado: estado,
+                usuarioId: f.usuario_id, email: perfil.email || '',
+                nombreCompleto: [perfil.nombre, perfil.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
+                textoBusqueda: [perfil.nombre, perfil.apellidos, perfil.email].join(' ').toLowerCase(),
+                indiceOriginal: i,
+            };
+        });
+        return { ok: true, datos: datos };
+    }
+
+    const cargaInicial_ = await obtenerAccesosPreparados_();
+    if (!cargaInicial_.ok) {
+        ayuda.textContent = '';
+        avisoError.textContent = 'No se ha podido cargar el registro de accesos: ' + cargaInicial_.error;
+        avisoError.classList.add('activo');
+        return;
+    }
+    let accesos_ = cargaInicial_.datos;
+
+    let filtroTexto_ = '';
+    let filtroRol_ = '';
+    let filtroEstado_ = '';
+    let filtroUsuarioId_ = '';
+    let filtroFechaDesde_ = '';
+    let filtroFechaHasta_ = '';
+    let paginaActual_ = 1;
+    let tamanoPagina_ = 50;
+
+    const cuerpo = document.getElementById('cuerpoTabla');
+    const filtroInput = document.getElementById('filtroAccesos');
+    const rolSelect = document.getElementById('filtroRol');
+    const estadoSelect = document.getElementById('filtroEstado');
+    const usuarioSelect = document.getElementById('filtroUsuario');
+    const fechaDesdeInput = document.getElementById('filtroFechaDesde');
+    const fechaHastaInput = document.getElementById('filtroFechaHasta');
+    const tamanoSelect = document.getElementById('tamanoPagina');
+    const paginacionResumen = document.getElementById('paginacionResumen');
+    const paginacionTexto = document.getElementById('paginacionTexto');
+    const botonPrimera = document.getElementById('botonPaginaPrimera');
+    const botonAnterior = document.getElementById('botonPaginaAnterior');
+    const botonSiguiente = document.getElementById('botonPaginaSiguiente');
+    const botonUltima = document.getElementById('botonPaginaUltima');
+
+    // Selector rápido de usuario — se rellena con quienes de verdad
+    // aparecen en el historial cargado, no con el listado completo de
+    // Usuarios (nadie que nunca haya entrado aparecería aquí).
+    function pintarSelectorUsuario_() {
+        const vistos_ = {};
+        const usuariosEnLista_ = [];
+        accesos_.forEach(function (a) {
+            if (a.usuarioId && !vistos_[a.usuarioId]) {
+                vistos_[a.usuarioId] = true;
+                usuariosEnLista_.push({ id: a.usuarioId, nombre: a.nombreCompleto });
+            }
+        });
+        usuariosEnLista_.sort(function (x, y) { return x.nombre.localeCompare(y.nombre, 'es'); });
+        const valorActual = usuarioSelect.value;
+        usuarioSelect.innerHTML = '<option value="">Todos los usuarios</option>' +
+            usuariosEnLista_.map(function (u) { return '<option value="' + u.id + '">' + escapar_(u.nombre) + '</option>'; }).join('');
+        usuarioSelect.value = valorActual;
+    }
+    pintarSelectorUsuario_();
+
+    function listaFiltrada_() {
+        return accesos_.filter(function (a) {
+            if (filtroRol_ && a.rol !== filtroRol_) return false;
+            if (filtroEstado_ && a.estado !== filtroEstado_) return false;
+            if (filtroUsuarioId_ && a.usuarioId !== filtroUsuarioId_) return false;
+            if (filtroFechaDesde_ && a.creado_en < filtroFechaDesde_) return false;
+            // "Hasta" se compara contra el día siguiente — si no, un
+            // acceso de esa misma tarde (con hora) quedaría fuera por
+            // ser "mayor" que la fecha sin hora.
+            if (filtroFechaHasta_ && a.creado_en.slice(0, 10) > filtroFechaHasta_) return false;
+            if (filtroTexto_ && !a.textoBusqueda.includes(filtroTexto_)) return false;
+            return true;
+        });
+    }
+
+    function repintar_() {
+        const filtrada = listaFiltrada_();
+        const total = filtrada.length;
+        const totalPaginas = Math.max(1, Math.ceil(total / tamanoPagina_));
+        if (paginaActual_ > totalPaginas) paginaActual_ = totalPaginas;
+        if (paginaActual_ < 1) paginaActual_ = 1;
+
+        const inicio = (paginaActual_ - 1) * tamanoPagina_;
+        const pagina = filtrada.slice(inicio, inicio + tamanoPagina_);
+
+        cuerpo.innerHTML = pagina.map(function (a) {
+            return '<tr>' +
+                '<td>' + formatearFecha_(a.creado_en) + '</td>' +
+                '<td>' + escapar_(a.nombreCompleto) + '</td>' +
+                '<td>' + escapar_(a.email) + '</td>' +
+                '<td>' + (a.rol ? '<span class="insignia-rol-usuario insignia-rol-usuario--' + a.rol + '">' + ETIQUETAS_ROL_[a.rol] + '</span>' : '—') + '</td>' +
+                '<td>' + ETIQUETAS_ESTADO_[a.estado] + '</td>' +
+            '</tr>';
+        }).join('') || '<tr><td colspan="5" style="color:var(--muted);">Sin resultados.</td></tr>';
+
+        ayuda.textContent = total + ' acceso(s)' + (total !== accesos_.length ? ' (de ' + accesos_.length + ' en total)' : '') + ' — últimos 1000.';
+
+        if (total === 0) {
+            paginacionResumen.textContent = 'Sin resultados.';
+            paginacionTexto.textContent = '';
+        } else {
+            paginacionResumen.textContent = 'Mostrando ' + (inicio + 1) + '–' + Math.min(inicio + tamanoPagina_, total) + ' de ' + total;
+            paginacionTexto.textContent = 'Página ' + paginaActual_ + ' de ' + totalPaginas;
+        }
+        botonPrimera.disabled = botonAnterior.disabled = paginaActual_ <= 1;
+        botonUltima.disabled = botonSiguiente.disabled = paginaActual_ >= totalPaginas;
+    }
+
+    document.getElementById('bloqueTabla').style.display = 'block';
+    repintar_();
+
+    let temporizadorFiltro_ = null;
+    filtroInput.addEventListener('input', function () {
+        clearTimeout(temporizadorFiltro_);
+        temporizadorFiltro_ = setTimeout(function () {
+            filtroTexto_ = filtroInput.value.trim().toLowerCase();
+            paginaActual_ = 1;
+            repintar_();
+        }, 150);
+    });
+    rolSelect.addEventListener('change', function () {
+        filtroRol_ = rolSelect.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    estadoSelect.addEventListener('change', function () {
+        filtroEstado_ = estadoSelect.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    usuarioSelect.addEventListener('change', function () {
+        filtroUsuarioId_ = usuarioSelect.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    fechaDesdeInput.addEventListener('change', function () {
+        filtroFechaDesde_ = fechaDesdeInput.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    fechaHastaInput.addEventListener('change', function () {
+        filtroFechaHasta_ = fechaHastaInput.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    tamanoSelect.addEventListener('change', function () {
+        tamanoPagina_ = parseInt(tamanoSelect.value, 10) || 50;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    botonPrimera.addEventListener('click', function () { paginaActual_ = 1; repintar_(); });
+    botonAnterior.addEventListener('click', function () { paginaActual_--; repintar_(); });
+    botonSiguiente.addEventListener('click', function () { paginaActual_++; repintar_(); });
+    botonUltima.addEventListener('click', function () { paginaActual_ = Infinity; repintar_(); });
+
+    document.getElementById('botonRecargarAccesos').addEventListener('click', async function () {
+        const boton = this;
+        boton.disabled = true;
+        const recarga = await obtenerAccesosPreparados_();
+        boton.disabled = false;
+        if (!recarga.ok) {
+            avisoError.textContent = 'No se ha podido recargar: ' + recarga.error;
+            avisoError.classList.add('activo');
+            return;
+        }
+        accesos_ = recarga.datos;
+        avisoError.classList.remove('activo');
+        pintarSelectorUsuario_();
+        repintar_();
+    });
+})();
+</script>
+</body>
+</html>

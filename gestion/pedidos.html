@@ -14,6 +14,9 @@
         text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; display: inline-block;
     }
     .insignia-estado-pedido--recibida { color: var(--blue); background: rgba(25, 118, 210, 0.12); }
+    .insignia-estado-pedido--en_revision { color: #a16207; background: rgba(161, 98, 7, 0.12); }
+    .insignia-estado-pedido--confirmada { color: #0369a1; background: rgba(3, 105, 161, 0.12); }
+    .insignia-estado-pedido--rechazada { color: var(--danger); background: var(--danger-soft); }
     .insignia-estado-pedido--en_preparacion { color: #b7791f; background: rgba(183, 121, 31, 0.14); }
     .insignia-estado-pedido--lista_para_enviar { color: #6b46c1; background: rgba(107, 70, 193, 0.14); }
     .insignia-estado-pedido--en_reparto { color: #0f766e; background: rgba(15, 118, 110, 0.14); }
@@ -52,6 +55,20 @@
         display: flex; justify-content: space-between; font-weight: 700; margin-top: 10px; padding-top: 10px;
         border-top: 1px solid var(--border);
     }
+    .campo-editor-manual {
+        margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+    .campo-editor-manual input { width: auto; flex: 1; min-width: 200px; margin: 0; }
+
+    .bloque-nota-interna {
+        margin-top: 14px; padding: 10px; border-radius: 8px; background: #fff7ed; border: 1px solid #fed7aa;
+        display: flex; flex-direction: column; gap: 6px;
+    }
+    .bloque-nota-interna label { font-size: 0.8rem; font-weight: 700; color: #9a3412; }
+    .bloque-nota-interna textarea { margin: 0; resize: vertical; }
+    .bloque-nota-interna button { width: auto; margin: 0; align-self: flex-end; }
     .modal-pedido-gestion__acciones { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
     .modal-pedido-gestion__acciones button, .modal-pedido-gestion__acciones a {
         width: auto; padding: 10px 18px; font-size: 0.88rem; min-height: 38px;
@@ -63,12 +80,6 @@
         font-size: 0.82rem; color: var(--muted); background: var(--light); border-radius: 8px;
         padding: 8px 10px; margin-top: 10px;
     }
-    .filtro-cliente-chip {
-        display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem;
-        background: rgba(25, 118, 210, 0.1); color: var(--blue); border-radius: 999px;
-        padding: 5px 12px; margin-bottom: 10px;
-    }
-    .filtro-cliente-chip button { width: auto; margin: 0; padding: 0 4px; background: none; border: none; color: inherit; font-weight: 700; cursor: pointer; }
 
     .bloque-seguimiento {
         margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
@@ -81,11 +92,22 @@
     .bloque-seguimiento__solo-lectura { font-size: 0.85rem; }
     .bloque-seguimiento__solo-lectura strong { font-weight: 700; }
 
+    .bloque-historial-estados {
+        margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+    }
+    .bloque-historial-estados__titulo { font-weight: 700; font-size: 0.88rem; margin-bottom: 8px; }
+    .bloque-historial-estados__lista { font-size: 0.82rem; color: var(--muted); }
+    .bloque-historial-estados__fila { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+    .bloque-historial-estados__fila:last-child { border-bottom: none; }
+    .bloque-historial-estados__fila strong { color: var(--dark); font-weight: 600; }
+
     .modal-pedido-gestion { position: relative; }
     .modal-pedido-gestion__cerrar-x {
         position: sticky; top: 0; float: right; margin: -10px -14px 0 10px;
-        width: 32px; height: 32px; border-radius: 50%; border: none; background: var(--light);
-        color: var(--muted); font-size: 1.1rem; cursor: pointer; z-index: 1;
+        width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--light);
+        color: var(--muted); font-size: 1.15rem; cursor: pointer; z-index: 1;
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease;
     }
     .modal-pedido-gestion__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
 
@@ -115,6 +137,32 @@
     }
     .bloque-anadir-producto__seleccionado input[type="number"] { width: 90px; margin: 0; }
     .bloque-anadir-producto__seleccionado button { width: auto; margin: 0; }
+
+    .modal-etiquetas-overlay {
+        display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+        align-items: center; justify-content: center; z-index: 210; padding: 16px;
+    }
+    .modal-etiquetas-overlay.activo { display: flex; }
+    .modal-etiquetas {
+        background: var(--white); border-radius: var(--radius); max-width: 440px; width: 100%;
+        max-height: 90vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
+    }
+    .modal-etiquetas__titulo { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
+    .modal-etiquetas__subtitulo { font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; }
+    .modal-etiquetas__campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+    .modal-etiquetas__campo label { font-size: 0.8rem; color: var(--muted); }
+    .modal-etiquetas__campo input, .modal-etiquetas__campo select { margin: 0; }
+    .modal-etiquetas__fila { display: flex; gap: 10px; }
+    .modal-etiquetas__fila > .modal-etiquetas__campo { flex: 1; }
+    .modal-etiquetas__acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+    .modal-etiquetas__acciones button { width: auto; margin: 0; padding: 10px 18px; font-size: 0.88rem; min-height: 38px; }
+    .modal-etiquetas__cerrar-x {
+        position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%;
+        border: none; background: var(--light); color: var(--muted); font-size: 1.05rem; cursor: pointer;
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .modal-etiquetas__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
 </style>
 </head>
 <body>
@@ -125,18 +173,19 @@
     </div>
     <div class="navbar-om__usuario">
         <span class="insignia-rol" id="insigniaRol">…</span>
-        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;">Cerrar sesión</button>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
     </div>
 </nav>
 <div class="layout-panel">
     <aside class="panel-lateral" id="panelLateral">
         <div class="panel-lateral__titulo">Gestión</div>
         <a href="clientes.html" id="enlaceClientes">Clientes</a>
-        <a href="alta-cliente.html" id="enlaceAlta">Dar de alta</a>
-        <a href="importar-clientes.html" id="enlaceImportar">Importar (CSV/XLSX)</a>
         <a href="pedidos.html" class="activo">Pedidos</a>
+        <a href="calendario.html">Calendario</a>
         <a href="estadisticas.html">Estadísticas</a>
+        <a href="actividad.html">Actividad</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
+        <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
     </aside>
     <main class="panel-contenido">
         <div class="panel-tarjeta">
@@ -150,38 +199,77 @@
                     <select id="filtroEstado" style="width:auto;">
                         <option value="">Todos los estados</option>
                         <option value="recibida">Recibida</option>
+                        <option value="en_revision">En revisión</option>
+                        <option value="confirmada">Confirmada</option>
+                        <option value="rechazada">Rechazada</option>
                         <option value="en_preparacion">En preparación</option>
                         <option value="lista_para_enviar">Lista para enviar</option>
                         <option value="en_reparto">En reparto</option>
                         <option value="entregada">Entregada</option>
                     </select>
+                    <select id="filtroComercial" style="width:auto; display:none;">
+                        <option value="">Todos los comerciales</option>
+                    </select>
+                    <div class="tabla-herramientas__fechas">
+                        <label for="filtroFechaDesde" style="margin:0; font-size:0.78rem; color:var(--muted);">Desde</label>
+                        <input type="date" id="filtroFechaDesde" style="width:auto;">
+                        <label for="filtroFechaHasta" style="margin:0; font-size:0.78rem; color:var(--muted);">Hasta</label>
+                        <input type="date" id="filtroFechaHasta" style="width:auto;">
+                    </div>
+                    <button type="button" class="boton-secundario" id="botonExportarCsv" style="width:auto; margin:0;">Exportar CSV</button>
+                    <button type="button" class="boton-recargar-tabla" id="botonRecargarPedidos" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
                 </div>
 
                 <div id="tablaPedidos" class="tabla-scroll tabla-adaptativa">
                 <table>
                     <thead><tr>
-                        <th>ID</th>
-                        <th>Cliente</th>
-                        <th>Comercial</th>
-                        <th>Enviado</th>
-                        <th>Días</th>
-                        <th>Productos</th>
-                        <th>Total</th>
-                        <th>Estado</th>
-                        <th>Albarán</th>
-                        <th>Factura</th>
-                        <th>Equipo (por fase)</th>
-                        <th>Última edición</th>
                         <th></th>
+                        <th data-campo="id">ID <span class="icono-orden">▾</span></th>
+                        <th data-campo="clienteNombre">Cliente <span class="icono-orden">▾</span></th>
+                        <th data-campo="comercialNombre">Comercial <span class="icono-orden">▾</span></th>
+                        <th data-campo="fechaInicio">Enviado <span class="icono-orden">▾</span></th>
+                        <th data-campo="dias">Días <span class="icono-orden">▾</span></th>
+                        <th data-campo="numLineas">Productos <span class="icono-orden">▾</span></th>
+                        <th data-campo="totalImporte">Total <span class="icono-orden">▾</span></th>
+                        <th data-campo="estado">Estado <span class="icono-orden">▾</span></th>
+                        <th data-campo="albaran">Albarán <span class="icono-orden">▾</span></th>
+                        <th data-campo="factura">Factura <span class="icono-orden">▾</span></th>
+                        <th data-campo="bultos">Bultos <span class="icono-orden">▾</span></th>
+                        <th>Equipo (por fase)</th>
+                        <th data-campo="actualizado_en">Última edición <span class="icono-orden">▾</span></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
                 </table>
+                </div>
+
+                <div class="paginacion" id="paginacion">
+                    <span id="paginacionResumen"></span>
+                    <div class="tabla-herramientas__tamano">
+                        <label for="tamanoPagina" style="margin:0;">Por página</label>
+                        <select id="tamanoPagina">
+                            <option value="10">10</option>
+                            <option value="25" selected>25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    <div class="paginacion__botones">
+                        <button type="button" id="botonPaginaPrimera" title="Primera página">«</button>
+                        <button type="button" id="botonPaginaAnterior" title="Página anterior" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                        <span id="paginacionTexto"></span>
+                        <button type="button" id="botonPaginaSiguiente" title="Página siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                        <button type="button" id="botonPaginaUltima" title="Última página">»</button>
+                    </div>
                 </div>
             </div>
 
             <div class="aviso aviso--error" id="avisoError"></div>
         </div>
     </main>
+</div>
+
+<div class="modal-etiquetas-overlay" id="modalEtiquetasOverlay">
+    <div class="modal-etiquetas" id="modalEtiquetasContenido"></div>
 </div>
 
 <div class="modal-pedido-gestion-overlay" id="modalOverlay">
@@ -192,9 +280,12 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
 <script src="../assets/pedido-pdf.js"></script>
+<script src="../assets/etiquetas-pedido-pdf.js"></script>
 <script>
 (async function () {
+    window.aplicarCacheRolSidebar_();
     const resultado = await window.exigirRolAreaClientes_(
         ['comercial', 'almacen', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
@@ -204,15 +295,21 @@
 
     // Almacén no gestiona clientes/altas — solo pedidos.
     if (rol === 'almacen') {
-        ['enlaceClientes', 'enlaceAlta', 'enlaceImportar'].forEach(function (id) {
+        ['enlaceClientes'].forEach(function (id) {
             document.getElementById(id).remove();
         });
     }
-    if (rol === 'administrador') document.getElementById('enlaceUsuarios').style.display = 'block';
+    if (rol === 'administrador') {
+        document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
+        document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+    } else {
+        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'none'; });
+    }
 
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');
     const avisoError = document.getElementById('avisoError');
+    const notificaciones = await window.iniciarNotificaciones_(cliente, resultado.sesion.user.id);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {
         await cliente.auth.signOut();
@@ -220,22 +317,39 @@
     });
 
     const ESTADOS_LABEL_ = {
-        recibida: 'Recibida', en_preparacion: 'En preparación', lista_para_enviar: 'Lista para enviar',
+        recibida: 'Recibida', en_revision: 'En revisión', confirmada: 'Confirmada', rechazada: 'Rechazada',
+        en_preparacion: 'En preparación', lista_para_enviar: 'Lista para enviar',
         en_reparto: 'En reparto', entregada: 'Entregada',
     };
     // Qué transición puede hacer cada rol desde cada estado — refleja
     // exactamente transicion_pedido_permitida_() en
-    // supabase/area_clientes_schema_fase5.sql. Esto solo es para
-    // decidir qué botón mostrar; quien de verdad lo impone siempre es
-    // el trigger en la base de datos (si este mapa y el de la BBDD
-    // alguna vez se desincronizan, manda la BBDD y el usuario vería un
-    // error al intentar la transición, nunca un cambio sin permiso).
+    // supabase/area_clientes_schema_fase13_revision_confirmacion.sql.
+    // Esto solo es para decidir qué botón mostrar; quien de verdad lo
+    // impone siempre es el trigger en la base de datos (si este mapa y
+    // el de la BBDD alguna vez se desincronizan, manda la BBDD y el
+    // usuario vería un error al intentar la transición, nunca un
+    // cambio sin permiso).
     const TRANSICION_POR_ROL_ = {
-        comercial: { recibida: 'en_preparacion' },
+        comercial: { recibida: 'en_revision', en_revision: 'confirmada', confirmada: 'en_preparacion' },
         almacen: { en_preparacion: 'lista_para_enviar' },
-        oficina: { lista_para_enviar: 'en_reparto', en_reparto: 'entregada' },
-        administrador: { recibida: 'en_preparacion', en_preparacion: 'lista_para_enviar', lista_para_enviar: 'en_reparto', en_reparto: 'entregada' },
+        oficina: { recibida: 'en_revision', en_revision: 'confirmada', confirmada: 'en_preparacion', lista_para_enviar: 'en_reparto', en_reparto: 'entregada' },
+        administrador: {
+            recibida: 'en_revision', en_revision: 'confirmada', confirmada: 'en_preparacion', en_preparacion: 'lista_para_enviar',
+            lista_para_enviar: 'en_reparto', en_reparto: 'entregada',
+        },
     };
+    // «Rechazar» y «reactivar» no son avances de la secuencia normal
+    // (son una rama lateral desde/hacia "en_revision"), así que van
+    // aparte del mapa de arriba — mismos roles que pueden revisar.
+    const ROLES_PUEDEN_RECHAZAR_ = ['comercial', 'oficina', 'administrador'];
+    // Orden de los estados — para que administrador pueda retroceder un
+    // pedido a un estado anterior (p. ej. para poder editar un producto
+    // o un detalle de última hora) mientras no esté entregado. El
+    // trigger de la BBDD (transicion_pedido_permitida_()) ya permite
+    // cualquier transición a administrador; esto solo decide qué
+    // opciones ofrecer en el desplegable. "rechazada" no entra aquí:
+    // es una rama lateral, no un paso de esta secuencia.
+    const ESTADOS_ORDEN_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada'];
 
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
     function formatearFecha_(valor) {
@@ -244,6 +358,40 @@
         return f.toLocaleDateString('es-ES') + ' ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
     }
     function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
+    // Solo fecha, sin hora — para "fecha estimada de entrega" (columna
+    // "date" sin franja horaria, formatearFecha_ le añadiría una hora
+    // fantasma por el desfase de zona al parsear "YYYY-MM-DD").
+    function formatearSoloFecha_(valor) {
+        if (!valor) return '—';
+        const partes = String(valor).split('-');
+        if (partes.length !== 3) return valor;
+        return partes[2] + '/' + partes[1] + '/' + partes[0];
+    }
+
+    // Línea de tiempo de cambios de estado — se pinta aparte y async
+    // porque es una consulta más (pedido_historial_estados, Fase 13)
+    // que no hace falta esperar para mostrar el resto del detalle.
+    async function pintarHistorialEstadosPedido_(pedidoId) {
+        const contenedor = document.getElementById('contenedorHistorialEstados');
+        if (!contenedor) return;
+        const { data, error } = await cliente
+            .from('pedido_historial_estados')
+            .select('estado_anterior, estado_nuevo, cambiado_en, profiles(nombre, apellidos)')
+            .eq('propuesta_id', pedidoId)
+            .order('cambiado_en', { ascending: false });
+        if (error) { contenedor.textContent = 'No se ha podido cargar el histórico: ' + error.message; return; }
+        if (!data || !data.length) { contenedor.textContent = 'Sin cambios de estado registrados todavía.'; return; }
+        contenedor.innerHTML = data.map(function (fila) {
+            const autor = desenvolver_(fila.profiles);
+            const nombreAutor = autor ? [autor.nombre, autor.apellidos].filter(Boolean).join(' ') : null;
+            const etiquetaAnterior = fila.estado_anterior ? (ESTADOS_LABEL_[fila.estado_anterior] || fila.estado_anterior) : '(creación)';
+            const etiquetaNueva = ESTADOS_LABEL_[fila.estado_nuevo] || fila.estado_nuevo;
+            return '<div class="bloque-historial-estados__fila">' +
+                '<span>' + etiquetaAnterior + ' → <strong>' + etiquetaNueva + '</strong>' + (nombreAutor ? ' — ' + escapar_(nombreAutor) : '') + '</span>' +
+                '<span>' + formatearFecha_(fila.cambiado_en) + '</span>' +
+            '</div>';
+        }).join('');
+    }
 
     // ── Buscador de producto (para sustituir o añadir productos a un
     // pedido) — catálogo estático, el mismo que usa catalogo.html como
@@ -302,36 +450,11 @@
     }
 
     // Filtro opcional por cliente concreto (llegado desde "Ver pedidos"
-    // en gestion/clientes.html) — ?cliente=<id>.
+    // en gestion/clientes.html) — ?cliente=<id>. "?pedido=<id>" (llegado
+    // de una notificación) abre directamente el detalle de ese pedido.
     const parametrosUrl = new URLSearchParams(window.location.search);
     const clienteIdFiltro = parametrosUrl.get('cliente');
-
-    const { data: pedidosBrutos, error } = await cliente
-        .from('propuestas_pedido')
-        .select(
-            'id, cliente_id, estado, notas, creado_en, enviado_en, entregado_en, transportista, numero_seguimiento, albaran, factura, ' +
-            'clientes(empresa, crm_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
-            'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
-            'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
-            'preparador:profiles!propuestas_pedido_preparado_por_fkey(nombre, apellidos), ' +
-            'cerrador:profiles!propuestas_pedido_cerrado_por_fkey(nombre, apellidos), ' +
-            'entregador:profiles!propuestas_pedido_entregado_por_fkey(nombre, apellidos), ' +
-            'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
-        )
-        .neq('estado', 'borrador')
-        .order('enviado_en', { ascending: false });
-
-    if (error) {
-        ayuda.textContent = '';
-        avisoError.textContent = 'No se ha podido cargar el listado: ' + error.message;
-        avisoError.classList.add('activo');
-        return;
-    }
-
-    if (!pedidosBrutos || pedidosBrutos.length === 0) {
-        ayuda.textContent = 'Todavía no hay ningún pedido recibido.';
-        return;
-    }
+    const pedidoIdDestacado = parametrosUrl.get('pedido');
 
     function desenvolver_(x) { return Array.isArray(x) ? x[0] : x; }
 
@@ -349,53 +472,235 @@
             return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
         }, 0);
     }
-    function marcarEditadoPorMi_(p) {
+    // Recuerda, de un pedido al siguiente dentro del mismo navegador, el
+    // último nombre escrito — para no tener que volver a teclearlo en
+    // cada cambio si es la misma persona quien sigue gestionando.
+    const CLAVE_NOMBRE_EDITOR_ = 'om_pedidos_nombre_editor_manual';
+    async function marcarEditadoPorMi_(p) {
         p.editorNombre = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : p.editorNombre;
+        p.actualizado_en = new Date().toISOString();
+
+        // "Editado por" a mano — la cuenta usada para entrar (arriba)
+        // suele ser la misma para varias personas distintas del equipo;
+        // este campo de texto libre deja constancia de quién hizo ESTE
+        // cambio en concreto. Si se deja en blanco no se toca lo que ya
+        // hubiera guardado antes.
+        const inputEditor = document.getElementById('inputEditorManual');
+        const nombreManual = inputEditor ? inputEditor.value.trim() : '';
+        if (nombreManual) {
+            localStorage.setItem(CLAVE_NOMBRE_EDITOR_, nombreManual);
+            p.editadoPorNombre = nombreManual;
+            const { error: errorEditor } = await cliente.from('propuestas_pedido').update({ editado_por_nombre: nombreManual }).eq('id', p.id);
+            if (errorEditor) console.warn('No se ha podido guardar el nombre de quien edita:', errorEditor.message);
+        }
     }
 
-    const pedidos_ = pedidosBrutos.map(function (p) {
-        const clienteInfo = desenvolver_(p.clientes) || {};
-        const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
-        const perfilComercial = desenvolver_(clienteInfo.comercial) || {};
-        const perfilEditor = desenvolver_(p.editor) || {};
-        const perfilConfirmador = desenvolver_(p.confirmador) || {};
-        const perfilPreparador = desenvolver_(p.preparador) || {};
-        const perfilCerrador = desenvolver_(p.cerrador) || {};
-        const perfilEntregador = desenvolver_(p.entregador) || {};
-        const lineas = p.propuesta_pedido_lineas || [];
-        const totalImporte = lineas.reduce(function (acc, l) {
-            return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
-        }, 0);
-        const fechaInicio = p.enviado_en || p.creado_en;
-        return {
-            id: p.id, clienteId: p.cliente_id, estado: p.estado, notas: p.notas, creado_en: p.creado_en,
-            enviado_en: p.enviado_en, entregado_en: p.entregado_en,
-            transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
-            albaran: p.albaran || '', factura: p.factura || '',
-            lineas: lineas, totalImporte: totalImporte,
-            clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
-            clienteEmail: perfilCliente.email || '',
-            clienteEmpresa: clienteInfo.empresa || '',
-            clienteCrm: clienteInfo.crm_id || '',
-            comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
-            editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
-            confirmadoPorNombre: [perfilConfirmador.nombre, perfilConfirmador.apellidos].filter(Boolean).join(' ') || '—',
-            preparadoPorNombre: [perfilPreparador.nombre, perfilPreparador.apellidos].filter(Boolean).join(' ') || '—',
-            cerradoPorNombre: [perfilCerrador.nombre, perfilCerrador.apellidos].filter(Boolean).join(' ') || '—',
-            entregadoPorNombre: [perfilEntregador.nombre, perfilEntregador.apellidos].filter(Boolean).join(' ') || '—',
-            dias: diasEntre_(fechaInicio, p.entregado_en || new Date()),
-            textoBusqueda: [perfilCliente.nombre, perfilCliente.apellidos, perfilCliente.email, clienteInfo.empresa, perfilComercial.nombre, perfilComercial.apellidos]
-                .concat(lineas.map(function (l) { return l.ref + ' ' + l.nombre; }))
-                .join(' ').toLowerCase(),
-        };
-    });
+    // Compartido entre el botón "Pasar a «...»" de la modal de detalle
+    // y la acción "Cambiar de estado" del menú de tres puntos de la
+    // tabla — misma lógica, se pueda disparar desde cualquiera de los
+    // dos sitios. Nunca decide por su cuenta a qué estado se puede
+    // pasar (eso ya lo filtra TRANSICION_POR_ROL_ en cada sitio que la
+    // llama): solo ejecuta la transición ya elegida.
+    async function avanzarEstadoPedido_(p, nuevoEstado) {
+        const { error: errorEstado } = await cliente.from('propuestas_pedido').update({ estado: nuevoEstado }).eq('id', p.id);
+        if (errorEstado) return { ok: false, error: errorEstado.message };
+
+        const estadoAnterior = p.estado;
+        p.estado = nuevoEstado;
+        if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
+        p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
+        // Refleja también, igual que hace el trigger en la BBDD, quién
+        // hizo ESTA transición concreta (no solo "última edición").
+        const miNombre_ = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : null;
+        if (miNombre_) {
+            if (estadoAnterior === 'recibida' && nuevoEstado === 'en_preparacion') p.confirmadoPorNombre = miNombre_;
+            else if (estadoAnterior === 'en_preparacion' && nuevoEstado === 'lista_para_enviar') p.preparadoPorNombre = miNombre_;
+            else if (estadoAnterior === 'lista_para_enviar' && nuevoEstado === 'en_reparto') p.cerradoPorNombre = miNombre_;
+            else if (estadoAnterior === 'en_reparto' && nuevoEstado === 'entregada') p.entregadoPorNombre = miNombre_;
+        }
+        await marcarEditadoPorMi_(p);
+        repintar_();
+
+        // Aviso por correo (Fase 6) — al cliente en en_reparto/entregada,
+        // a almacén/administrador en en_preparacion, a oficina/
+        // administrador en lista_para_enviar. Nunca bloquea ni deshace
+        // el cambio de estado si falla, solo se registra para depurar.
+        if (['en_revision', 'confirmada', 'rechazada', 'en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada'].includes(nuevoEstado)) {
+            fetch(window.SUPABASE_URL + '/functions/v1/notificar-cambio-estado', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                body: JSON.stringify({ propuesta_id: p.id, tipo: nuevoEstado }),
+            }).then(function (r) { return r.json(); }).then(function (json) {
+                if (!json.success) console.warn('Aviso de "' + nuevoEstado + '" no enviado:', json.error || json);
+            }).catch(function (e) { console.warn('Error de red al avisar de "' + nuevoEstado + '":', e); });
+        }
+        return { ok: true };
+    }
+
+    // Compartidas entre los botones de la modal de detalle y las
+    // mismas acciones en el menú de tres puntos de la tabla.
+    async function descargarPdfPedido_(p) {
+        try {
+            const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
+            doc.save('pedido-' + p.id.slice(0, 8) + '.pdf');
+            return { ok: true };
+        } catch (e) {
+            return { ok: false, error: e && e.message };
+        }
+    }
+
+    async function compartirPdfPedido_(p) {
+        try {
+            const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
+            const blob = doc.output('blob');
+            const archivo = new File([blob], 'pedido-' + p.id.slice(0, 8) + '.pdf', { type: 'application/pdf' });
+            if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+                await navigator.share({
+                    files: [archivo],
+                    title: 'Pedido ' + p.id.slice(0, 8),
+                    text: 'Pedido de ' + (p.clienteEmpresa || p.clienteNombre),
+                });
+                return { ok: true };
+            }
+            doc.save('pedido-' + p.id.slice(0, 8) + '.pdf');
+            return { ok: true, descargadoEnVezDeCompartir: true };
+        } catch (e) {
+            // El usuario cancelando el diálogo de compartir también
+            // dispara un error ("AbortError") — no es un fallo real.
+            if (e && e.name === 'AbortError') return { ok: true };
+            return { ok: false, error: e && e.message };
+        }
+    }
+
+    // En una función aparte para poder repetir exactamente la misma
+    // carga desde el botón "Recargar".
+    async function obtenerPedidosPreparados_() {
+        const { data: pedidosBrutos, error } = await cliente
+            .from('propuestas_pedido')
+            .select(
+                'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, ' +
+                'clientes(empresa, crm_id, comercial_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
+                'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
+                'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
+                'preparador:profiles!propuestas_pedido_preparado_por_fkey(nombre, apellidos), ' +
+                'cerrador:profiles!propuestas_pedido_cerrado_por_fkey(nombre, apellidos), ' +
+                'entregador:profiles!propuestas_pedido_entregado_por_fkey(nombre, apellidos), ' +
+                'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
+            )
+            .neq('estado', 'borrador')
+            .order('enviado_en', { ascending: false });
+
+        if (error) return { ok: false, error: error.message };
+
+        const datos = (pedidosBrutos || []).map(function (p) {
+            const clienteInfo = desenvolver_(p.clientes) || {};
+            const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
+            const perfilComercial = desenvolver_(clienteInfo.comercial) || {};
+            const perfilEditor = desenvolver_(p.editor) || {};
+            const perfilConfirmador = desenvolver_(p.confirmador) || {};
+            const perfilPreparador = desenvolver_(p.preparador) || {};
+            const perfilCerrador = desenvolver_(p.cerrador) || {};
+            const perfilEntregador = desenvolver_(p.entregador) || {};
+            const lineas = p.propuesta_pedido_lineas || [];
+            const totalImporte = lineas.reduce(function (acc, l) {
+                return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
+            }, 0);
+            const fechaInicio = p.enviado_en || p.creado_en;
+            return {
+                id: p.id, clienteId: p.cliente_id, estado: p.estado, notas: p.notas, creado_en: p.creado_en,
+                enviado_en: p.enviado_en, entregado_en: p.entregado_en, actualizado_en: p.actualizado_en,
+                editadoPorNombre: p.editado_por_nombre || '',
+                transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
+                albaran: p.albaran || '', factura: p.factura || '', bultos: p.bultos || null,
+                fecha_estimada_entrega: p.fecha_estimada_entrega || '',
+                comentarioInterno: p.comentario_interno || '',
+                lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
+                fechaInicio: fechaInicio,
+                clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
+                clienteEmail: perfilCliente.email || '',
+                clienteEmpresa: clienteInfo.empresa || '',
+                clienteCrm: clienteInfo.crm_id || '',
+                clienteDireccion: [clienteInfo.direccion_calle, [clienteInfo.direccion_cp, clienteInfo.direccion_poblacion].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+                comercialId: clienteInfo.comercial_id || '',
+                comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
+                editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
+                confirmadoPorNombre: [perfilConfirmador.nombre, perfilConfirmador.apellidos].filter(Boolean).join(' ') || '—',
+                preparadoPorNombre: [perfilPreparador.nombre, perfilPreparador.apellidos].filter(Boolean).join(' ') || '—',
+                cerradoPorNombre: [perfilCerrador.nombre, perfilCerrador.apellidos].filter(Boolean).join(' ') || '—',
+                entregadoPorNombre: [perfilEntregador.nombre, perfilEntregador.apellidos].filter(Boolean).join(' ') || '—',
+                dias: diasEntre_(fechaInicio, p.entregado_en || new Date()),
+                textoBusqueda: [perfilCliente.nombre, perfilCliente.apellidos, perfilCliente.email, clienteInfo.empresa, perfilComercial.nombre, perfilComercial.apellidos]
+                    .concat(lineas.map(function (l) { return l.ref + ' ' + l.nombre; }))
+                    .join(' ').toLowerCase(),
+            };
+        });
+        return { ok: true, datos: datos };
+    }
+
+    const cargaInicial_ = await obtenerPedidosPreparados_();
+    if (!cargaInicial_.ok) {
+        ayuda.textContent = '';
+        avisoError.textContent = 'No se ha podido cargar el listado: ' + cargaInicial_.error;
+        avisoError.classList.add('activo');
+        return;
+    }
+    if (!cargaInicial_.datos.length) {
+        ayuda.textContent = 'Todavía no hay ningún pedido recibido.';
+        return;
+    }
+    const pedidos_ = cargaInicial_.datos;
+
+    // Filtro por comercial — solo tiene sentido para quien ve pedidos
+    // de varios comerciales a la vez (comercial ya solo ve, por RLS,
+    // los suyos). Se rellena con los comerciales que de verdad
+    // aparecen en la lista cargada, no con un catálogo aparte.
+    if (rol !== 'comercial') {
+        const comercialesEnLista_ = [];
+        const vistos_ = {};
+        pedidos_.forEach(function (p) {
+            if (p.comercialId && !vistos_[p.comercialId]) {
+                vistos_[p.comercialId] = true;
+                comercialesEnLista_.push({ id: p.comercialId, nombre: p.comercialNombre });
+            }
+        });
+        comercialesEnLista_.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+        if (comercialesEnLista_.length) {
+            const comercialSelectEl = document.getElementById('filtroComercial');
+            comercialSelectEl.style.display = '';
+            comercialesEnLista_.forEach(function (c) {
+                const opcion = document.createElement('option');
+                opcion.value = c.id;
+                opcion.textContent = c.nombre;
+                comercialSelectEl.appendChild(opcion);
+            });
+        }
+    }
 
     let filtroTexto_ = '';
     let filtroEstado_ = '';
+    let filtroComercialId_ = '';
+    let filtroFechaDesde_ = '';
+    let filtroFechaHasta_ = '';
     let filtroClienteId_ = clienteIdFiltro || '';
+    let ordenCampo_ = null;
+    let ordenAsc_ = true;
+    let paginaActual_ = 1;
+    let tamanoPagina_ = 25;
     const cuerpo = document.getElementById('cuerpoTabla');
+    document.addEventListener('click', function (ev) {
+        if (!ev.target.closest('.celda-menu-fila') && !ev.target.closest('.menu-fila-panel')) {
+            window.cerrarMenusFilaAbiertos_();
+        }
+    });
     const filtroInput = document.getElementById('filtroPedidos');
     const estadoSelect = document.getElementById('filtroEstado');
+    const tamanoSelect = document.getElementById('tamanoPagina');
+    const paginacionResumen = document.getElementById('paginacionResumen');
+    const paginacionTexto = document.getElementById('paginacionTexto');
+    const botonPrimera = document.getElementById('botonPaginaPrimera');
+    const botonAnterior = document.getElementById('botonPaginaAnterior');
+    const botonSiguiente = document.getElementById('botonPaginaSiguiente');
+    const botonUltima = document.getElementById('botonPaginaUltima');
     const chipFiltroCliente = document.getElementById('chipFiltroCliente');
 
     function pintarChipCliente_() {
@@ -418,8 +723,62 @@
         return pedidos_.filter(function (p) {
             if (filtroClienteId_ && p.clienteId !== filtroClienteId_) return false;
             if (filtroEstado_ && p.estado !== filtroEstado_) return false;
+            if (filtroComercialId_ && p.comercialId !== filtroComercialId_) return false;
+            if (filtroFechaDesde_ || filtroFechaHasta_) {
+                const fechaPedido = p.fechaInicio ? p.fechaInicio.slice(0, 10) : '';
+                if (!fechaPedido) return false;
+                if (filtroFechaDesde_ && fechaPedido < filtroFechaDesde_) return false;
+                if (filtroFechaHasta_ && fechaPedido > filtroFechaHasta_) return false;
+            }
             if (filtroTexto_ && !p.textoBusqueda.includes(filtroTexto_)) return false;
             return true;
+        });
+    }
+
+    // Comparador genérico para el clic en cabeceras — texto sin
+    // mayúsculas/acentos raros con localeCompare, fechas y números tal
+    // cual (undefined/null quedan siempre al final, da igual el orden).
+    const CAMPOS_FECHA_ = ['fechaInicio', 'actualizado_en'];
+    const CAMPOS_NUMERO_ = ['dias', 'numLineas', 'totalImporte'];
+    function comparar_(a, b, campo) {
+        if (CAMPOS_FECHA_.includes(campo)) {
+            const ta = a[campo] ? new Date(a[campo]).getTime() : -Infinity;
+            const tb = b[campo] ? new Date(b[campo]).getTime() : -Infinity;
+            return ta - tb;
+        }
+        if (CAMPOS_NUMERO_.includes(campo)) {
+            const na = a[campo] === null || a[campo] === undefined ? -Infinity : Number(a[campo]);
+            const nb = b[campo] === null || b[campo] === undefined ? -Infinity : Number(b[campo]);
+            return na - nb;
+        }
+        return String(a[campo] || '').localeCompare(String(b[campo] || ''), 'es', { sensitivity: 'base' });
+    }
+
+    // Orden por defecto (sin columna elegida a mano): el más reciente
+    // arriba del todo, sobre todo para que un pedido nuevo recién
+    // llegado se vea de inmediato sin tener que buscarlo.
+    function compararDefecto_(a, b) {
+        const ta = a.fechaInicio ? new Date(a.fechaInicio).getTime() : -Infinity;
+        const tb = b.fechaInicio ? new Date(b.fechaInicio).getTime() : -Infinity;
+        return tb - ta;
+    }
+
+    function listaFiltradaYOrdenada_() {
+        const lista = listaFiltrada_();
+        return lista.slice().sort(function (a, b) {
+            if (ordenCampo_) {
+                const resultado = comparar_(a, b, ordenCampo_);
+                if (resultado !== 0) return ordenAsc_ ? resultado : -resultado;
+            }
+            return compararDefecto_(a, b);
+        });
+    }
+
+    function actualizarCabecerasOrden_() {
+        document.querySelectorAll('#tablaPedidos th[data-campo]').forEach(function (th) {
+            const activo = th.dataset.campo === ordenCampo_;
+            th.toggleAttribute('data-orden-activo', activo);
+            th.querySelector('.icono-orden').textContent = activo ? (ordenAsc_ ? '▲' : '▼') : '▾';
         });
     }
 
@@ -430,8 +789,25 @@
 
     function pintarFila_(p) {
         const fila = document.createElement('tr');
+        const sinLeer = notificaciones.pedidosSinLeer.has(p.id);
+        if (sinLeer) fila.classList.add('fila-con-aviso');
+        const siguienteEstadoFila = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
         fila.innerHTML =
-            '<td title="' + p.id + '" style="font-family:monospace; font-size:0.78rem;">' + p.id.slice(0, 8) + '</td>' +
+            '<td class="celda-menu-fila">' +
+                '<button type="button" class="menu-fila-boton" data-panel-id="menu-panel-' + p.id + '" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
+                '<div class="menu-fila-panel" id="menu-panel-' + p.id + '">' +
+                    '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">Ver detalle</button>' +
+                    '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">Descargar PDF</button>' +
+                    '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">Imprimir etiquetas</button>' +
+                    (window.navigator && typeof window.navigator.share === 'function'
+                        ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">Compartir</button>'
+                        : '') +
+                    (siguienteEstadoFila
+                        ? '<button type="button" class="boton-fila boton-cambiar-estado" data-id="' + p.id + '" data-siguiente="' + siguienteEstadoFila + '">Pasar a «' + ESTADOS_LABEL_[siguienteEstadoFila] + '»</button>'
+                        : '') +
+                '</div>' +
+            '</td>' +
+            '<td title="' + p.id + '" style="font-family:monospace; font-size:0.78rem;">' + p.id.slice(0, 8) + (sinLeer ? '<span class="insignia-sin-leer" title="Tiene un aviso sin leer"></span>' : '') + '</td>' +
             '<td>' + escapar_(p.clienteNombre) + (p.clienteEmpresa ? ' <span style="color:var(--muted);">(' + escapar_(p.clienteEmpresa) + ')</span>' : '') + '</td>' +
             '<td>' + escapar_(p.comercialNombre) + '</td>' +
             '<td>' + formatearFecha_(p.enviado_en || p.creado_en) + '</td>' +
@@ -441,41 +817,287 @@
             '<td><span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span></td>' +
             '<td>' + (p.albaran ? escapar_(p.albaran) : '—') + '</td>' +
             '<td>' + (p.factura ? escapar_(p.factura) : '—') + '</td>' +
+            '<td>' + (p.bultos ? p.bultos : '—') + '</td>' +
             '<td style="font-size:0.78rem; line-height:1.5;">' +
                 'Confirmado: ' + escapar_(p.confirmadoPorNombre) + '<br>' +
                 'Preparado: ' + escapar_(p.preparadoPorNombre) + '<br>' +
                 'Cerrado: ' + escapar_(p.cerradoPorNombre) + '<br>' +
                 'Entregado: ' + escapar_(p.entregadoPorNombre) +
             '</td>' +
-            '<td>' + escapar_(p.editorNombre) + '</td>' +
-            '<td><button type="button" class="boton-fila" data-id="' + p.id + '">Ver detalle</button></td>';
-        fila.querySelector('button').addEventListener('click', function () { abrirModal_(p.id); });
+            '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>';
         return fila;
     }
 
     function repintar_() {
-        const filtrada = listaFiltrada_();
+        window.cerrarMenusFilaAbiertos_();
+        const filtrada = listaFiltradaYOrdenada_();
+        const total = filtrada.length;
+        const totalPaginas = Math.max(1, Math.ceil(total / tamanoPagina_));
+        if (paginaActual_ > totalPaginas) paginaActual_ = totalPaginas;
+        if (paginaActual_ < 1) paginaActual_ = 1;
+
+        const inicio = (paginaActual_ - 1) * tamanoPagina_;
+        const pagina = filtrada.slice(inicio, inicio + tamanoPagina_);
+
         cuerpo.innerHTML = '';
-        filtrada.forEach(function (p) { cuerpo.appendChild(pintarFila_(p)); });
-        ayuda.textContent = filtrada.length + ' pedido(s)' + (filtrada.length !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
+        pagina.forEach(function (p) { cuerpo.appendChild(pintarFila_(p)); });
+        ayuda.textContent = total + ' pedido(s)' + (total !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
+
+        if (total === 0) {
+            paginacionResumen.textContent = 'Sin resultados.';
+            paginacionTexto.textContent = '';
+        } else {
+            paginacionResumen.textContent = 'Mostrando ' + (inicio + 1) + '–' + Math.min(inicio + tamanoPagina_, total) + ' de ' + total;
+            paginacionTexto.textContent = 'Página ' + paginaActual_ + ' de ' + totalPaginas;
+        }
+        botonPrimera.disabled = botonAnterior.disabled = paginaActual_ <= 1;
+        botonUltima.disabled = botonSiguiente.disabled = paginaActual_ >= totalPaginas;
+
+        actualizarCabecerasOrden_();
     }
 
     document.getElementById('bloqueTabla').style.display = 'block';
     pintarChipCliente_();
     repintar_();
+    notificaciones.onCambio(function () { repintar_(); });
+    if (pedidoIdDestacado && pedidos_.some(function (p) { return p.id === pedidoIdDestacado; })) {
+        abrirModal_(pedidoIdDestacado);
+    }
+
+    document.querySelectorAll('#tablaPedidos th[data-campo]').forEach(function (th) {
+        th.addEventListener('click', function () {
+            const campo = th.dataset.campo;
+            if (ordenCampo_ === campo) {
+                ordenAsc_ = !ordenAsc_;
+            } else {
+                ordenCampo_ = campo;
+                ordenAsc_ = true;
+            }
+            repintar_();
+        });
+    });
 
     let temporizadorFiltro_ = null;
     filtroInput.addEventListener('input', function () {
         clearTimeout(temporizadorFiltro_);
         temporizadorFiltro_ = setTimeout(function () {
             filtroTexto_ = filtroInput.value.trim().toLowerCase();
+            paginaActual_ = 1;
             repintar_();
         }, 150);
     });
     estadoSelect.addEventListener('change', function () {
         filtroEstado_ = estadoSelect.value;
+        paginaActual_ = 1;
         repintar_();
     });
+    const comercialSelect = document.getElementById('filtroComercial');
+    comercialSelect.addEventListener('change', function () {
+        filtroComercialId_ = comercialSelect.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    const fechaDesdeInput = document.getElementById('filtroFechaDesde');
+    const fechaHastaInput = document.getElementById('filtroFechaHasta');
+    fechaDesdeInput.addEventListener('change', function () {
+        filtroFechaDesde_ = fechaDesdeInput.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    fechaHastaInput.addEventListener('change', function () {
+        filtroFechaHasta_ = fechaHastaInput.value;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    tamanoSelect.addEventListener('change', function () {
+        tamanoPagina_ = parseInt(tamanoSelect.value, 10) || 25;
+        paginaActual_ = 1;
+        repintar_();
+    });
+    botonPrimera.addEventListener('click', function () { paginaActual_ = 1; repintar_(); });
+    botonAnterior.addEventListener('click', function () { paginaActual_--; repintar_(); });
+    botonSiguiente.addEventListener('click', function () { paginaActual_++; repintar_(); });
+    botonUltima.addEventListener('click', function () { paginaActual_ = Infinity; repintar_(); });
+
+    document.getElementById('botonRecargarPedidos').addEventListener('click', async function () {
+        const boton = this;
+        boton.disabled = true;
+        boton.classList.add('boton-recargar-tabla--girando');
+        const recarga = await obtenerPedidosPreparados_();
+        boton.disabled = false;
+        boton.classList.remove('boton-recargar-tabla--girando');
+        if (!recarga.ok) {
+            avisoError.textContent = 'No se ha podido recargar el listado: ' + recarga.error;
+            avisoError.classList.add('activo');
+            return;
+        }
+        avisoError.classList.remove('activo');
+        pedidos_.length = 0;
+        Array.prototype.push.apply(pedidos_, recarga.datos);
+        repintar_();
+    });
+
+    // ── Exportar a CSV — respeta los filtros activos (texto, estado,
+    // comercial, fechas), no solo la página visible.
+    function celdaCsv_(valor) {
+        const texto = String(valor === null || valor === undefined ? '' : valor);
+        return '"' + texto.replace(/"/g, '""') + '"';
+    }
+    document.getElementById('botonExportarCsv').addEventListener('click', function () {
+        const filas = listaFiltrada_();
+        const cabecera = ['ID', 'Cliente', 'Empresa', 'Comercial', 'Estado', 'Enviado', 'Productos', 'Total €', 'Albarán', 'Factura', 'Bultos', 'Fecha estimada de entrega'];
+        const lineas = [cabecera.map(celdaCsv_).join(';')];
+        filas.forEach(function (p) {
+            lineas.push([
+                p.id, p.clienteNombre, p.clienteEmpresa, p.comercialNombre, ESTADOS_LABEL_[p.estado] || p.estado,
+                formatearFecha_(p.enviado_en || p.creado_en), p.numLineas, p.totalImporte.toFixed(2).replace('.', ','),
+                p.albaran, p.factura, p.bultos, p.fecha_estimada_entrega ? formatearSoloFecha_(p.fecha_estimada_entrega) : '',
+            ].map(celdaCsv_).join(';'));
+        });
+        const csv = '﻿' + lineas.join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = 'pedidos-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+        URL.revokeObjectURL(url);
+    });
+
+    // ── Menú de acciones (⋮) de cada fila ────────────────────────────
+    document.addEventListener('click', async function (ev) {
+        const botonMenuFila = ev.target.closest('.menu-fila-boton');
+        if (botonMenuFila) {
+            ev.stopPropagation();
+            const panel = document.getElementById(botonMenuFila.dataset.panelId);
+            const yaAbierto = panel.classList.contains('menu-fila-panel--abierto');
+            window.cerrarMenusFilaAbiertos_();
+            if (!yaAbierto) { panel.classList.add('menu-fila-panel--abierto'); window.abrirMenuFila_(botonMenuFila, panel); }
+            return;
+        }
+        // Cualquier otro clic (una acción del propio menú incluida)
+        // cierra el que estuviera abierto.
+        window.cerrarMenusFilaAbiertos_();
+
+        const botonVerDetalle = ev.target.closest('button.boton-ver-detalle');
+        if (botonVerDetalle) { abrirModal_(botonVerDetalle.dataset.id); return; }
+
+        const botonDescargar = ev.target.closest('button.boton-descargar-pdf');
+        if (botonDescargar) {
+            botonDescargar.disabled = true;
+            const resultadoPdf = await descargarPdfPedido_(pedidos_.find(function (x) { return x.id === botonDescargar.dataset.id; }));
+            botonDescargar.disabled = false;
+            if (!resultadoPdf.ok) {
+                avisoError.textContent = 'No se ha podido generar el PDF: ' + resultadoPdf.error;
+                avisoError.classList.add('activo');
+            }
+            return;
+        }
+
+        const botonEtiquetas = ev.target.closest('button.boton-imprimir-etiquetas');
+        if (botonEtiquetas) {
+            abrirModalEtiquetas_(pedidos_.find(function (x) { return x.id === botonEtiquetas.dataset.id; }));
+            return;
+        }
+
+        const botonCompartir = ev.target.closest('button.boton-compartir-pdf');
+        if (botonCompartir) {
+            botonCompartir.disabled = true;
+            const resultadoCompartir = await compartirPdfPedido_(pedidos_.find(function (x) { return x.id === botonCompartir.dataset.id; }));
+            botonCompartir.disabled = false;
+            if (!resultadoCompartir.ok) {
+                avisoError.textContent = 'No se ha podido compartir el PDF: ' + resultadoCompartir.error;
+                avisoError.classList.add('activo');
+            } else if (resultadoCompartir.descargadoEnVezDeCompartir) {
+                avisoError.classList.remove('activo');
+            }
+            return;
+        }
+
+        const botonCambiarEstado = ev.target.closest('button.boton-cambiar-estado');
+        if (botonCambiarEstado) {
+            botonCambiarEstado.disabled = true;
+            const p = pedidos_.find(function (x) { return x.id === botonCambiarEstado.dataset.id; });
+            const resultadoAvance = await avanzarEstadoPedido_(p, botonCambiarEstado.dataset.siguiente);
+            if (!resultadoAvance.ok) {
+                botonCambiarEstado.disabled = false;
+                avisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
+                avisoError.classList.add('activo');
+            }
+            return;
+        }
+    });
+
+    // ── Modal de etiquetas de bulto ──────────────────────────────────
+    const overlayEtiquetas = document.getElementById('modalEtiquetasOverlay');
+    overlayEtiquetas.addEventListener('click', function (ev) { if (ev.target === overlayEtiquetas) cerrarModalEtiquetas_(); });
+    function cerrarModalEtiquetas_() { overlayEtiquetas.classList.remove('activo'); }
+
+    function abrirModalEtiquetas_(p) {
+        const contenidoEtiquetas = document.getElementById('modalEtiquetasContenido');
+        const valorInicial = p.bultos && p.bultos > 0 ? p.bultos : 1;
+        contenidoEtiquetas.innerHTML =
+            '<button type="button" class="modal-etiquetas__cerrar-x" id="botonCerrarEtiquetasX" aria-label="Cerrar">✕</button>' +
+            '<div class="modal-etiquetas__titulo">Imprimir etiquetas de bulto</div>' +
+            '<div class="modal-etiquetas__subtitulo">Pedido ' + p.id.slice(0, 8) + ' — ' + escapar_(p.clienteNombre) + '</div>' +
+            '<div class="modal-etiquetas__campo">' +
+                '<label for="inputNumEtiquetas">Número de etiquetas a imprimir</label>' +
+                '<input type="number" id="inputNumEtiquetas" min="1" step="1" value="' + valorInicial + '">' +
+            '</div>' +
+            '<div class="modal-etiquetas__campo">' +
+                '<label for="selectFormatoEtiqueta">Formato</label>' +
+                '<select id="selectFormatoEtiqueta">' +
+                    '<option value="a4">Hoja DIN A4 (varias etiquetas por hoja)</option>' +
+                    '<option value="individual">Etiqueta individual (impresora de etiquetas)</option>' +
+                '</select>' +
+            '</div>' +
+            '<div class="modal-etiquetas__fila">' +
+                '<div class="modal-etiquetas__campo">' +
+                    '<label for="inputAnchoEtiqueta">Ancho de etiqueta (mm)</label>' +
+                    '<input type="number" id="inputAnchoEtiqueta" min="20" step="1" value="90">' +
+                '</div>' +
+                '<div class="modal-etiquetas__campo">' +
+                    '<label for="inputAltoEtiqueta">Alto de etiqueta (mm)</label>' +
+                    '<input type="number" id="inputAltoEtiqueta" min="20" step="1" value="50">' +
+                '</div>' +
+            '</div>' +
+            '<div class="aviso aviso--error" id="etiquetasAvisoError"></div>' +
+            '<div class="modal-etiquetas__acciones">' +
+                '<button type="button" class="boton-secundario" id="botonCancelarEtiquetas">Cancelar</button>' +
+                '<button type="button" class="boton-principal" id="botonGenerarEtiquetas">Generar PDF</button>' +
+            '</div>';
+
+        document.getElementById('botonCerrarEtiquetasX').addEventListener('click', cerrarModalEtiquetas_);
+        document.getElementById('botonCancelarEtiquetas').addEventListener('click', cerrarModalEtiquetas_);
+        document.getElementById('botonGenerarEtiquetas').addEventListener('click', async function () {
+            const boton = this;
+            const avisoEtiquetasError = document.getElementById('etiquetasAvisoError');
+            avisoEtiquetasError.classList.remove('activo');
+            const numEtiquetas = parseInt(document.getElementById('inputNumEtiquetas').value, 10);
+            if (!numEtiquetas || numEtiquetas < 1) {
+                avisoEtiquetasError.textContent = 'Indica un número de etiquetas válido.';
+                avisoEtiquetasError.classList.add('activo');
+                return;
+            }
+            const anchoMm = parseInt(document.getElementById('inputAnchoEtiqueta').value, 10) || 90;
+            const altoMm = parseInt(document.getElementById('inputAltoEtiqueta').value, 10) || 50;
+            const formato = document.getElementById('selectFormatoEtiqueta').value;
+            boton.disabled = true;
+            try {
+                const doc = await window.generarEtiquetasPedidoPdf_(p, numEtiquetas, { formato: formato, anchoMm: anchoMm, altoMm: altoMm });
+                doc.save('etiquetas-pedido-' + p.id.slice(0, 8) + '.pdf');
+                cerrarModalEtiquetas_();
+            } catch (e) {
+                avisoEtiquetasError.textContent = 'No se ha podido generar el PDF: ' + (e && e.message);
+                avisoEtiquetasError.classList.add('activo');
+            }
+            boton.disabled = false;
+        });
+
+        overlayEtiquetas.classList.add('activo');
+    }
 
     // ── Modal de detalle / gestión ──────────────────────────────────
     const overlay = document.getElementById('modalOverlay');
@@ -496,14 +1118,30 @@
         overlay.classList.add('activo');
     }
 
-    const ESTADOS_CON_SEGUIMIENTO_ = ['lista_para_enviar', 'en_reparto', 'entregada'];
+    const ESTADOS_CON_SEGUIMIENTO_ = ['confirmada', 'lista_para_enviar', 'en_reparto', 'entregada'];
 
-    const ESTADOS_EDITABLES_LINEAS_ = ['recibida', 'en_preparacion'];
+    const ESTADOS_EDITABLES_LINEAS_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion'];
 
     function pintarModal_(p) {
         const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && p.estado === 'en_preparacion';
         const siguienteEstado = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
-        const mostrarSeguimiento = ESTADOS_CON_SEGUIMIENTO_.includes(p.estado);
+        // Administrador: además de avanzar, puede devolver el pedido a
+        // cualquier estado anterior mientras no esté entregado (p. ej.
+        // para poder editar un producto o un detalle de última hora).
+        const indiceEstadoActual = ESTADOS_ORDEN_.indexOf(p.estado);
+        const estadosAnteriores = (rol === 'administrador' && indiceEstadoActual > 0)
+            ? ESTADOS_ORDEN_.slice(0, indiceEstadoActual)
+            : [];
+        // Rechazar (desde "en_revision") y reactivar (desde "rechazada"
+        // de vuelta a "en_revision") son una rama lateral, no un avance
+        // ni un retroceso de la secuencia normal — mismos roles que
+        // pueden revisar el pedido.
+        const puedeRechazar = ROLES_PUEDEN_RECHAZAR_.includes(rol) && p.estado === 'en_revision';
+        const puedeReactivar = ROLES_PUEDEN_RECHAZAR_.includes(rol) && p.estado === 'rechazada';
+        // Administrador puede editar albarán/factura/bultos en
+        // cualquier estado (por si quedó pendiente), no solo a partir
+        // de "lista para enviar".
+        const mostrarSeguimiento = ESTADOS_CON_SEGUIMIENTO_.includes(p.estado) || rol === 'administrador';
         const puedeEditarSeguimiento = mostrarSeguimiento && (rol === 'oficina' || rol === 'administrador');
         // Comercial/almacén/oficina pueden sustituir, quitar o
         // añadir productos mientras el pedido todavía se pueda tocar
@@ -562,8 +1200,23 @@
             accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">Guardar seguimiento</button>';
         }
         accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">Descargar PDF</button>';
+        accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">Imprimir etiquetas</button>';
         if (window.navigator && typeof window.navigator.share === 'function') {
             accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">Compartir</button>';
+        }
+        if (estadosAnteriores.length) {
+            accionesHtml += '<span style="display:inline-flex; gap:6px; margin:0;">' +
+                '<select id="selectRetrocederEstado" style="width:auto; margin:0;">' +
+                    estadosAnteriores.map(function (e) { return '<option value="' + e + '">' + ESTADOS_LABEL_[e] + '</option>'; }).join('') +
+                '</select>' +
+                '<button type="button" class="boton-secundario" id="botonRetrocederEstado">Retroceder a…</button>' +
+            '</span>';
+        }
+        if (puedeRechazar) {
+            accionesHtml += '<button type="button" class="boton-secundario boton-peligro" id="botonRechazarPedido">Rechazar pedido</button>';
+        }
+        if (puedeReactivar) {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonReactivarPedido">Reactivar (volver a revisión)</button>';
         }
         if (siguienteEstado) {
             accionesHtml += '<button type="button" class="boton-principal" id="botonAvanzarEstado" data-siguiente="' + siguienteEstado + '">Pasar a «' + ESTADOS_LABEL_[siguienteEstado] + '»</button>';
@@ -592,11 +1245,21 @@
                             '<label for="inputFactura">Nº de factura</label>' +
                             '<input type="text" id="inputFactura" value="' + escapar_(p.factura) + '" placeholder="Opcional">' +
                         '</div>' +
+                        '<div class="bloque-seguimiento__campo">' +
+                            '<label for="inputBultos">Nº de bultos</label>' +
+                            '<input type="number" id="inputBultos" min="0" step="1" value="' + (p.bultos || '') + '" placeholder="Opcional">' +
+                        '</div>' +
+                        '<div class="bloque-seguimiento__campo">' +
+                            '<label for="inputFechaEstimadaEntrega">Fecha estimada de entrega</label>' +
+                            '<input type="date" id="inputFechaEstimadaEntrega" value="' + escapar_(p.fecha_estimada_entrega) + '">' +
+                        '</div>' +
                       '</div>'
                     : '<div class="bloque-seguimiento__solo-lectura"><strong>' + escapar_(p.transportista) + '</strong>' +
                         (p.numero_seguimiento ? ' — nº seguimiento: ' + escapar_(p.numero_seguimiento) : '') +
                         (p.albaran ? '<br>Albarán: ' + escapar_(p.albaran) : '') +
                         (p.factura ? '<br>Factura: ' + escapar_(p.factura) : '') +
+                        (p.bultos ? '<br>Bultos: ' + p.bultos : '') +
+                        (p.fecha_estimada_entrega ? '<br>Fecha estimada de entrega: ' + formatearSoloFecha_(p.fecha_estimada_entrega) : '') +
                       '</div>')
             + '</div>'
         );
@@ -615,7 +1278,7 @@
                     '<div class="modal-pedido-gestion__meta">' +
                         '<span>Enviado el ' + formatearFecha_(p.enviado_en || p.creado_en) + '</span>' +
                         '<span>' + textoDias_(p) + '</span>' +
-                        '<span>Última edición: ' + escapar_(p.editorNombre) + '</span>' +
+                        '<span>Última edición: ' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span>' +
                     '</div>' +
                 '</div>' +
                 '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
@@ -624,15 +1287,29 @@
             lineasHtml +
             anadirProductoHtml +
             '<div class="modal-pedido-gestion__resumen"><span>Total</span><span>' + formatearEuros_(p.totalImporte) + '</span></div>' +
+            '<div class="bloque-nota-interna">' +
+                '<label for="inputNotaInterna" style="margin:0;">Notas internas (el cliente nunca las ve)</label>' +
+                '<textarea id="inputNotaInterna" rows="2" placeholder="Para el equipo — negociaciones, incidencias, lo que sea…">' + escapar_(p.comentarioInterno) + '</textarea>' +
+                '<button type="button" class="boton-secundario" id="botonGuardarNotaInterna">Guardar nota interna</button>' +
+            '</div>' +
             seguimientoHtml +
             avisoAyudaHtml +
+            '<div class="campo-editor-manual">' +
+                '<label for="inputEditorManual" style="margin:0;">Editado por (nombre de quien hace este cambio)</label>' +
+                '<input type="text" id="inputEditorManual" placeholder="Nombre y apellidos" value="' + escapar_(localStorage.getItem(CLAVE_NOMBRE_EDITOR_) || p.editadoPorNombre || '') + '">' +
+            '</div>' +
             '<div class="aviso aviso--error" id="modalAvisoError"></div>' +
             '<div class="aviso aviso--ok" id="modalAvisoOk"></div>' +
             '<div class="modal-pedido-gestion__acciones">' +
                 accionesHtml +
+            '</div>' +
+            '<div class="bloque-historial-estados">' +
+                '<div class="bloque-historial-estados__titulo">Histórico de cambios de estado</div>' +
+                '<div id="contenedorHistorialEstados" class="bloque-historial-estados__lista">Cargando…</div>' +
             '</div>';
 
         document.getElementById('botonCerrarModalX').addEventListener('click', cerrarModal_);
+        pintarHistorialEstadosPedido_(p.id);
 
         const modalAvisoError = document.getElementById('modalAvisoError');
         const modalAvisoOk = document.getElementById('modalAvisoOk');
@@ -686,7 +1363,7 @@
                             cantidad_confirmada: null, motivo_rectificacion: null,
                         });
                         recomputarTotal_(p);
-                        marcarEditadoPorMi_(p);
+                        await marcarEditadoPorMi_(p);
                         modalAvisoOk.textContent = 'Producto sustituido.';
                         modalAvisoOk.classList.add('activo');
                         repintar_();
@@ -725,7 +1402,7 @@
                     }
                     p.lineas = p.lineas.filter(function (l) { return l.id !== lineaId; });
                     recomputarTotal_(p);
-                    marcarEditadoPorMi_(p);
+                    await marcarEditadoPorMi_(p);
                     modalAvisoOk.textContent = 'Producto quitado del pedido.';
                     modalAvisoOk.classList.add('activo');
                     repintar_();
@@ -785,7 +1462,7 @@
                     }
                     p.lineas.push(insertada);
                     recomputarTotal_(p);
-                    marcarEditadoPorMi_(p);
+                    await marcarEditadoPorMi_(p);
                     modalAvisoOk.textContent = 'Producto añadido al pedido.';
                     modalAvisoOk.classList.add('activo');
                     repintar_();
@@ -797,14 +1474,16 @@
         document.getElementById('botonDescargarPdf').addEventListener('click', async function () {
             const boton = this;
             boton.disabled = true;
-            try {
-                const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
-                doc.save('pedido-' + p.id.slice(0, 8) + '.pdf');
-            } catch (e) {
-                modalAvisoError.textContent = 'No se ha podido generar el PDF: ' + (e && e.message);
+            const resultadoPdf = await descargarPdfPedido_(p);
+            if (!resultadoPdf.ok) {
+                modalAvisoError.textContent = 'No se ha podido generar el PDF: ' + resultadoPdf.error;
                 modalAvisoError.classList.add('activo');
             }
             boton.disabled = false;
+        });
+
+        document.getElementById('botonImprimirEtiquetas').addEventListener('click', function () {
+            abrirModalEtiquetas_(p);
         });
 
         const botonCompartir = document.getElementById('botonCompartirPdf');
@@ -812,28 +1491,13 @@
             botonCompartir.addEventListener('click', async function () {
                 const boton = this;
                 boton.disabled = true;
-                try {
-                    const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
-                    const blob = doc.output('blob');
-                    const archivo = new File([blob], 'pedido-' + p.id.slice(0, 8) + '.pdf', { type: 'application/pdf' });
-                    if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-                        await navigator.share({
-                            files: [archivo],
-                            title: 'Pedido ' + p.id.slice(0, 8),
-                            text: 'Pedido de ' + (p.clienteEmpresa || p.clienteNombre),
-                        });
-                    } else {
-                        doc.save('pedido-' + p.id.slice(0, 8) + '.pdf');
-                        modalAvisoOk.textContent = 'Este dispositivo no permite compartir archivos directamente — se ha descargado el PDF para que lo adjuntes a mano.';
-                        modalAvisoOk.classList.add('activo');
-                    }
-                } catch (e) {
-                    // El usuario cancelando el diálogo de compartir también
-                    // dispara un error ("AbortError") — no es un fallo real.
-                    if (e && e.name !== 'AbortError') {
-                        modalAvisoError.textContent = 'No se ha podido compartir el PDF: ' + (e && e.message);
-                        modalAvisoError.classList.add('activo');
-                    }
+                const resultadoCompartir = await compartirPdfPedido_(p);
+                if (!resultadoCompartir.ok) {
+                    modalAvisoError.textContent = 'No se ha podido compartir el PDF: ' + resultadoCompartir.error;
+                    modalAvisoError.classList.add('activo');
+                } else if (resultadoCompartir.descargadoEnVezDeCompartir) {
+                    modalAvisoOk.textContent = 'Este dispositivo no permite compartir archivos directamente — se ha descargado el PDF para que lo adjuntes a mano.';
+                    modalAvisoOk.classList.add('activo');
                 }
                 boton.disabled = false;
             });
@@ -869,12 +1533,36 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                marcarEditadoPorMi_(p);
+                await marcarEditadoPorMi_(p);
                 modalAvisoOk.textContent = 'Rectificación guardada.';
                 modalAvisoOk.classList.add('activo');
                 pintarModal_(p);
             });
         }
+
+        // Notas internas — disponible para cualquier rol que llegue a
+        // esta página (todos son gestión; el cliente nunca entra aquí),
+        // sea cual sea el estado del pedido.
+        document.getElementById('botonGuardarNotaInterna').addEventListener('click', async function () {
+            const boton = this;
+            boton.disabled = true;
+            modalAvisoError.classList.remove('activo');
+            const nuevaNota = document.getElementById('inputNotaInterna').value.trim() || null;
+            const { error: errorNotaInterna } = await cliente
+                .from('propuestas_pedido')
+                .update({ comentario_interno: nuevaNota })
+                .eq('id', p.id);
+            boton.disabled = false;
+            if (errorNotaInterna) {
+                modalAvisoError.textContent = 'No se ha podido guardar la nota interna: ' + errorNotaInterna.message;
+                modalAvisoError.classList.add('activo');
+                return;
+            }
+            p.comentarioInterno = nuevaNota || '';
+            await marcarEditadoPorMi_(p);
+            modalAvisoOk.textContent = 'Nota interna guardada.';
+            modalAvisoOk.classList.add('activo');
+        });
 
         if (puedeEditarSeguimiento) {
             document.getElementById('botonGuardarSeguimiento').addEventListener('click', async function () {
@@ -885,9 +1573,15 @@
                 const nuevoSeguimiento = (document.getElementById('inputSeguimiento').value || '').trim() || null;
                 const nuevoAlbaran = (document.getElementById('inputAlbaran').value || '').trim() || null;
                 const nuevaFactura = (document.getElementById('inputFactura').value || '').trim() || null;
+                const valorBultos = (document.getElementById('inputBultos').value || '').trim();
+                const nuevosBultos = valorBultos ? parseInt(valorBultos, 10) : null;
+                const nuevaFechaEstimada = document.getElementById('inputFechaEstimadaEntrega').value || null;
                 const { error: errorSeguimiento } = await cliente
                     .from('propuestas_pedido')
-                    .update({ transportista: nuevoTransportista, numero_seguimiento: nuevoSeguimiento, albaran: nuevoAlbaran, factura: nuevaFactura })
+                    .update({
+                        transportista: nuevoTransportista, numero_seguimiento: nuevoSeguimiento, albaran: nuevoAlbaran,
+                        factura: nuevaFactura, bultos: nuevosBultos, fecha_estimada_entrega: nuevaFechaEstimada,
+                    })
                     .eq('id', p.id);
                 boton.disabled = false;
                 if (errorSeguimiento) {
@@ -899,7 +1593,9 @@
                 p.numero_seguimiento = nuevoSeguimiento || '';
                 p.albaran = nuevoAlbaran || '';
                 p.factura = nuevaFactura || '';
-                marcarEditadoPorMi_(p);
+                p.bultos = nuevosBultos;
+                p.fecha_estimada_entrega = nuevaFechaEstimada || '';
+                await marcarEditadoPorMi_(p);
                 modalAvisoOk.textContent = 'Seguimiento guardado.';
                 modalAvisoOk.classList.add('activo');
                 repintar_();
@@ -913,45 +1609,76 @@
                 const nuevoEstado = botonAvanzar.dataset.siguiente;
                 botonAvanzar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const { error: errorEstado } = await cliente.from('propuestas_pedido').update({ estado: nuevoEstado }).eq('id', p.id);
+                const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado);
                 botonAvanzar.disabled = false;
-                if (errorEstado) {
-                    modalAvisoError.textContent = 'No se ha podido cambiar el estado: ' + errorEstado.message;
+                if (!resultadoAvance.ok) {
+                    modalAvisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                const estadoAnterior = p.estado;
-                p.estado = nuevoEstado;
-                if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
-                p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
-                // Refleja también, igual que hace el trigger en la BBDD,
-                // quién hizo ESTA transición concreta (no solo "última
-                // edición").
-                const miNombre_ = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : null;
-                if (miNombre_) {
-                    if (estadoAnterior === 'recibida' && nuevoEstado === 'en_preparacion') p.confirmadoPorNombre = miNombre_;
-                    else if (estadoAnterior === 'en_preparacion' && nuevoEstado === 'lista_para_enviar') p.preparadoPorNombre = miNombre_;
-                    else if (estadoAnterior === 'lista_para_enviar' && nuevoEstado === 'en_reparto') p.cerradoPorNombre = miNombre_;
-                    else if (estadoAnterior === 'en_reparto' && nuevoEstado === 'entregada') p.entregadoPorNombre = miNombre_;
-                }
-                marcarEditadoPorMi_(p);
-                repintar_();
                 pintarModal_(p);
+            });
+        }
 
-                // Aviso por correo (Fase 6) — al cliente en en_reparto/
-                // entregada, a almacén/administrador en en_preparacion, a
-                // oficina/administrador en lista_para_enviar. Nunca
-                // bloquea ni deshace el cambio de estado si falla, solo
-                // se registra para depurar.
-                if (['en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada'].includes(nuevoEstado)) {
-                    fetch(window.SUPABASE_URL + '/functions/v1/notificar-cambio-estado', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
-                        body: JSON.stringify({ propuesta_id: p.id, tipo: nuevoEstado }),
-                    }).then(function (r) { return r.json(); }).then(function (json) {
-                        if (!json.success) console.warn('Aviso de "' + nuevoEstado + '" no enviado:', json.error || json);
-                    }).catch(function (e) { console.warn('Error de red al avisar de "' + nuevoEstado + '":', e); });
+        const botonRetroceder = document.getElementById('botonRetrocederEstado');
+        if (botonRetroceder) {
+            botonRetroceder.addEventListener('click', async function () {
+                const nuevoEstadoAnterior = document.getElementById('selectRetrocederEstado').value;
+                const confirmado = await window.confirmarModal_(
+                    'Retroceder pedido',
+                    '¿Seguro que quieres devolver este pedido a «' + ESTADOS_LABEL_[nuevoEstadoAnterior] + '»? Podrás editarlo de nuevo, pero el cliente podría ver este cambio de estado.',
+                    'Retroceder'
+                );
+                if (!confirmado) return;
+                botonRetroceder.disabled = true;
+                modalAvisoError.classList.remove('activo');
+                const resultadoRetroceso = await avanzarEstadoPedido_(p, nuevoEstadoAnterior);
+                botonRetroceder.disabled = false;
+                if (!resultadoRetroceso.ok) {
+                    modalAvisoError.textContent = 'No se ha podido retroceder el estado: ' + resultadoRetroceso.error;
+                    modalAvisoError.classList.add('activo');
+                    return;
                 }
+                pintarModal_(p);
+            });
+        }
+
+        const botonRechazar = document.getElementById('botonRechazarPedido');
+        if (botonRechazar) {
+            botonRechazar.addEventListener('click', async function () {
+                const confirmado = await window.confirmarModal_(
+                    'Rechazar pedido',
+                    '¿Seguro que quieres rechazar este pedido? El cliente lo verá como rechazado y podrá hablar con su comercial.',
+                    'Rechazar',
+                    true
+                );
+                if (!confirmado) return;
+                botonRechazar.disabled = true;
+                modalAvisoError.classList.remove('activo');
+                const resultadoRechazo = await avanzarEstadoPedido_(p, 'rechazada');
+                botonRechazar.disabled = false;
+                if (!resultadoRechazo.ok) {
+                    modalAvisoError.textContent = 'No se ha podido rechazar el pedido: ' + resultadoRechazo.error;
+                    modalAvisoError.classList.add('activo');
+                    return;
+                }
+                pintarModal_(p);
+            });
+        }
+
+        const botonReactivar = document.getElementById('botonReactivarPedido');
+        if (botonReactivar) {
+            botonReactivar.addEventListener('click', async function () {
+                botonReactivar.disabled = true;
+                modalAvisoError.classList.remove('activo');
+                const resultadoReactivacion = await avanzarEstadoPedido_(p, 'en_revision');
+                botonReactivar.disabled = false;
+                if (!resultadoReactivacion.ok) {
+                    modalAvisoError.textContent = 'No se ha podido reactivar el pedido: ' + resultadoReactivacion.error;
+                    modalAvisoError.classList.add('activo');
+                    return;
+                }
+                pintarModal_(p);
             });
         }
     }

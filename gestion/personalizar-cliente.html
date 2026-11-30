@@ -43,18 +43,18 @@
     </div>
     <div class="navbar-om__usuario">
         <span class="insignia-rol" id="insigniaRol">…</span>
-        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;">Cerrar sesión</button>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
     </div>
 </nav>
 <div class="layout-panel">
     <aside class="panel-lateral">
         <div class="panel-lateral__titulo">Gestión</div>
         <a href="clientes.html" class="activo">Clientes</a>
-        <a href="alta-cliente.html">Dar de alta</a>
-        <a href="importar-clientes.html">Importar (CSV/XLSX)</a>
         <a href="pedidos.html">Pedidos</a>
+        <a href="calendario.html">Calendario</a>
         <a href="estadisticas.html">Estadísticas</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
+        <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
     </aside>
     <main class="panel-contenido">
         <div class="panel-tarjeta">
@@ -64,6 +64,18 @@
             <form id="formPersonalizar" style="display:none;">
                 <label for="descuento">Descuento general sobre el precio de mayor (%)</label>
                 <input id="descuento" type="number" min="0" max="100" step="0.5" value="0" style="max-width:160px;">
+
+                <label style="margin-top:18px; display:flex; align-items:center; gap:8px;"><input type="checkbox" id="verPrecios" style="width:auto; margin:0;" checked> Mostrar precios en el catálogo</label>
+                <p class="ayuda" style="margin:2px 0 0;">Si se desactiva, el cliente navega el catálogo sin ver ningún precio y sus pedidos se guardan como solicitud de presupuesto (sin importe) — tú confirmas el precio luego.</p>
+
+                <label style="margin-top:14px; display:flex; align-items:center; gap:8px;"><input type="checkbox" id="permitePedidosOnline" style="width:auto; margin:0;" checked> Permitir enviar pedidos online</label>
+                <p class="ayuda" style="margin:2px 0 0;">Si se desactiva, el cliente puede seguir mirando el catálogo y armando su pedido, pero no puede enviarlo — verá un aviso para que contacte contigo.</p>
+
+                <label for="pedidoMinimo" style="margin-top:14px;">Importe mínimo de pedido (€, con IVA — vacío = sin mínimo)</label>
+                <input id="pedidoMinimo" type="number" min="0" step="0.01" style="max-width:160px;">
+
+                <label for="condicionesParticulares" style="margin-top:14px;">Condiciones particulares (nota interna — el cliente nunca la ve)</label>
+                <textarea id="condicionesParticulares" rows="3" placeholder="Por ejemplo: pago a 60 días, entrega solo en horario de mañana…"></textarea>
 
                 <div id="bloqueAreaFamilia">
                 <label>Áreas visibles (vacío = todas)</label>
@@ -103,6 +115,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
 <script>
 const CATALOGO_URL_ = 'https://script.google.com/macros/s/AKfycbwqJOASK7XTqZ_XH2wt512Es5DlItsjIQn24JYGuuNMcuolzvi5P8L-m0N5Sf0oHzQ7/exec?accion=obtener_productos';
 
@@ -191,12 +204,19 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
 }
 
 (async function () {
+    window.aplicarCacheRolSidebar_();
     const resultado = await window.exigirRolAreaClientes_(
         ['comercial', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
-    if (resultado.perfil.rol === 'administrador') document.getElementById('enlaceUsuarios').style.display = 'block';
+    if (resultado.perfil.rol === 'administrador') {
+        document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
+        document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+    } else {
+        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'none'; });
+    }
+    window.iniciarNotificaciones_(window.obtenerClienteSupabase_(), resultado.sesion.user.id);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {
         await window.obtenerClienteSupabase_().auth.signOut();
@@ -220,7 +240,7 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
     const [{ data: fila, error }, respCatalogo] = await Promise.all([
         cliente
             .from('clientes')
-            .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, profiles!clientes_id_fkey(nombre, apellidos, email)')
+            .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, ver_precios, permite_pedidos_online, pedido_minimo_importe, condiciones_particulares, profiles!clientes_id_fkey(nombre, apellidos, email)')
             .eq('id', idCliente)
             .single(),
         fetch(CATALOGO_URL_, { cache: 'no-store' }).catch(function () { return null; }),
@@ -243,6 +263,10 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
     document.getElementById('titulo').textContent = 'Personalizar catálogo — ' + nombreCliente;
     ayuda.textContent = fila.profiles.email;
     document.getElementById('descuento').value = fila.descuento_pct || 0;
+    document.getElementById('verPrecios').checked = fila.ver_precios !== false;
+    document.getElementById('permitePedidosOnline').checked = fila.permite_pedidos_online !== false;
+    document.getElementById('pedidoMinimo').value = fila.pedido_minimo_importe !== null && fila.pedido_minimo_importe !== undefined ? fila.pedido_minimo_importe : '';
+    document.getElementById('condicionesParticulares').value = fila.condiciones_particulares || '';
 
     function familiasDisponibles_(areasElegidas) {
         const base = areasElegidas.length ? productosCatalogo.filter(function (p) { return areasElegidas.includes(p.area); }) : productosCatalogo;
@@ -334,6 +358,10 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
                 familias_visibles: selectorFamilias.obtenerSeleccion(),
                 productos_visibles: selectorProductos.obtenerSeleccion(),
                 modo_productos_visibles: selectModoProductos.value,
+                ver_precios: document.getElementById('verPrecios').checked,
+                permite_pedidos_online: document.getElementById('permitePedidosOnline').checked,
+                pedido_minimo_importe: document.getElementById('pedidoMinimo').value ? parseFloat(document.getElementById('pedidoMinimo').value) : null,
+                condiciones_particulares: document.getElementById('condicionesParticulares').value.trim() || null,
             })
             .eq('id', idCliente);
 

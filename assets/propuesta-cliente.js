@@ -16,7 +16,11 @@ window.obtenerOCrearBorradorPropuesta_ = async function () {
     const cliente = window.obtenerClienteSupabase_();
     const { data: sesion } = await cliente.auth.getSession();
     if (!sesion.session) return { error: 'Sesión no válida.' };
-    const clienteId = sesion.session.user.id;
+    // La empresa (clientes.id), no el usuario que ha iniciado sesión —
+    // así el "carrito" es el mismo para cualquier usuario de la misma
+    // empresa (Fase 15).
+    const clienteId = await window.obtenerMiClienteId_(cliente, sesion.session.user.id);
+    if (!clienteId) return { error: 'No se ha podido determinar tu cliente.' };
 
     const { data: existente, error: errorBusqueda } = await cliente
         .from('propuestas_pedido')
@@ -234,7 +238,7 @@ window.listarPropuestasCliente_ = async function () {
     const cliente = window.obtenerClienteSupabase_();
     const { data, error } = await cliente
         .from('propuestas_pedido')
-        .select('id, estado, notas, creado_en, actualizado_en, enviado_en, transportista, numero_seguimiento, propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)')
+        .select('id, estado, notas, creado_en, actualizado_en, enviado_en, transportista, numero_seguimiento, fecha_estimada_entrega, propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)')
         .order('creado_en', { ascending: false });
     if (error) return { error: error.message };
     return {

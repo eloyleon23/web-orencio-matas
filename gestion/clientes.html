@@ -17,27 +17,55 @@
     </div>
     <div class="navbar-om__usuario">
         <span class="insignia-rol" id="insigniaRol">…</span>
-        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;">Cerrar sesión</button>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
     </div>
 </nav>
 <div class="layout-panel">
     <aside class="panel-lateral">
         <div class="panel-lateral__titulo">Gestión</div>
         <a href="clientes.html" class="activo">Clientes</a>
-        <a href="alta-cliente.html">Dar de alta</a>
-        <a href="importar-clientes.html">Importar (CSV/XLSX)</a>
         <a href="pedidos.html">Pedidos</a>
+        <a href="calendario.html">Calendario</a>
         <a href="estadisticas.html">Estadísticas</a>
+        <a href="actividad.html">Actividad</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
+        <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
     </aside>
     <main class="panel-contenido">
         <div class="panel-tarjeta">
             <h1>Clientes</h1>
             <p class="ayuda" id="ayuda">Cargando…</p>
+            <div id="chipFiltroCliente" style="display:none;"></div>
 
             <div id="bloqueTabla" style="display:none;">
                 <div class="tabla-herramientas">
-                    <input type="search" id="filtroClientes" placeholder="Buscar por nombre, email, empresa, dirección, CRM…" autocomplete="off">
+                    <input type="search" id="filtroClientes" placeholder="Buscar por nombre, email, empresa, dirección, CRM…" autocomplete="off" style="flex:1 1 100%;">
+                </div>
+                <div class="tabla-herramientas tabla-herramientas--acciones">
+                    <button type="button" class="boton-recargar-tabla" id="botonRecargarClientes" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
+                    <button type="button" class="boton-secundario" id="botonImportarClientes" style="width:auto;">Importar (CSV/XLSX)</button>
+                    <button type="button" class="boton-principal" id="botonNuevoCliente" style="width:auto;">+ Nuevo cliente</button>
+                </div>
+
+                <div id="tablaClientes" class="tabla-scroll tabla-adaptativa">
+                <table>
+                    <thead><tr>
+                        <th></th>
+                        <th data-campo="nombre">Nombre <span class="icono-orden">▾</span></th>
+                        <th data-campo="email">Email <span class="icono-orden">▾</span></th>
+                        <th data-campo="empresa">Empresa <span class="icono-orden">▾</span></th>
+                        <th data-campo="direccion">Dirección <span class="icono-orden">▾</span></th>
+                        <th data-campo="crm">CRM <span class="icono-orden">▾</span></th>
+                        <th data-campo="comercialNombre">Comercial <span class="icono-orden">▾</span></th>
+                        <th data-campo="ultimo_acceso">Último acceso <span class="icono-orden">▾</span></th>
+                        <th data-campo="estado">Estado <span class="icono-orden">▾</span></th>
+                    </tr></thead>
+                    <tbody id="cuerpoTabla"></tbody>
+                </table>
+                </div>
+
+                <div class="paginacion" id="paginacion">
+                    <span id="paginacionResumen"></span>
                     <div class="tabla-herramientas__tamano">
                         <label for="tamanoPagina" style="margin:0;">Por página</label>
                         <select id="tamanoPagina">
@@ -47,31 +75,11 @@
                             <option value="100">100</option>
                         </select>
                     </div>
-                </div>
-
-                <div id="tablaClientes" class="tabla-scroll tabla-adaptativa">
-                <table>
-                    <thead><tr>
-                        <th data-campo="nombre">Nombre <span class="icono-orden">▾</span></th>
-                        <th data-campo="email">Email <span class="icono-orden">▾</span></th>
-                        <th data-campo="empresa">Empresa <span class="icono-orden">▾</span></th>
-                        <th data-campo="direccion">Dirección <span class="icono-orden">▾</span></th>
-                        <th data-campo="crm">CRM <span class="icono-orden">▾</span></th>
-                        <th data-campo="ultimo_acceso">Último acceso <span class="icono-orden">▾</span></th>
-                        <th data-campo="estado">Estado <span class="icono-orden">▾</span></th>
-                        <th></th>
-                    </tr></thead>
-                    <tbody id="cuerpoTabla"></tbody>
-                </table>
-                </div>
-
-                <div class="paginacion" id="paginacion">
-                    <span id="paginacionResumen"></span>
                     <div class="paginacion__botones">
                         <button type="button" id="botonPaginaPrimera" title="Primera página">«</button>
-                        <button type="button" id="botonPaginaAnterior" title="Página anterior">‹ Anterior</button>
+                        <button type="button" id="botonPaginaAnterior" title="Página anterior" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
                         <span id="paginacionTexto"></span>
-                        <button type="button" id="botonPaginaSiguiente" title="Página siguiente">Siguiente ›</button>
+                        <button type="button" id="botonPaginaSiguiente" title="Página siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
                         <button type="button" id="botonPaginaUltima" title="Última página">»</button>
                     </div>
                 </div>
@@ -82,45 +90,164 @@
     </main>
 </div>
 
+<!-- Modal "Editar cliente" — mismo patrón que .modal-usuario en
+     usuarios.html (overlay + tarjeta con un formulario dentro). -->
+<style>
+    .modal-editar-cliente-overlay {
+        display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+        align-items: center; justify-content: center; z-index: 200; padding: 16px;
+    }
+    .modal-editar-cliente-overlay.activo { display: flex; }
+    .modal-editar-cliente {
+        background: var(--white); border-radius: var(--radius); max-width: 480px; width: 100%;
+        max-height: 85vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
+    }
+    .modal-editar-cliente__cerrar-x {
+        position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%;
+        border: none; background: var(--light); color: var(--muted); font-size: 1.15rem; cursor: pointer;
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .modal-editar-cliente__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
+    .modal-editar-cliente h2 { margin: 0 0 14px; padding-right: 30px; }
+    .modal-editar-cliente__acciones { margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px; }
+    .modal-editar-cliente__acciones button { width: auto; margin: 0; }
+</style>
+<div class="modal-editar-cliente-overlay" id="modalEditarClienteOverlay">
+    <div class="modal-editar-cliente" id="modalEditarClienteContenido"></div>
+</div>
+
+<!-- Modal "Nuevo cliente" — antes era la página aparte
+     "alta-cliente.html"; mismo formulario y misma Edge Function
+     (alta-cliente), ahora como modal sobre la propia tabla. Reutiliza
+     las clases .modal-editar-cliente* de arriba (mismo estilo de
+     tarjeta, nada específico de "editar" en su CSS). -->
+<div class="modal-editar-cliente-overlay" id="modalNuevoClienteOverlay">
+    <div class="modal-editar-cliente" id="modalNuevoClienteContenido"></div>
+</div>
+
+<!-- Modal "Importar clientes" — antes era la página aparte
+     "importar-clientes.html"; mismo CSV/XLSX, misma Edge Function
+     (importar-clientes), ahora como modal sobre la propia tabla.
+     Overlay reutilizado, pero con su propia clase de tarjeta (más
+     ancha, para la vista previa/resultados en tabla). -->
+<style>
+    .modal-importar-clientes { max-width: 720px; }
+    .modal-importar-clientes .estado-creado { color: var(--ok); font-weight: 700; }
+    .modal-importar-clientes .estado-actualizado { color: var(--blue); font-weight: 700; }
+    .modal-importar-clientes .estado-error { color: var(--danger); font-weight: 700; }
+    .modal-importar-clientes .zona-archivo {
+        border: 2px dashed var(--border); border-radius: 10px;
+        padding: 24px; text-align: center; color: var(--muted);
+        margin: 10px 0 20px;
+    }
+</style>
+<div class="modal-editar-cliente-overlay" id="modalImportarClientesOverlay">
+    <div class="modal-editar-cliente modal-importar-clientes" id="modalImportarClientesContenido"></div>
+</div>
+
+<div class="modal-editar-cliente-overlay" id="modalUsuariosClienteOverlay">
+    <div class="modal-editar-cliente" id="modalUsuariosClienteContenido"></div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="../assets/entorno.js"></script>
 <script src="../assets/supabase-client.js"></script>
+<script src="../assets/notificaciones.js"></script>
+<script src="../assets/chat.js"></script>
 <script>
 (async function () {
+    window.aplicarCacheRolSidebar_();
     const resultado = await window.exigirRolAreaClientes_(
         ['comercial', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
-    if (resultado.perfil.rol === 'administrador') document.getElementById('enlaceUsuarios').style.display = 'block';
+    if (resultado.perfil.rol === 'administrador') {
+        document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
+        document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+    } else {
+        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'none'; });
+    }
 
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');
     const avisoError = document.getElementById('avisoError');
+    const notificaciones = await window.iniciarNotificaciones_(cliente, resultado.sesion.user.id);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {
         await cliente.auth.signOut();
         window.location.href = '../index.html';
     });
 
-    const { data: clientesBrutos, error } = await cliente
-        .from('clientes')
-        // "clientes" tiene DOS referencias a "profiles" (id y
-        // comercial_id) — hay que decirle a PostgREST cuál de las dos
-        // seguir aquí (la del propio cliente, no la del comercial).
-        .select('id, crm_id, empresa, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email)')
-        .order('created_at', { ascending: false });
+    // Trae clientes + pedidos pendientes (para el criterio de orden
+    // "pendientes primero") y arma la lista de objetos que usan el
+    // filtrado/orden/pintado — en una función aparte para poder
+    // repetir exactamente la misma carga desde el botón "Recargar".
+    async function obtenerClientesPreparados_() {
+        const [{ data: clientesBrutos, error }, { data: pedidosPendientesBrutos, error: errorPedidos }] = await Promise.all([
+            cliente
+                .from('clientes')
+                // "clientes" tiene DOS referencias a "profiles" (id y
+                // comercial_id) — hay que decirle a PostgREST cuál de las dos
+                // seguir aquí (la del propio cliente, no la del comercial).
+                .select('id, crm_id, empresa, telefono, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, comercial_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)')
+                .order('created_at', { ascending: false }),
+            // Pedidos en curso (ni borrador ni ya entregados) de todos los
+            // clientes — solo para calcular, por cliente, el más antiguo sin
+            // servir y así poder ordenar la tabla con ese criterio.
+            cliente
+                .from('propuestas_pedido')
+                .select('cliente_id, enviado_en, creado_en')
+                .in('estado', ['recibida', 'en_preparacion', 'lista_para_enviar', 'en_reparto']),
+        ]);
 
-    if (error) {
-        ayuda.textContent = '';
-        avisoError.textContent = 'No se ha podido cargar el listado: ' + error.message;
-        avisoError.classList.add('activo');
-        return;
-    }
+        if (error) return { ok: false, error: error.message };
 
-    if (!clientesBrutos || clientesBrutos.length === 0) {
-        ayuda.textContent = 'Todavía no hay clientes. Puedes dar de alta el primero desde el menú de la izquierda.';
-        return;
+        // Si falla esta segunda consulta no se bloquea la pantalla — la
+        // tabla simplemente se queda con el orden de antes (por fecha de
+        // alta), sin el criterio de "pendientes primero".
+        const fechaPendienteMasAntiguaPorCliente_ = {};
+        if (!errorPedidos && pedidosPendientesBrutos) {
+            pedidosPendientesBrutos.forEach(function (p) {
+                const fecha = new Date(p.enviado_en || p.creado_en).getTime();
+                const actual = fechaPendienteMasAntiguaPorCliente_[p.cliente_id];
+                if (actual === undefined || fecha < actual) fechaPendienteMasAntiguaPorCliente_[p.cliente_id] = fecha;
+            });
+        }
+
+        const datos = (clientesBrutos || []).map(function (c, indiceOriginal) {
+            const fechaPendienteMasAntigua = fechaPendienteMasAntiguaPorCliente_[c.id];
+            const item = {
+                id: c.id,
+                nombre: [c.profiles.nombre, c.profiles.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
+                // Campos en bruto (sin combinar) — para el formulario de
+                // "Editar", que necesita cada uno por separado.
+                nombrePerfil: c.profiles.nombre || '',
+                apellidosPerfil: c.profiles.apellidos || '',
+                telefono: c.telefono || '',
+                direccionCalle: c.direccion_calle || '',
+                direccionCp: c.direccion_cp || '',
+                direccionPoblacion: c.direccion_poblacion || '',
+                email: c.profiles.email || '',
+                empresa: c.empresa || '',
+                direccion: direccionTexto_(c),
+                crm: c.crm_id || '',
+                comercialId: c.comercial_id || '',
+                comercialNombre: c.comercial ? [c.comercial.nombre, c.comercial.apellidos].filter(Boolean).join(' ') : '',
+                activo: c.activo !== false,
+                ultimo_acceso: c.ultimo_acceso ? new Date(c.ultimo_acceso).getTime() : -1,
+                ultimoAccesoTexto: formatearUltimoAcceso_(c.ultimo_acceso),
+                tienePendiente: fechaPendienteMasAntigua !== undefined,
+                fechaPendienteMasAntigua: fechaPendienteMasAntigua,
+                indiceOriginal: indiceOriginal,
+            };
+            item.textoBusqueda = construirTextoBusqueda_(item);
+            return item;
+        });
+        return { ok: true, datos: datos };
     }
 
     function formatearUltimoAcceso_(valor) {
@@ -140,26 +267,41 @@
     // se repiten en cada tecla del buscador, no tienen que rehacer
     // estos cálculos (join de nombre, formateo de fecha…) cada vez.
     function construirTextoBusqueda_(c) {
-        return [c.nombre, c.email, c.empresa, c.direccion, c.crm, c.activo ? 'activo' : 'desactivado bloqueado', c.ultimoAccesoTexto]
+        return [c.nombre, c.email, c.empresa, c.direccion, c.crm, c.comercialNombre, c.activo ? 'activo' : 'desactivado bloqueado', c.ultimoAccesoTexto]
             .join(' ').toLowerCase();
     }
 
-    const clientesPreparados_ = clientesBrutos.map(function (c, indiceOriginal) {
-        const datos = {
-            id: c.id,
-            nombre: [c.profiles.nombre, c.profiles.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
-            email: c.profiles.email || '',
-            empresa: c.empresa || '',
-            direccion: direccionTexto_(c),
-            crm: c.crm_id || '',
-            activo: c.activo !== false,
-            ultimo_acceso: c.ultimo_acceso ? new Date(c.ultimo_acceso).getTime() : -1,
-            ultimoAccesoTexto: formatearUltimoAcceso_(c.ultimo_acceso),
-            indiceOriginal: indiceOriginal,
-        };
-        datos.textoBusqueda = construirTextoBusqueda_(datos);
-        return datos;
-    });
+    // Lista de comerciales disponibles para el selector de "Comercial
+    // asignado" del modal de edición — solo oficina/administrador
+    // pueden reasignarlo (la propia Edge Function "editar-cliente" lo
+    // ignora si lo manda cualquier otro rol), así que a un comercial no
+    // le hace falta esta lista.
+    let comercialesDisponibles_ = [];
+    if (['oficina', 'administrador'].includes(resultado.perfil.rol)) {
+        const { data: comercialesBrutos } = await cliente.from('profiles').select('id, nombre, apellidos').eq('rol', 'comercial').order('nombre');
+        comercialesDisponibles_ = (comercialesBrutos || []).map(function (p) {
+            return { id: p.id, nombre: [p.nombre, p.apellidos].filter(Boolean).join(' ') || '(sin nombre)' };
+        });
+    }
+
+    // Filtro exacto por cliente concreto (llegado desde el enlace "Ver
+    // cliente" de una notificación) — ?cliente=<id>. Distinto del
+    // buscador de texto libre: este nunca cambia por lo que teclee el
+    // usuario, solo con el botón de quitar filtro del chip.
+    let filtroClienteId_ = new URLSearchParams(window.location.search).get('cliente') || '';
+
+    const cargaInicial_ = await obtenerClientesPreparados_();
+    if (!cargaInicial_.ok) {
+        ayuda.textContent = '';
+        avisoError.textContent = 'No se ha podido cargar el listado: ' + cargaInicial_.error;
+        avisoError.classList.add('activo');
+        return;
+    }
+    if (!cargaInicial_.datos.length) {
+        ayuda.textContent = 'Todavía no hay clientes. Puedes dar de alta el primero con el botón "+ Nuevo cliente".';
+        return;
+    }
+    const clientesPreparados_ = cargaInicial_.datos;
 
     let filtroTexto_ = '';
     let ordenCampo_ = null;
@@ -168,6 +310,11 @@
     let tamanoPagina_ = 25;
 
     const cuerpo = document.getElementById('cuerpoTabla');
+    document.addEventListener('click', function (ev) {
+        if (!ev.target.closest('.celda-menu-fila') && !ev.target.closest('.menu-fila-panel')) {
+            window.cerrarMenusFilaAbiertos_();
+        }
+    });
     const filtroInput = document.getElementById('filtroClientes');
     const tamanoSelect = document.getElementById('tamanoPagina');
     const paginacionResumen = document.getElementById('paginacionResumen');
@@ -180,23 +327,31 @@
     function pintarFilaCliente_(c) {
         const fila = document.createElement('tr');
         fila.dataset.id = c.id;
+        if (notificaciones.clientesSinLeer.has(c.id)) fila.classList.add('fila-con-aviso');
         fila.innerHTML =
-            '<td>' + c.nombre + '</td>' +
+            '<td class="celda-menu-fila">' +
+                '<button type="button" class="menu-fila-boton" data-panel-id="menu-panel-' + c.id + '" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
+                '<div class="menu-fila-panel" id="menu-panel-' + c.id + '">' +
+                    '<button class="boton-fila boton-editar-cliente" data-id="' + c.id + '">Editar</button>' +
+                    '<a class="boton-fila" style="text-decoration:none;" href="personalizar-cliente.html?id=' + c.id + '">Personalizar</a>' +
+                    '<a class="boton-fila" style="text-decoration:none;" href="pedidos.html?cliente=' + c.id + '">Ver pedidos</a>' +
+                    '<button class="boton-fila boton-chat" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">Ver conversación</button>' +
+                    '<button class="boton-fila boton-usuarios-cliente" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">Usuarios de acceso</button>' +
+                    '<button class="boton-fila" data-id="' + c.id + '">Simular</button>' +
+                    '<button class="boton-fila boton-reset" data-id="' + c.id + '" data-email="' + c.email + '">Restablecer contraseña</button>' +
+                    '<button class="boton-fila boton-estado' + (c.activo ? ' boton-peligro' : '') + '" data-id="' + c.id + '" data-activo="' + c.activo + '">' + (c.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
+                '</div>' +
+            '</td>' +
+            '<td>' + c.nombre + (notificaciones.clientesSinLeer.has(c.id) ? '<span class="insignia-sin-leer" title="Tiene un aviso sin leer"></span>' : '') + '</td>' +
             '<td>' + c.email + '</td>' +
             '<td>' + (c.empresa || '—') + '</td>' +
             '<td>' + (c.direccion || '—') + '</td>' +
             '<td>' + (c.crm || '—') + '</td>' +
+            '<td>' + (c.comercialNombre || '—') + '</td>' +
             '<td>' + c.ultimoAccesoTexto + '</td>' +
             '<td><span class="insignia-estado" style="font-size:0.75rem; font-weight:700; padding:3px 9px; border-radius:999px; ' +
                 (c.activo ? 'color:var(--ok); background:var(--ok-soft);' : 'color:var(--danger); background:var(--danger-soft);') +
-                '">' + (c.activo ? 'Activo' : 'Desactivado') + '</span></td>' +
-            '<td style="white-space:nowrap;">' +
-            '<a class="boton-fila" style="text-decoration:none; display:inline-block; margin-right:6px;" href="personalizar-cliente.html?id=' + c.id + '">Personalizar</a>' +
-            '<a class="boton-fila" style="text-decoration:none; display:inline-block; margin-right:6px;" href="pedidos.html?cliente=' + c.id + '">Ver pedidos</a>' +
-            '<button class="boton-fila" data-id="' + c.id + '" style="margin-right:6px;">Simular</button>' +
-            '<button class="boton-fila boton-reset" data-id="' + c.id + '" data-email="' + c.email + '" style="margin-right:6px;">Restablecer contraseña</button>' +
-            '<button class="boton-fila boton-estado' + (c.activo ? ' boton-peligro' : '') + '" data-id="' + c.id + '" data-activo="' + c.activo + '">' + (c.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
-            '</td>';
+                '">' + (c.activo ? 'Activo' : 'Desactivado') + '</span></td>';
         return fila;
     }
 
@@ -210,8 +365,24 @@
         return String(a[campo] || '').localeCompare(String(b[campo] || ''), 'es', { sensitivity: 'base' });
     }
 
+    // Orden por defecto (sin columna elegida a mano): primero los
+    // clientes con algún pedido pendiente (en curso, ni borrador ni
+    // entregado), y entre ellos el que tenga el pedido sin servir más
+    // antiguo primero — son los que más urgen. El resto, sin pedidos
+    // pendientes, mantiene el orden original (alta más reciente primero).
+    function compararDefecto_(a, b) {
+        const aPend = a.tienePendiente ? 1 : 0;
+        const bPend = b.tienePendiente ? 1 : 0;
+        if (aPend !== bPend) return bPend - aPend;
+        if (a.tienePendiente) return a.fechaPendienteMasAntigua - b.fechaPendienteMasAntigua;
+        return a.indiceOriginal - b.indiceOriginal;
+    }
+
     function listaFiltradaYOrdenada_() {
         let lista = clientesPreparados_;
+        if (filtroClienteId_) {
+            lista = lista.filter(function (c) { return c.id === filtroClienteId_; });
+        }
         if (filtroTexto_) {
             lista = lista.filter(function (c) { return c.textoBusqueda.includes(filtroTexto_); });
         }
@@ -220,9 +391,7 @@
                 const resultado = comparar_(a, b, ordenCampo_);
                 if (resultado !== 0) return ordenAsc_ ? resultado : -resultado;
             }
-            // Sin orden elegido (o empate): se respeta el orden original
-            // de carga (más reciente primero).
-            return a.indiceOriginal - b.indiceOriginal;
+            return compararDefecto_(a, b);
         });
         return lista;
     }
@@ -236,6 +405,7 @@
     }
 
     function repintar_() {
+        window.cerrarMenusFilaAbiertos_();
         const filtrada = listaFiltradaYOrdenada_();
         const total = filtrada.length;
         const totalPaginas = Math.max(1, Math.ceil(total / tamanoPagina_));
@@ -264,8 +434,594 @@
         actualizarCabecerasOrden_();
     }
 
+    const chipFiltroCliente = document.getElementById('chipFiltroCliente');
+    function escaparChip_(s) { return String(s || '').replace(/</g, '&lt;'); }
+
+    // Modal "Editar cliente" — nombre/apellidos, empresa, teléfono, CRM
+    // y dirección. Email e id nunca se muestran editables: el email es
+    // el que identifica la cuenta y no se puede cambiar desde aquí, y
+    // el id no tiene sentido tocarlo. Pasa por la Edge Function
+    // editar-cliente (no una actualización directa) porque
+    // nombre/apellidos viven en "profiles", donde la RLS solo deja
+    // escribir a un administrador — así también puede hacerlo un
+    // comercial u oficina sobre sus propios clientes.
+    const overlayEditar = document.getElementById('modalEditarClienteOverlay');
+    const contenidoEditar = document.getElementById('modalEditarClienteContenido');
+    function cerrarModalEditarCliente_() { overlayEditar.classList.remove('activo'); }
+    overlayEditar.addEventListener('click', function (ev) { if (ev.target === overlayEditar) cerrarModalEditarCliente_(); });
+
+    function abrirModalEditarCliente_(c) {
+        contenidoEditar.innerHTML =
+            '<button type="button" class="modal-editar-cliente__cerrar-x" id="cerrarEditarCliente" aria-label="Cerrar">✕</button>' +
+            '<h2>Editar cliente</h2>' +
+            '<form id="formEditarCliente">' +
+                '<label for="editarClienteNombre">Nombre</label>' +
+                '<input id="editarClienteNombre" type="text" value="' + escaparChip_(c.nombrePerfil) + '" required>' +
+                '<label for="editarClienteApellidos">Apellidos</label>' +
+                '<input id="editarClienteApellidos" type="text" value="' + escaparChip_(c.apellidosPerfil) + '" required>' +
+                '<label>Email</label>' +
+                '<input type="email" value="' + escaparChip_(c.email) + '" disabled>' +
+                '<label for="editarClienteEmpresa">Empresa</label>' +
+                '<input id="editarClienteEmpresa" type="text" value="' + escaparChip_(c.empresa) + '">' +
+                '<label for="editarClienteTelefono">Teléfono</label>' +
+                '<input id="editarClienteTelefono" type="tel" value="' + escaparChip_(c.telefono) + '">' +
+                '<label for="editarClienteCrm">ID en el CRM</label>' +
+                '<input id="editarClienteCrm" type="text" value="' + escaparChip_(c.crm) + '">' +
+                (comercialesDisponibles_.length
+                    ? '<label for="editarClienteComercial">Comercial asignado</label>' +
+                      '<select id="editarClienteComercial">' +
+                          comercialesDisponibles_.map(function (com) {
+                              return '<option value="' + com.id + '"' + (com.id === c.comercialId ? ' selected' : '') + '>' + escaparChip_(com.nombre) + '</option>';
+                          }).join('') +
+                      '</select>'
+                    : (c.comercialNombre ? '<label>Comercial asignado</label><input type="text" value="' + escaparChip_(c.comercialNombre) + '" disabled>' : '')) +
+                '<label for="editarClienteCalle">Dirección — calle</label>' +
+                '<input id="editarClienteCalle" type="text" value="' + escaparChip_(c.direccionCalle) + '">' +
+                '<label for="editarClienteCp">Código postal</label>' +
+                '<input id="editarClienteCp" type="text" value="' + escaparChip_(c.direccionCp) + '">' +
+                '<label for="editarClientePoblacion">Población</label>' +
+                '<input id="editarClientePoblacion" type="text" value="' + escaparChip_(c.direccionPoblacion) + '">' +
+                '<div class="aviso aviso--error" id="modalEditarClienteAvisoError"></div>' +
+                '<div class="modal-editar-cliente__acciones">' +
+                    '<button type="button" class="boton-secundario" id="cancelarEditarCliente">Cancelar</button>' +
+                    '<button type="submit" class="boton-principal">Guardar cambios</button>' +
+                '</div>' +
+            '</form>';
+        overlayEditar.classList.add('activo');
+
+        document.getElementById('cerrarEditarCliente').addEventListener('click', cerrarModalEditarCliente_);
+        document.getElementById('cancelarEditarCliente').addEventListener('click', cerrarModalEditarCliente_);
+
+        document.getElementById('formEditarCliente').addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const avisoModalError = document.getElementById('modalEditarClienteAvisoError');
+            avisoModalError.classList.remove('activo');
+
+            const cuerpoPeticion = {
+                cliente_id: c.id,
+                nombre: document.getElementById('editarClienteNombre').value.trim(),
+                apellidos: document.getElementById('editarClienteApellidos').value.trim(),
+                empresa: document.getElementById('editarClienteEmpresa').value.trim(),
+                telefono: document.getElementById('editarClienteTelefono').value.trim(),
+                crm_id: document.getElementById('editarClienteCrm').value.trim(),
+                direccion_calle: document.getElementById('editarClienteCalle').value.trim(),
+                direccion_cp: document.getElementById('editarClienteCp').value.trim(),
+                comercial_id: document.getElementById('editarClienteComercial') ? document.getElementById('editarClienteComercial').value : undefined,
+                direccion_poblacion: document.getElementById('editarClientePoblacion').value.trim(),
+            };
+
+            const botonGuardar = ev.submitter;
+            botonGuardar.disabled = true;
+            const textoOriginal = botonGuardar.textContent;
+            botonGuardar.textContent = 'Guardando…';
+
+            try {
+                const resp = await fetch(window.SUPABASE_URL + '/functions/v1/editar-cliente', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                    body: JSON.stringify(cuerpoPeticion),
+                });
+                const json = await resp.json();
+                botonGuardar.disabled = false;
+                botonGuardar.textContent = textoOriginal;
+
+                if (!resp.ok) {
+                    avisoModalError.textContent = json.error || 'No se ha podido guardar los cambios.';
+                    avisoModalError.classList.add('activo');
+                    return;
+                }
+            } catch (e) {
+                botonGuardar.disabled = false;
+                botonGuardar.textContent = textoOriginal;
+                avisoModalError.textContent = 'Error de red al guardar los cambios.';
+                avisoModalError.classList.add('activo');
+                return;
+            }
+
+            // Refleja los cambios en la fila sin tener que recargar toda
+            // la tabla desde Supabase.
+            c.nombrePerfil = cuerpoPeticion.nombre;
+            c.apellidosPerfil = cuerpoPeticion.apellidos;
+            c.nombre = [cuerpoPeticion.nombre, cuerpoPeticion.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
+            c.empresa = cuerpoPeticion.empresa;
+            c.telefono = cuerpoPeticion.telefono;
+            c.crm = cuerpoPeticion.crm_id;
+            c.direccionCalle = cuerpoPeticion.direccion_calle;
+            c.direccionCp = cuerpoPeticion.direccion_cp;
+            c.direccionPoblacion = cuerpoPeticion.direccion_poblacion;
+            c.direccion = [cuerpoPeticion.direccion_calle, [cuerpoPeticion.direccion_cp, cuerpoPeticion.direccion_poblacion].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+            if (cuerpoPeticion.comercial_id) {
+                c.comercialId = cuerpoPeticion.comercial_id;
+                const comercialElegido = comercialesDisponibles_.find(function (com) { return com.id === cuerpoPeticion.comercial_id; });
+                if (comercialElegido) c.comercialNombre = comercialElegido.nombre;
+            }
+            c.textoBusqueda = construirTextoBusqueda_(c);
+            cerrarModalEditarCliente_();
+            repintar_();
+        });
+    }
+
+    // Modal "Nuevo cliente" — antes "alta-cliente.html" aparte, ahora
+    // aquí mismo sobre la tabla. Mismos campos y misma Edge Function
+    // (alta-cliente) que tenía la página; comprueba que no exista ya
+    // una cuenta con ese email y envía el correo de Supabase para
+    // fijar contraseña.
+    const overlayNuevo = document.getElementById('modalNuevoClienteOverlay');
+    const contenidoNuevo = document.getElementById('modalNuevoClienteContenido');
+    function cerrarModalNuevoCliente_() { overlayNuevo.classList.remove('activo'); }
+    overlayNuevo.addEventListener('click', function (ev) { if (ev.target === overlayNuevo) cerrarModalNuevoCliente_(); });
+
+    function abrirModalNuevoCliente_() {
+        contenidoNuevo.innerHTML =
+            '<button type="button" class="modal-editar-cliente__cerrar-x" id="cerrarNuevoCliente" aria-label="Cerrar">✕</button>' +
+            '<h2>Nuevo cliente</h2>' +
+            '<p class="ayuda" style="margin-top:-8px;">Se comprueba que no exista ya una cuenta con ese email. El cliente recibe un correo para fijar su contraseña — el ID de CRM puede quedar vacío si todavía no está informado.</p>' +
+            '<form id="formNuevoCliente">' +
+                '<label for="nuevoClienteNombre">Nombre *</label>' +
+                '<input id="nuevoClienteNombre" type="text" required>' +
+                '<label for="nuevoClienteApellidos">Apellidos *</label>' +
+                '<input id="nuevoClienteApellidos" type="text" required>' +
+                '<label for="nuevoClienteEmail">Email *</label>' +
+                '<input id="nuevoClienteEmail" type="email" required>' +
+                '<label for="nuevoClienteEmpresa">Empresa</label>' +
+                '<input id="nuevoClienteEmpresa" type="text">' +
+                '<label for="nuevoClienteTelefono">Teléfono</label>' +
+                '<input id="nuevoClienteTelefono" type="tel">' +
+                '<label for="nuevoClienteCrm">ID en el CRM (opcional)</label>' +
+                '<input id="nuevoClienteCrm" type="text">' +
+                '<label for="nuevoClienteCalle">Dirección — calle</label>' +
+                '<input id="nuevoClienteCalle" type="text">' +
+                '<label for="nuevoClienteCp">Código postal</label>' +
+                '<input id="nuevoClienteCp" type="text">' +
+                '<label for="nuevoClientePoblacion">Población</label>' +
+                '<input id="nuevoClientePoblacion" type="text">' +
+                '<div class="aviso aviso--error" id="modalNuevoClienteAvisoError"></div>' +
+                '<div class="modal-editar-cliente__acciones">' +
+                    '<button type="button" class="boton-secundario" id="cancelarNuevoCliente">Cancelar</button>' +
+                    '<button type="submit" class="boton-principal" id="botonCrearCliente">Dar de alta</button>' +
+                '</div>' +
+            '</form>';
+        overlayNuevo.classList.add('activo');
+
+        document.getElementById('cerrarNuevoCliente').addEventListener('click', cerrarModalNuevoCliente_);
+        document.getElementById('cancelarNuevoCliente').addEventListener('click', cerrarModalNuevoCliente_);
+
+        document.getElementById('formNuevoCliente').addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const avisoModalError = document.getElementById('modalNuevoClienteAvisoError');
+            avisoModalError.classList.remove('activo');
+
+            const cuerpoPeticion = {
+                nombre: document.getElementById('nuevoClienteNombre').value.trim(),
+                apellidos: document.getElementById('nuevoClienteApellidos').value.trim(),
+                email: document.getElementById('nuevoClienteEmail').value.trim(),
+                empresa: document.getElementById('nuevoClienteEmpresa').value.trim() || null,
+                telefono: document.getElementById('nuevoClienteTelefono').value.trim() || null,
+                crm_id: document.getElementById('nuevoClienteCrm').value.trim() || null,
+                direccion_calle: document.getElementById('nuevoClienteCalle').value.trim() || null,
+                direccion_cp: document.getElementById('nuevoClienteCp').value.trim() || null,
+                direccion_poblacion: document.getElementById('nuevoClientePoblacion').value.trim() || null,
+                redirect_to: new URL('../establecer-contrasena.html', window.location.href).href,
+            };
+
+            const boton = document.getElementById('botonCrearCliente');
+            boton.disabled = true;
+            const textoOriginal = boton.textContent;
+            boton.innerHTML = '<span class="cargando-spinner"></span>Creando…';
+
+            try {
+                const resp = await fetch(window.SUPABASE_URL + '/functions/v1/alta-cliente', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                    body: JSON.stringify(cuerpoPeticion),
+                });
+                const json = await resp.json();
+                boton.disabled = false;
+                boton.textContent = textoOriginal;
+
+                if (!resp.ok) {
+                    avisoModalError.textContent = json.error || 'No se ha podido dar de alta al cliente.';
+                    avisoModalError.classList.add('activo');
+                    return;
+                }
+
+                cerrarModalNuevoCliente_();
+                avisoError.classList.remove('activo');
+                ayuda.textContent = 'Cliente creado. Se le ha enviado un correo para fijar su contraseña.';
+
+                const nuevo = {
+                    id: json.id,
+                    nombre: [cuerpoPeticion.nombre, cuerpoPeticion.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
+                    nombrePerfil: cuerpoPeticion.nombre, apellidosPerfil: cuerpoPeticion.apellidos,
+                    telefono: cuerpoPeticion.telefono || '',
+                    direccionCalle: cuerpoPeticion.direccion_calle || '', direccionCp: cuerpoPeticion.direccion_cp || '',
+                    direccionPoblacion: cuerpoPeticion.direccion_poblacion || '',
+                    email: cuerpoPeticion.email.toLowerCase(), empresa: cuerpoPeticion.empresa || '',
+                    direccion: direccionTexto_({ direccion_calle: cuerpoPeticion.direccion_calle, direccion_cp: cuerpoPeticion.direccion_cp, direccion_poblacion: cuerpoPeticion.direccion_poblacion }),
+                    crm: cuerpoPeticion.crm_id || '', activo: true,
+                    ultimo_acceso: -1, ultimoAccesoTexto: 'Nunca',
+                    tienePendiente: false, fechaPendienteMasAntigua: undefined,
+                    indiceOriginal: -1,
+                };
+                nuevo.textoBusqueda = construirTextoBusqueda_(nuevo);
+                clientesPreparados_.unshift(nuevo);
+                clientesPreparados_.forEach(function (c) { if (c !== nuevo) c.indiceOriginal++; });
+                paginaActual_ = 1;
+                repintar_();
+            } catch (e) {
+                boton.disabled = false;
+                boton.textContent = textoOriginal;
+                avisoModalError.textContent = 'Error de red al dar de alta al cliente.';
+                avisoModalError.classList.add('activo');
+            }
+        });
+    }
+
+    document.getElementById('botonNuevoCliente').addEventListener('click', abrirModalNuevoCliente_);
+
+    document.getElementById('botonRecargarClientes').addEventListener('click', async function () {
+        const boton = this;
+        boton.disabled = true;
+        boton.classList.add('boton-recargar-tabla--girando');
+        const recarga = await obtenerClientesPreparados_();
+        boton.disabled = false;
+        boton.classList.remove('boton-recargar-tabla--girando');
+        if (!recarga.ok) {
+            avisoError.textContent = 'No se ha podido recargar el listado: ' + recarga.error;
+            avisoError.classList.add('activo');
+            return;
+        }
+        avisoError.classList.remove('activo');
+        clientesPreparados_.length = 0;
+        Array.prototype.push.apply(clientesPreparados_, recarga.datos);
+        pintarChipCliente_();
+        repintar_();
+    });
+
+    // Modal "Importar clientes" — antes "importar-clientes.html" aparte,
+    // ahora aquí mismo sobre la tabla. Mismo CSV/XLSX, misma Edge
+    // Function (importar-clientes) que tenía la página.
+    const overlayImportar = document.getElementById('modalImportarClientesOverlay');
+    const contenidoImportar = document.getElementById('modalImportarClientesContenido');
+    function cerrarModalImportarClientes_() { overlayImportar.classList.remove('activo'); }
+    overlayImportar.addEventListener('click', function (ev) { if (ev.target === overlayImportar) cerrarModalImportarClientes_(); });
+
+    const COLUMNAS_PLANTILLA_IMPORTAR_ = ['nombre', 'apellidos', 'email', 'empresa', 'telefono', 'crm_id', 'direccion_calle', 'direccion_cp', 'direccion_poblacion'];
+
+    function abrirModalImportarClientes_() {
+        let filasValidasImportar_ = [];
+        contenidoImportar.innerHTML =
+            '<button type="button" class="modal-editar-cliente__cerrar-x" id="cerrarImportarClientes" aria-label="Cerrar">✕</button>' +
+            '<h2>Importar clientes desde CSV o Excel</h2>' +
+            '<p class="ayuda" style="margin-top:-8px;">' +
+                'El archivo (<code>.csv</code> o <code>.xlsx</code>) debe tener cabecera con estas columnas (el orden da igual, las que no reconozcamos se ignoran): ' +
+                '<code>' + COLUMNAS_PLANTILLA_IMPORTAR_.join(', ') + '</code>. ' +
+                'Los clientes nuevos reciben el correo de acceso de siempre; a los que ya tienen cuenta solo se les completan los datos que les faltaran — nunca se les reenvía ningún correo.' +
+            '</p>' +
+            '<button class="boton-secundario" id="botonPlantillaImportar" style="width:auto; padding:9px 16px; margin: 0 0 16px;">⬇ Descargar plantilla (XLSX)</button>' +
+            '<div class="zona-archivo"><input type="file" id="archivoImportarClientes" accept=".csv,.xlsx"></div>' +
+            '<div id="vistaPreviaImportar" style="display:none;">' +
+                '<p class="ayuda" id="resumenPreviaImportar"></p>' +
+                '<div class="tabla-scroll"><table><thead><tr><th>Fila</th><th>Nombre</th><th>Email</th><th>Empresa</th></tr></thead><tbody id="cuerpoPreviaImportar"></tbody></table></div>' +
+                '<div class="modal-editar-cliente__acciones"><button class="boton-principal" id="botonImportarFilas" style="width:auto;">Importar estas filas</button></div>' +
+            '</div>' +
+            '<div id="resultadosImportar" style="display:none; margin-top:24px;">' +
+                '<h2 style="font-size:1.05rem;">Resultado</h2>' +
+                '<div class="tabla-scroll"><table><thead><tr><th>Fila</th><th>Email</th><th>Estado</th><th>Detalle</th></tr></thead><tbody id="cuerpoResultadosImportar"></tbody></table></div>' +
+            '</div>' +
+            '<div class="aviso aviso--error" id="modalImportarAvisoError"></div>';
+        overlayImportar.classList.add('activo');
+
+        document.getElementById('cerrarImportarClientes').addEventListener('click', cerrarModalImportarClientes_);
+        const avisoModalError = document.getElementById('modalImportarAvisoError');
+
+        document.getElementById('botonPlantillaImportar').addEventListener('click', function () {
+            const filaEjemplo = { nombre: 'Ana', apellidos: 'García', email: 'ana.garcia@ejemplo.com', empresa: 'Ferretería Ana', telefono: '600111222', crm_id: '', direccion_calle: 'Calle Mayor 1', direccion_cp: '28001', direccion_poblacion: 'Madrid' };
+            const hoja = XLSX.utils.json_to_sheet([filaEjemplo], { header: COLUMNAS_PLANTILLA_IMPORTAR_ });
+            const libro = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(libro, hoja, 'Clientes');
+            XLSX.writeFile(libro, 'plantilla_importacion_clientes.xlsx');
+        });
+
+        function mostrarVistaPreviaImportar_(filas) {
+            filasValidasImportar_ = filas.filter(function (f) { return f.email && f.nombre && f.apellidos; });
+            const invalidas = filas.length - filasValidasImportar_.length;
+
+            document.getElementById('resumenPreviaImportar').textContent =
+                filasValidasImportar_.length + ' fila(s) con email, nombre y apellidos.' +
+                (invalidas > 0 ? ' ' + invalidas + ' fila(s) se ignorarán por faltarles alguno de esos tres campos.' : '');
+
+            const cuerpoPrevia = document.getElementById('cuerpoPreviaImportar');
+            cuerpoPrevia.innerHTML = '';
+            filasValidasImportar_.slice(0, 20).forEach(function (f, i) {
+                const fila = document.createElement('tr');
+                fila.innerHTML = '<td>' + (i + 2) + '</td><td>' + escaparChip_(f.nombre) + ' ' + escaparChip_(f.apellidos) + '</td><td>' + escaparChip_(f.email) + '</td><td>' + escaparChip_(f.empresa || '—') + '</td>';
+                cuerpoPrevia.appendChild(fila);
+            });
+            if (filasValidasImportar_.length > 20) {
+                const fila = document.createElement('tr');
+                fila.innerHTML = '<td colspan="4">… y ' + (filasValidasImportar_.length - 20) + ' más.</td>';
+                cuerpoPrevia.appendChild(fila);
+            }
+
+            document.getElementById('vistaPreviaImportar').style.display = filasValidasImportar_.length ? 'block' : 'none';
+            document.getElementById('resultadosImportar').style.display = 'none';
+        }
+
+        document.getElementById('archivoImportarClientes').addEventListener('change', function (ev) {
+            const archivo = ev.target.files[0];
+            if (!archivo) return;
+            avisoModalError.classList.remove('activo');
+            const esXlsx = /\.xlsx$/i.test(archivo.name);
+
+            if (esXlsx) {
+                const lector = new FileReader();
+                lector.onload = function (e) {
+                    try {
+                        const libro = XLSX.read(e.target.result, { type: 'array' });
+                        const hoja = libro.Sheets[libro.SheetNames[0]];
+                        const filas = XLSX.utils.sheet_to_json(hoja, { defval: '' });
+                        mostrarVistaPreviaImportar_(filas);
+                    } catch (err) {
+                        avisoModalError.textContent = 'No se ha podido leer el Excel: ' + err.message;
+                        avisoModalError.classList.add('activo');
+                    }
+                };
+                lector.readAsArrayBuffer(archivo);
+                return;
+            }
+
+            Papa.parse(archivo, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function (res) { mostrarVistaPreviaImportar_(res.data); },
+                error: function (err) {
+                    avisoModalError.textContent = 'No se ha podido leer el CSV: ' + err.message;
+                    avisoModalError.classList.add('activo');
+                },
+            });
+        });
+
+        document.getElementById('botonImportarFilas').addEventListener('click', async function () {
+            if (!filasValidasImportar_.length) return;
+            const boton = this;
+            boton.disabled = true;
+            boton.innerHTML = '<span class="cargando-spinner"></span>Importando ' + filasValidasImportar_.length + ' fila(s)…';
+            avisoModalError.classList.remove('activo');
+
+            try {
+                const resp = await fetch(window.SUPABASE_URL + '/functions/v1/importar-clientes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                    body: JSON.stringify({
+                        filas: filasValidasImportar_,
+                        redirect_to: new URL('../establecer-contrasena.html', window.location.href).href,
+                    }),
+                });
+                const json = await resp.json();
+
+                if (!resp.ok) {
+                    avisoModalError.textContent = json.error || 'No se ha podido importar.';
+                    avisoModalError.classList.add('activo');
+                    boton.disabled = false;
+                    boton.textContent = 'Importar estas filas';
+                    return;
+                }
+
+                const cuerpoRes = document.getElementById('cuerpoResultadosImportar');
+                cuerpoRes.innerHTML = '';
+                json.resultados.forEach(function (r) {
+                    const fila = document.createElement('tr');
+                    fila.innerHTML =
+                        '<td>' + r.fila + '</td><td>' + escaparChip_(r.email) + '</td>' +
+                        '<td class="estado-' + r.estado + '">' + escaparChip_(r.estado) + '</td>' +
+                        '<td>' + escaparChip_(r.detalle || '—') + '</td>';
+                    cuerpoRes.appendChild(fila);
+                });
+                document.getElementById('resultadosImportar').style.display = 'block';
+                document.getElementById('vistaPreviaImportar').style.display = 'none';
+                boton.disabled = false;
+                boton.textContent = 'Importar estas filas';
+
+                // Refleja los clientes nuevos/actualizados en la tabla sin
+                // tener que cerrar la modal ni recargar la página entera.
+                const recarga = await obtenerClientesPreparados_();
+                if (recarga.ok) {
+                    clientesPreparados_.length = 0;
+                    Array.prototype.push.apply(clientesPreparados_, recarga.datos);
+                    repintar_();
+                }
+            } catch (e) {
+                avisoModalError.textContent = 'Error de red al importar.';
+                avisoModalError.classList.add('activo');
+                boton.disabled = false;
+                boton.textContent = 'Importar estas filas';
+            }
+        });
+    }
+
+    document.getElementById('botonImportarClientes').addEventListener('click', abrirModalImportarClientes_);
+
+    // ── Usuarios de acceso de un cliente (Fase 15 — varios usuarios
+    // para una misma empresa) ───────────────────────────────────────
+    const overlayUsuarios = document.getElementById('modalUsuariosClienteOverlay');
+    const contenidoUsuarios = document.getElementById('modalUsuariosClienteContenido');
+    function cerrarModalUsuariosCliente_() { overlayUsuarios.classList.remove('activo'); }
+    overlayUsuarios.addEventListener('click', function (ev) { if (ev.target === overlayUsuarios) cerrarModalUsuariosCliente_(); });
+
+    async function abrirModalUsuariosCliente_(clienteId, nombreCliente) {
+        contenidoUsuarios.innerHTML =
+            '<button type="button" class="modal-editar-cliente__cerrar-x" id="cerrarUsuariosCliente" aria-label="Cerrar">✕</button>' +
+            '<h2>Usuarios de acceso — ' + escaparChip_(nombreCliente) + '</h2>' +
+            '<p class="ayuda" style="margin-top:-8px;">El contacto principal ya tiene su login de siempre. Añade aquí más personas de esta empresa para que puedan entrar cada una con su propia cuenta, compartiendo el mismo catálogo, precios, pedidos y chat.</p>' +
+            '<div id="listaUsuariosCliente">Cargando…</div>' +
+            '<form id="formAnadirUsuarioCliente" style="margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">' +
+                '<label for="nuevoUsuarioNombre">Nombre *</label>' +
+                '<input id="nuevoUsuarioNombre" type="text" required>' +
+                '<label for="nuevoUsuarioApellidos">Apellidos *</label>' +
+                '<input id="nuevoUsuarioApellidos" type="text" required>' +
+                '<label for="nuevoUsuarioEmail">Email *</label>' +
+                '<input id="nuevoUsuarioEmail" type="email" required>' +
+                '<div class="aviso aviso--error" id="modalUsuariosClienteAvisoError"></div>' +
+                '<div class="aviso aviso--ok" id="modalUsuariosClienteAvisoOk"></div>' +
+                '<div class="modal-editar-cliente__acciones">' +
+                    '<button type="submit" class="boton-principal">Añadir usuario</button>' +
+                '</div>' +
+            '</form>';
+        overlayUsuarios.classList.add('activo');
+        document.getElementById('cerrarUsuariosCliente').addEventListener('click', cerrarModalUsuariosCliente_);
+
+        async function cargarYPintarUsuarios_() {
+            const listaDiv = document.getElementById('listaUsuariosCliente');
+            const { data: usuarios, error } = await cliente
+                .from('profiles')
+                .select('id, nombre, apellidos, email, activo')
+                .eq('cliente_id', clienteId)
+                .neq('id', clienteId)
+                .order('created_at');
+            if (error) { listaDiv.textContent = 'No se han podido cargar los usuarios: ' + error.message; return; }
+            if (!usuarios || !usuarios.length) { listaDiv.innerHTML = '<p class="ayuda" style="margin:0;">Todavía no hay usuarios adicionales.</p>'; return; }
+            listaDiv.innerHTML = usuarios.map(function (u) {
+                const nombre = [u.nombre, u.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
+                return '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); font-size:0.88rem;">' +
+                    '<span>' + escaparChip_(nombre) + ' <span style="color:var(--muted);">(' + escaparChip_(u.email) + ')</span>' + (!u.activo ? ' — <strong style="color:var(--danger);">bloqueado</strong>' : '') + '</span>' +
+                    '<span style="display:inline-flex; gap:6px;">' +
+                        '<button type="button" class="boton-secundario boton-usuario-cliente-simular" data-id="' + u.id + '" style="width:auto; margin:0; padding:5px 10px; font-size:0.78rem;">Simular</button>' +
+                        '<button type="button" class="boton-secundario boton-usuario-cliente-estado" data-id="' + u.id + '" data-activo="' + u.activo + '" style="width:auto; margin:0; padding:5px 10px; font-size:0.78rem;">' + (u.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
+                    '</span>' +
+                '</div>';
+            }).join('');
+            listaDiv.querySelectorAll('.boton-usuario-cliente-estado').forEach(function (boton) {
+                boton.addEventListener('click', async function () {
+                    const activoActual = boton.dataset.activo === 'true';
+                    const { error: errorToggle } = await cliente.from('profiles').update({ activo: !activoActual }).eq('id', boton.dataset.id);
+                    if (!errorToggle) cargarYPintarUsuarios_();
+                });
+            });
+            listaDiv.querySelectorAll('.boton-usuario-cliente-simular').forEach(function (boton) {
+                boton.addEventListener('click', async function () {
+                    boton.disabled = true;
+                    boton.textContent = 'Generando…';
+                    try {
+                        const resp = await fetch(window.SUPABASE_URL + '/functions/v1/simular-acceso', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                            body: JSON.stringify({ cliente_id: clienteId, usuario_id: boton.dataset.id }),
+                        });
+                        const json = await resp.json();
+                        boton.disabled = false;
+                        boton.textContent = 'Simular';
+                        if (!resp.ok) {
+                            document.getElementById('modalUsuariosClienteAvisoError').textContent = json.error || 'No se ha podido generar el acceso de simulación.';
+                            document.getElementById('modalUsuariosClienteAvisoError').classList.add('activo');
+                            return;
+                        }
+                        window.open('../simular.html?token=' + encodeURIComponent(json.token_hash), '_blank');
+                    } catch (e) {
+                        boton.disabled = false;
+                        boton.textContent = 'Simular';
+                    }
+                });
+            });
+        }
+        await cargarYPintarUsuarios_();
+
+        document.getElementById('formAnadirUsuarioCliente').addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const avisoErr = document.getElementById('modalUsuariosClienteAvisoError');
+            const avisoOk = document.getElementById('modalUsuariosClienteAvisoOk');
+            avisoErr.classList.remove('activo');
+            avisoOk.classList.remove('activo');
+            const boton = ev.submitter;
+            boton.disabled = true;
+            const textoOriginal = boton.textContent;
+            boton.textContent = 'Añadiendo…';
+            try {
+                const resp = await fetch(window.SUPABASE_URL + '/functions/v1/anadir-usuario-cliente', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                    body: JSON.stringify({
+                        cliente_id: clienteId,
+                        nombre: document.getElementById('nuevoUsuarioNombre').value.trim(),
+                        apellidos: document.getElementById('nuevoUsuarioApellidos').value.trim(),
+                        email: document.getElementById('nuevoUsuarioEmail').value.trim(),
+                        redirect_to: new URL('../establecer-contrasena.html', window.location.href).href,
+                    }),
+                });
+                const json = await resp.json();
+                boton.disabled = false;
+                boton.textContent = textoOriginal;
+                if (!resp.ok) {
+                    avisoErr.textContent = json.error || 'No se ha podido añadir el usuario.';
+                    avisoErr.classList.add('activo');
+                    return;
+                }
+                avisoOk.textContent = 'Usuario añadido — recibirá un correo para fijar su contraseña.';
+                avisoOk.classList.add('activo');
+                document.getElementById('formAnadirUsuarioCliente').reset();
+                // Pequeño margen antes de releer la lista — la fila en
+                // "profiles" se crea por un trigger en Auth al invitar
+                // al usuario, que puede tardar un instante en estar
+                // visible a una lectura inmediata.
+                setTimeout(cargarYPintarUsuarios_, 1200);
+            } catch (e) {
+                boton.disabled = false;
+                boton.textContent = textoOriginal;
+                avisoErr.textContent = 'Error de red al añadir el usuario.';
+                avisoErr.classList.add('activo');
+            }
+        });
+    }
+
+    function pintarChipCliente_() {
+        if (!filtroClienteId_) { chipFiltroCliente.style.display = 'none'; return; }
+        const c = clientesPreparados_.find(function (c) { return c.id === filtroClienteId_; });
+        const nombre = c ? (c.empresa || c.nombre) : 'este cliente';
+        chipFiltroCliente.style.display = 'block';
+        chipFiltroCliente.innerHTML =
+            '<span class="filtro-cliente-chip">Mostrando solo: <strong>' + escaparChip_(nombre) + '</strong>' +
+            '<button type="button" id="botonQuitarFiltroCliente" title="Quitar filtro">✕</button></span>';
+        document.getElementById('botonQuitarFiltroCliente').addEventListener('click', function () {
+            filtroClienteId_ = '';
+            history.replaceState(null, '', 'clientes.html');
+            pintarChipCliente_();
+            paginaActual_ = 1;
+            repintar_();
+        });
+    }
+
     document.getElementById('bloqueTabla').style.display = 'block';
+    pintarChipCliente_();
     repintar_();
+    notificaciones.onCambio(function () { repintar_(); });
+
+    // Llegado desde una notificación de chat (?cliente=<id>&chat=1):
+    // abre directamente la conversación, sin esperar a que se clique
+    // el botón "Chat" de la fila.
+    if (filtroClienteId_ && new URLSearchParams(window.location.search).get('chat') === '1') {
+        const c = clientesPreparados_.find(function (c) { return c.id === filtroClienteId_; });
+        if (c) window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, c.id, c.empresa || c.nombre);
+    }
 
     let temporizadorFiltro_ = null;
     filtroInput.addEventListener('input', function () {
@@ -301,7 +1057,56 @@
     botonSiguiente.addEventListener('click', function () { paginaActual_++; repintar_(); });
     botonUltima.addEventListener('click', function () { paginaActual_ = Infinity; repintar_(); });
 
-    cuerpo.addEventListener('click', async function (ev) {
+    // Delegación en "document" (no en "cuerpo"): el menú de cada fila se
+    // saca de la tabla mientras está abierto (ver window.abrirMenuFila_
+    // en supabase-client.js, para librarlo del recorte de
+    // ".tabla-scroll") y sus botones dejan de colgar de "cuerpo" en ese
+    // momento — si se escuchara solo ahí, un clic en el menú abierto no
+    // llegaría a disparar ninguna acción.
+    document.addEventListener('click', async function (ev) {
+        // Menú de acciones (⋮) de cada fila — solo uno abierto a la vez.
+        const botonMenuFila = ev.target.closest('.menu-fila-boton');
+        if (botonMenuFila) {
+            ev.stopPropagation();
+            const panel = document.getElementById(botonMenuFila.dataset.panelId);
+            const yaAbierto = panel.classList.contains('menu-fila-panel--abierto');
+            window.cerrarMenusFilaAbiertos_();
+            if (!yaAbierto) { panel.classList.add('menu-fila-panel--abierto'); window.abrirMenuFila_(botonMenuFila, panel); }
+            return;
+        }
+        // Cualquier otro clic (una acción del propio menú incluida)
+        // cierra el que estuviera abierto.
+        window.cerrarMenusFilaAbiertos_();
+
+        const botonChat = ev.target.closest('button.boton-chat');
+        if (botonChat) {
+            // Si la modal ya está abierta, su propio spinner interno ya
+            // avisa de la carga — no hace falta duplicarlo en el botón.
+            const overlayExistente = document.getElementById('modalChatOverlay');
+            const yaAbierta = !!(overlayExistente && overlayExistente.classList.contains('activo'));
+            const textoOriginal = botonChat.textContent;
+            if (!yaAbierta) {
+                botonChat.disabled = true;
+                botonChat.innerHTML = '<span class="cargando-spinner cargando-spinner--oscuro"></span>';
+            }
+            // Restaura el botón en cuanto la modal ya se ve en pantalla
+            // — no cuando termine de cargar los mensajes (puede tardar
+            // unos segundos; la modal ya avisa de eso con su propio
+            // spinner interno).
+            function restaurarBotonChat_() {
+                if (!yaAbierta) {
+                    botonChat.disabled = false;
+                    botonChat.textContent = textoOriginal;
+                }
+            }
+            try {
+                await window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, botonChat.dataset.id, botonChat.dataset.nombre, restaurarBotonChat_);
+            } finally {
+                restaurarBotonChat_();
+            }
+            return;
+        }
+
         const botonEstado = ev.target.closest('button.boton-estado');
         if (botonEstado) {
             const idCliente = botonEstado.dataset.id;
@@ -369,6 +1174,19 @@
             avisoError.classList.remove('activo');
             botonReset.textContent = 'Correo enviado ✓';
             setTimeout(function () { botonReset.textContent = textoOriginal; }, 2500);
+            return;
+        }
+
+        const botonEditar = ev.target.closest('button.boton-editar-cliente');
+        if (botonEditar) {
+            const c = clientesPreparados_.find(function (c) { return c.id === botonEditar.dataset.id; });
+            if (c) abrirModalEditarCliente_(c);
+            return;
+        }
+
+        const botonUsuariosCliente = ev.target.closest('button.boton-usuarios-cliente');
+        if (botonUsuariosCliente) {
+            abrirModalUsuariosCliente_(botonUsuariosCliente.dataset.id, botonUsuariosCliente.dataset.nombre);
             return;
         }
 
