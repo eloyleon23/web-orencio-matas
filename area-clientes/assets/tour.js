@@ -11,9 +11,15 @@
 // en el orden en que se deben mostrar. Devuelve nada; gestiona todo su
 // propio ciclo de vida (se desmonta solo al terminar o cancelar).
 window.iniciarTour_ = function (pasos) {
-    const disponibles = pasos
-        .map(function (p) { return { paso: p, el: document.querySelector(p.selector) }; })
-        .filter(function (x) { return x.el; });
+    // Solo se descartan al principio los pasos cuyo elemento no existe
+    // EN NINGÚN momento en esta página (chat/notificaciones en
+    // simulación, secciones que el rol conectado no ve...). El
+    // elemento de cada paso que sí queda se vuelve a buscar en cada
+    // "pintarPaso_": el catálogo recarga sus tarjetas en segundo plano
+    // mientras el tour está abierto, y una referencia guardada aquí al
+    // principio podría quedar obsoleta (nodo desprendido del árbol,
+    // con un rect de 0×0) para cuando el usuario llega a ese paso.
+    const disponibles = pasos.filter(function (p) { return document.querySelector(p.selector); });
     if (disponibles.length === 0) return;
 
     const overlay = document.createElement('div');
@@ -45,7 +51,8 @@ window.iniciarTour_ = function (pasos) {
     const foco_previo = document.activeElement;
 
     function posicionar_() {
-        const el = disponibles[indice].el;
+        const el = document.querySelector(disponibles[indice].selector);
+        if (!el) return;
         el.scrollIntoView({ block: 'center', behavior: 'auto' });
         requestAnimationFrame(function () {
             const r = el.getBoundingClientRect();
@@ -68,7 +75,7 @@ window.iniciarTour_ = function (pasos) {
     }
 
     function pintarPaso_() {
-        const actual = disponibles[indice].paso;
+        const actual = disponibles[indice];
         contador.textContent = 'Paso ' + (indice + 1) + ' de ' + disponibles.length;
         titulo.textContent = actual.titulo;
         texto.textContent = actual.texto;
