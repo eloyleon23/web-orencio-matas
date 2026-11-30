@@ -859,10 +859,15 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 
 /* ── Paginación ──────────────────────────────────────────────────── */
 .paginacion {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 10px 18px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
     font-size: 0.85rem; color: var(--muted);
 }
+/* El resumen ("Mostrando X-Y de Z") ocupa el hueco de la izquierda —
+   lo que venga detrás ("Por página", los botones de página) queda
+   junto, pegado a la derecha, en vez de repartido con huecos iguales
+   entre los tres (ver comentario de Eloy, 30/11/2026). */
+#paginacionResumen { margin-right: auto; }
 .paginacion__botones { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .paginacion__botones button {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -973,12 +978,14 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     border-bottom: 4px solid var(--blue);
 }
 
+.login-marca__cabecera { margin-bottom: 18px; }
+
+.login-marca__fila-icono { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+
 /* Solo el icono (sin el texto "Orencio Matas y Hnos" del logotipo
    completo, que es gris oscuro/negro y apenas se vería aquí) — el
    mismo que ya se usa suelto en la cabecera del chat. */
-.login-marca__icono { width: 46px; height: auto; margin-bottom: 22px; }
-
-.login-marca__cabecera { margin-bottom: 18px; }
+.login-marca__icono { width: 34px; height: auto; flex: none; }
 
 /* Mismo mensaje ("Desde 1919…") que el badge-centenary de empresa.html
    — motivo real de la empresa, no un dato inventado para rellenar. */
@@ -992,7 +999,6 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     border: 1px solid rgba(147, 197, 253, 0.35);
     border-radius: 999px;
     padding: 4px 12px;
-    margin-bottom: 12px;
 }
 
 .login-marca__etiqueta {
@@ -1054,7 +1060,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 @media (max-width: 820px) {
     .login-pagina { flex-direction: column; }
     .login-marca { flex: none; min-height: 0; padding: 32px 24px; }
-    .login-marca__icono { width: 36px; margin-bottom: 16px; }
+    .login-marca__icono { width: 30px; }
     .login-marca__titulo { font-size: 1.5rem; }
     .login-marca__texto { display: none; } /* en móvil, directos al formulario */
     .login-marca__sectores, .login-marca__pie { display: none; }
