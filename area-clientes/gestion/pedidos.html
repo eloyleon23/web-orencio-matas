@@ -281,6 +281,8 @@
 <script src="../assets/entorno.js?v=20261130a"></script>
 <script src="../assets/supabase-client.js?v=20261130a"></script>
 <script src="../assets/notificaciones.js?v=20261130a"></script>
+<script src="../assets/tour.js?v=20261130a"></script>
+<script src="../assets/ayuda-gestion.js?v=20261130a"></script>
 <script src="../assets/pedido-pdf.js?v=20261130a"></script>
 <script src="../assets/etiquetas-pedido-pdf.js?v=20261130a"></script>
 <script>
@@ -292,6 +294,7 @@
     if (!resultado) return;
     const rol = resultado.perfil.rol;
     document.getElementById('insigniaRol').textContent = rol;
+    window.iniciarAyudaGestion_(rol);
 
     // Almacén no gestiona clientes/altas — solo pedidos.
     if (rol === 'almacen') {
@@ -1564,38 +1567,89 @@
             modalAvisoOk.classList.add('activo');
         });
 
+        // Lee los inputs de seguimiento tal como están AHORA en la
+        // modal, normalizados igual que al guardar — para compararlos
+        // con lo último guardado en "p" (ver "haySeguimientoSinGuardar_"
+        // más abajo) y para el guardado en sí, desde dos sitios
+        // distintos: el propio botón y el aviso de cambiar de estado
+        // con cambios pendientes.
+        function leerSeguimientoFormulario_() {
+            const valorBultos = (document.getElementById('inputBultos').value || '').trim();
+            return {
+                transportista: (document.getElementById('inputTransportista').value || '').trim() || 'Reparto propio',
+                numero_seguimiento: (document.getElementById('inputSeguimiento').value || '').trim() || null,
+                albaran: (document.getElementById('inputAlbaran').value || '').trim() || null,
+                factura: (document.getElementById('inputFactura').value || '').trim() || null,
+                bultos: valorBultos ? parseInt(valorBultos, 10) : null,
+                fecha_estimada_entrega: document.getElementById('inputFechaEstimadaEntrega').value || null,
+            };
+        }
+
+        // "p.bultos"/"p.fecha_estimada_entrega" pueden ser null/''
+        // indistintamente según de dónde vinieran — comparar tal cual
+        // marcaría cambio donde no lo hay; aquí se comparan ya
+        // normalizados como los deja "leerSeguimientoFormulario_".
+        function haySeguimientoSinGuardar_() {
+            if (!puedeEditarSeguimiento) return false;
+            const actual = leerSeguimientoFormulario_();
+            return (
+                actual.transportista !== (p.transportista || 'Reparto propio') ||
+                actual.numero_seguimiento !== (p.numero_seguimiento || null) ||
+                actual.albaran !== (p.albaran || null) ||
+                actual.factura !== (p.factura || null) ||
+                actual.bultos !== (p.bultos || null) ||
+                actual.fecha_estimada_entrega !== (p.fecha_estimada_entrega || null)
+            );
+        }
+
+        async function guardarSeguimiento_() {
+            const nuevo = leerSeguimientoFormulario_();
+            const { error: errorSeguimiento } = await cliente.from('propuestas_pedido').update(nuevo).eq('id', p.id);
+            if (errorSeguimiento) return { ok: false, error: errorSeguimiento.message };
+            p.transportista = nuevo.transportista;
+            p.numero_seguimiento = nuevo.numero_seguimiento || '';
+            p.albaran = nuevo.albaran || '';
+            p.factura = nuevo.factura || '';
+            p.bultos = nuevo.bultos;
+            p.fecha_estimada_entrega = nuevo.fecha_estimada_entrega || '';
+            await marcarEditadoPorMi_(p);
+            return { ok: true };
+        }
+
+        // Antes de cambiar de estado (avanzar, retroceder, rechazar o
+        // reactivar) con cambios de seguimiento sin guardar: la modal
+        // se vuelve a pintar desde "p", que todavía no los tiene, así
+        // que se perderían en silencio. Avisa y obliga a guardarlos
+        // (o a cancelar) — nunca deja continuar sin guardar.
+        async function confirmarCambioEstadoConSeguimientoPendiente_() {
+            if (!haySeguimientoSinGuardar_()) return true;
+            const confirmado = await window.confirmarModal_(
+                'Cambios sin guardar',
+                'Has cambiado datos de envío (transportista, albarán, bultos, fecha estimada…) sin guardarlos. Hay que guardarlos antes de cambiar el estado del pedido, o se perderían.',
+                'Guardar y continuar'
+            );
+            if (!confirmado) return false;
+            const resultadoGuardado = await guardarSeguimiento_();
+            if (!resultadoGuardado.ok) {
+                modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + resultadoGuardado.error;
+                modalAvisoError.classList.add('activo');
+                return false;
+            }
+            return true;
+        }
+
         if (puedeEditarSeguimiento) {
             document.getElementById('botonGuardarSeguimiento').addEventListener('click', async function () {
                 const boton = this;
                 boton.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const nuevoTransportista = (document.getElementById('inputTransportista').value || '').trim() || 'Reparto propio';
-                const nuevoSeguimiento = (document.getElementById('inputSeguimiento').value || '').trim() || null;
-                const nuevoAlbaran = (document.getElementById('inputAlbaran').value || '').trim() || null;
-                const nuevaFactura = (document.getElementById('inputFactura').value || '').trim() || null;
-                const valorBultos = (document.getElementById('inputBultos').value || '').trim();
-                const nuevosBultos = valorBultos ? parseInt(valorBultos, 10) : null;
-                const nuevaFechaEstimada = document.getElementById('inputFechaEstimadaEntrega').value || null;
-                const { error: errorSeguimiento } = await cliente
-                    .from('propuestas_pedido')
-                    .update({
-                        transportista: nuevoTransportista, numero_seguimiento: nuevoSeguimiento, albaran: nuevoAlbaran,
-                        factura: nuevaFactura, bultos: nuevosBultos, fecha_estimada_entrega: nuevaFechaEstimada,
-                    })
-                    .eq('id', p.id);
+                const resultadoGuardado = await guardarSeguimiento_();
                 boton.disabled = false;
-                if (errorSeguimiento) {
-                    modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + errorSeguimiento.message;
+                if (!resultadoGuardado.ok) {
+                    modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + resultadoGuardado.error;
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                p.transportista = nuevoTransportista;
-                p.numero_seguimiento = nuevoSeguimiento || '';
-                p.albaran = nuevoAlbaran || '';
-                p.factura = nuevaFactura || '';
-                p.bultos = nuevosBultos;
-                p.fecha_estimada_entrega = nuevaFechaEstimada || '';
-                await marcarEditadoPorMi_(p);
                 modalAvisoOk.textContent = 'Seguimiento guardado.';
                 modalAvisoOk.classList.add('activo');
                 repintar_();
@@ -1606,6 +1660,7 @@
         const botonAvanzar = document.getElementById('botonAvanzarEstado');
         if (botonAvanzar) {
             botonAvanzar.addEventListener('click', async function () {
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_())) return;
                 const nuevoEstado = botonAvanzar.dataset.siguiente;
                 botonAvanzar.disabled = true;
                 modalAvisoError.classList.remove('activo');
@@ -1623,6 +1678,7 @@
         const botonRetroceder = document.getElementById('botonRetrocederEstado');
         if (botonRetroceder) {
             botonRetroceder.addEventListener('click', async function () {
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_())) return;
                 const nuevoEstadoAnterior = document.getElementById('selectRetrocederEstado').value;
                 const confirmado = await window.confirmarModal_(
                     'Retroceder pedido',
@@ -1646,6 +1702,7 @@
         const botonRechazar = document.getElementById('botonRechazarPedido');
         if (botonRechazar) {
             botonRechazar.addEventListener('click', async function () {
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_())) return;
                 const confirmado = await window.confirmarModal_(
                     'Rechazar pedido',
                     '¿Seguro que quieres rechazar este pedido? El cliente lo verá como rechazado y podrá hablar con su comercial.',
@@ -1669,6 +1726,7 @@
         const botonReactivar = document.getElementById('botonReactivarPedido');
         if (botonReactivar) {
             botonReactivar.addEventListener('click', async function () {
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_())) return;
                 botonReactivar.disabled = true;
                 modalAvisoError.classList.remove('activo');
                 const resultadoReactivacion = await avanzarEstadoPedido_(p, 'en_revision');
