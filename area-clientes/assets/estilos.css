@@ -579,6 +579,21 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 .boton-ayuda-navbar:hover,
 .boton-ayuda-navbar:focus-visible { color: var(--dark); }
 .boton-ayuda-navbar:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 50%; }
+/* En escritorio solo se ve el icono (como la campana) — el texto solo
+   se muestra dentro del menú de hamburguesa en móvil, ver más abajo. */
+.boton-ayuda-navbar__texto { display: none; }
+
+/* Dentro del desplegable de móvil (".navbar-om__menu-panel--abierto",
+   ver arriba) el botón de ayuda debe verse como un botón más de la
+   lista (icono + texto, borde, resalte al pasar el ratón), igual que
+   "Catálogo"/"Mis pedidos"/"Cerrar sesión" — en vez de quedarse como
+   un icono suelto sin marco, a petición de Eloy (30/11/2026). */
+.navbar-om__menu-panel--abierto .boton-ayuda-navbar {
+    border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 0.9rem;
+}
+.navbar-om__menu-panel--abierto .boton-ayuda-navbar:hover { background: var(--light); border-color: #cbd5e1; color: var(--dark); }
+.navbar-om__menu-panel--abierto .boton-ayuda-navbar svg { width: 15px; height: 15px; margin-right: 5px; }
+.navbar-om__menu-panel--abierto .boton-ayuda-navbar__texto { display: inline; }
 
 .modal-ayuda-overlay {
     display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);

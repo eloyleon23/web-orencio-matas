@@ -25,7 +25,8 @@ window.iniciarAyudaGestion_ = function (rol) {
             '<circle cx="12" cy="12" r="10"></circle>' +
             '<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>' +
             '<line x1="12" y1="17" x2="12.01" y2="17"></line>' +
-        '</svg>';
+        '</svg>' +
+        '<span class="boton-ayuda-navbar__texto">Ayuda</span>';
     // Igual que en ayuda-cliente.js: el menú de hamburguesa de
     // supabase-client.js puede haber movido ya "botonSalir" dentro de
     // su propio ".navbar-om__menu-panel" cuando esta función se

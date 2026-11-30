@@ -23,7 +23,8 @@ window.iniciarAyudaCliente_ = function () {
             '<circle cx="12" cy="12" r="10"></circle>' +
             '<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>' +
             '<line x1="12" y1="17" x2="12.01" y2="17"></line>' +
-        '</svg>';
+        '</svg>' +
+        '<span class="boton-ayuda-navbar__texto">Ayuda</span>';
     // El menú de hamburguesa de supabase-client.js envuelve, en cuanto
     // el DOM está listo, todo lo que hubiera entonces dentro de
     // ".navbar-om__usuario" en un ".navbar-om__menu-panel" propio —
