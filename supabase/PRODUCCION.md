@@ -25,6 +25,9 @@ pasa con los de demo en `area-clientes/assets/supabase-client.js`.
       anon/authenticated sobre `public`, ver
       `area_clientes_produccion_grants.sql`, también ya aplicado);
       tras corregirlo, ambos devuelven `200 []` igual.
+      ⚠️ **Este volcado es de fecha 28/11/2026 — desde entonces se han
+      añadido 5 migraciones más en demo (ver la sección siguiente) que
+      este proyecto todavía NO tiene.**
 - [x] **Secretos de las Edge Functions** puestos (28/11/2026):
       `BREVO_API_KEY`, `PEDIDOS_EMAIL_REMITENTE`, `PEDIDOS_EMAIL_DESTINO`,
       `PEDIDOS_ACTIVAR_CLIENTES_REALES=true`. `AREA_CLIENTES_URL`
@@ -43,6 +46,38 @@ pasa con los de demo en `area-clientes/assets/supabase-client.js`.
       mano el 28/11/2026, `conclusion: success` (run #2; el #1 había
       fallado por faltarle el permiso de lectura de Edge Functions al
       primer token, ya corregido).
+
+## Pendiente antes de pasar a producción (añadido 30/11/2026, tras los Bloques 1-8 de endurecimiento)
+
+Desde el volcado del 28/11/2026, en demo (`ptuwaqfrphmsmaadedta`, ya
+verificado y en uso real) se han aplicado 5 migraciones más que este
+proyecto de producción todavía no tiene, más 4 Edge Functions
+modificadas. Nada de esto se ha tocado aún aquí — lo hace Eloy cuando
+decida pasar esta ronda de cambios a producción, tras su propia batida
+de validaciones en demo.
+
+- [ ] **SQL pendiente** — pegar en el SQL Editor de este proyecto,
+      en este orden exacto (cada uno es idempotente, igual que los ya
+      aplicados):
+      1. `area_clientes_schema_fase14_notas_internas.sql`
+      2. `area_clientes_schema_fase15_multiusuario_cliente.sql`
+      3. `area_clientes_schema_fase16_personalizacion_comercial.sql`
+      4. `area_clientes_schema_fase17_chat_ampliado.sql`
+      5. `area_clientes_schema_fase18_seguridad_accesos.sql`
+- [ ] **Re-desplegar las Edge Functions** — lanzar de nuevo (a mano,
+      igual que la primera vez) el workflow "Desplegar Edge Functions
+      de Supabase (Área de Clientes) — PRODUCCIÓN": despliega TODAS las
+      funciones desde `feature/area-clientes`, así que basta con
+      relanzarlo entero (no hace falta ir función por función). Hay 4
+      con cambios desde el 28/11: `anadir-usuario-cliente`,
+      `editar-cliente`, `notificar-cambio-estado`, `simular-acceso`.
+- [ ] **Frontend a IONOS** — una vez lo anterior esté hecho y
+      verificado, seguir el checklist de la sección siguiente
+      ("Preparar release…" + "Desplegar release…").
+
+No hace falta ningún secreto ni token nuevo para esto — los de este
+proyecto (SQL, Edge Functions, SFTP) ya están puestos desde el primer
+despliegue.
 
 ## Frontend — subdominio propio en IONOS (✅ montado el 28/11/2026)
 
