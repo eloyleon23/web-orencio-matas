@@ -58,10 +58,26 @@ window.iniciarTour_ = function (pasos) {
     let indice = 0;
     const foco_previo = document.activeElement;
 
+    // Lleva el elemento del paso actual a la vista — SOLO al cambiar
+    // de paso, nunca desde el listener de scroll (ver "posicionar_" y
+    // su comentario): si no, cada scroll del usuario dispararía este
+    // mismo scrollIntoView, devolviéndolo siempre al mismo sitio y sin
+    // dejarle desplazarse de verdad por un elemento más alto que la
+    // ventana (la tabla de pedidos entera, por ejemplo).
+    function irAlPaso_() {
+        const el = document.querySelector(disponibles[indice].selector);
+        if (visible_(el)) el.scrollIntoView({ block: 'center', behavior: 'auto' });
+        requestAnimationFrame(posicionar_);
+    }
+
+    // Solo mide y repinta el halo/la burbuja según la posición ACTUAL
+    // del elemento — se llama en cada paso (tras "irAlPaso_") y
+    // también en cada scroll/resize, pero sin forzar ningún scroll
+    // propio: así el usuario puede desplazarse libremente por un
+    // elemento más grande que la ventana sin que el tour se lo impida.
     function posicionar_() {
         const el = document.querySelector(disponibles[indice].selector);
         if (!visible_(el)) return;
-        el.scrollIntoView({ block: 'center', behavior: 'auto' });
         requestAnimationFrame(function () {
             const r = el.getBoundingClientRect();
             const margen = 6;
@@ -73,7 +89,16 @@ window.iniciarTour_ = function (pasos) {
             const burbujaAlto = burbuja.offsetHeight || 160;
             const espacioAbajo = window.innerHeight - r.bottom;
             const arriba = espacioAbajo < burbujaAlto + 24 && r.top > burbujaAlto + 24;
-            burbuja.style.top = arriba ? (r.top - burbujaAlto - 16) + 'px' : (r.bottom + 16) + 'px';
+            let arriba_px = arriba ? (r.top - burbujaAlto - 16) : (r.bottom + 16);
+            // Un elemento más alto que la ventana (la tabla de pedidos
+            // entera, por ejemplo) deja "r.bottom" muy por debajo del
+            // final de la ventana tras centrarlo — la burbuja
+            // calculada así queda fuera de la vista, con "Siguiente"
+            // inalcanzable sin saber que hay que seguir bajando.
+            // Encajarla siempre dentro de la ventana visible evita
+            // depender de que el usuario encuentre el hueco exacto.
+            arriba_px = Math.max(16, Math.min(arriba_px, window.innerHeight - burbujaAlto - 16));
+            burbuja.style.top = arriba_px + 'px';
             let izquierda = r.left;
             const anchoBurbuja = burbuja.offsetWidth || 320;
             if (izquierda + anchoBurbuja > window.innerWidth - 16) izquierda = window.innerWidth - anchoBurbuja - 16;
@@ -89,7 +114,7 @@ window.iniciarTour_ = function (pasos) {
         texto.textContent = actual.texto;
         botonAnterior.disabled = indice === 0;
         botonSiguiente.textContent = indice === disponibles.length - 1 ? 'Terminar' : 'Siguiente';
-        posicionar_();
+        irAlPaso_();
         titulo.focus();
     }
 
