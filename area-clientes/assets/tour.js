@@ -19,7 +19,15 @@ window.iniciarTour_ = function (pasos) {
     // mientras el tour está abierto, y una referencia guardada aquí al
     // principio podría quedar obsoleta (nodo desprendido del árbol,
     // con un rect de 0×0) para cuando el usuario llega a ese paso.
-    const disponibles = pasos.filter(function (p) { return document.querySelector(p.selector); });
+    //
+    // "visible_": algunos enlaces del panel de gestión (Usuarios/
+    // Accesos) siguen en el DOM pero ocultos con "display:none" por
+    // JS según el rol — comprobar solo que exista no basta para
+    // respetar ese filtrado por rol, hace falta comprobar también que
+    // se vea de verdad. "offsetParent" es null tanto en el propio
+    // elemento oculto como en cualquier antecesor suyo que lo esté.
+    function visible_(el) { return !!el && el.offsetParent !== null; }
+    const disponibles = pasos.filter(function (p) { return visible_(document.querySelector(p.selector)); });
     if (disponibles.length === 0) return;
 
     const overlay = document.createElement('div');
@@ -52,7 +60,7 @@ window.iniciarTour_ = function (pasos) {
 
     function posicionar_() {
         const el = document.querySelector(disponibles[indice].selector);
-        if (!el) return;
+        if (!visible_(el)) return;
         el.scrollIntoView({ block: 'center', behavior: 'auto' });
         requestAnimationFrame(function () {
             const r = el.getBoundingClientRect();

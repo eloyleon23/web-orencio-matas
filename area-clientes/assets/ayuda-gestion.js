@@ -44,6 +44,12 @@ window.iniciarAyudaGestion_ = function (rol) {
                 '<h2 id="modalAyudaTitulo">Ayuda — Panel de gestión</h2>' +
                 '<button type="button" class="modal-ayuda__cerrar" id="botonCerrarAyuda" aria-label="Cerrar ayuda">✕</button>' +
             '</div>' +
+            '<div class="modal-ayuda__tour">' +
+                '<button type="button" class="boton-secundario" id="botonIniciarTourGestion" style="width:auto; margin:0; padding:9px 16px;">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px; margin-right:6px;"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>' +
+                    'Hacer un recorrido guiado' +
+                '</button>' +
+            '</div>' +
             '<div class="modal-ayuda__cuerpo" id="modalAyudaCuerpo">' + contenidoAyudaGestion_(rol) + '</div>' +
         '</div>';
     document.body.appendChild(overlay);
@@ -85,6 +91,31 @@ window.iniciarAyudaGestion_ = function (rol) {
     boton.addEventListener('click', abrirModal_);
     botonCerrar.addEventListener('click', cerrarModal_);
     overlay.addEventListener('click', function (ev) { if (ev.target === overlay) cerrarModal_(); });
+
+    // Fase D (30/11/2026) — igual que en ayuda-cliente.js, bajo
+    // demanda. Los pasos de Usuarios/Accesos se incluyen siempre:
+    // tour.js solo los muestra si el enlace está VISIBLE de verdad en
+    // esta página (lo decide el propio rol, ya resuelto más arriba en
+    // la página), nunca por duplicar aquí esa comprobación. Los pasos
+    // propios de la tabla de pedidos (filtros, exportar) se omiten
+    // solos cuando el tour se lanza desde cualquier otra página de
+    // gestión, al no existir ahí ese elemento.
+    overlay.querySelector('#botonIniciarTourGestion').addEventListener('click', function () {
+        cerrarModal_();
+        window.iniciarTour_([
+            { selector: '.panel-lateral a[href="clientes.html"]', titulo: 'Clientes', texto: 'Ficha, acciones (editar, bloquear, asignar comercial, personalizar catálogo), chat y «Simular acceso» de cada cliente.' },
+            { selector: '.panel-lateral a[href="pedidos.html"]', titulo: 'Pedidos', texto: 'Todos los pedidos que llegan del portal de clientes, con sus filtros y su detalle.' },
+            { selector: '#filtroEstado', titulo: 'Filtros de pedidos', texto: 'Filtra por estado, cliente, comercial y fechas, o busca por número de pedido.' },
+            { selector: '#tablaPedidos', titulo: 'La tabla', texto: 'El menú de tres puntos de cada fila abre «Ver detalle», con las líneas, el histórico de estados y el seguimiento.' },
+            { selector: '#botonExportarCsv', titulo: 'Exportar CSV', texto: 'Descarga la lista de pedidos filtrada tal como se ve en la tabla.' },
+            { selector: '.panel-lateral a[href="calendario.html"]', titulo: 'Calendario', texto: 'Las entregas previstas, a partir de la fecha estimada de cada pedido. Se rellena solo.' },
+            { selector: '.panel-lateral a[href="estadisticas.html"]', titulo: 'Estadísticas', texto: 'Una vista rápida del volumen de pedidos y la actividad de clientes y comerciales.' },
+            { selector: '.panel-lateral a[href="actividad.html"]', titulo: 'Actividad', texto: 'El registro de auditoría: quién hizo cada cambio y cuándo.' },
+            { selector: '.panel-lateral a[href="usuarios.html"]', titulo: 'Usuarios', texto: 'Altas internas del equipo y sus estados de cuenta. Solo lo ve un administrador.' },
+            { selector: '.panel-lateral a[href="accesos.html"]', titulo: 'Accesos', texto: 'Historial de inicios de sesión reales. Solo lo ve un administrador.' },
+            { selector: '#campanaNotificaciones', titulo: 'Notificaciones', texto: 'Avisa de pedidos nuevos y mensajes de chat nuevos. Se comprueba sola cada 60 segundos.' },
+        ]);
+    });
 };
 
 function contenidoAyudaGestion_(rol) {
