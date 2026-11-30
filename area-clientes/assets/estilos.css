@@ -464,10 +464,21 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
    fila, pese a "align-items:center" (que sigue comparando la caja CON
    ese margen). Bug real reportado por Eloy (30/11/2026). */
 .tabla-herramientas .boton-principal, .tabla-herramientas .boton-secundario { margin-top: 0; }
-.tabla-herramientas .tabla-herramientas__tamano { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+/* ".tabla-herramientas__tamano" vive ahora dentro de ".paginacion"
+   (antes en ".tabla-herramientas"), así que estas reglas ya no van
+   cualificadas por ese ancestro — si no, dejan de aplicarse y el
+   select vuelve a su tamaño por defecto. */
+.tabla-herramientas__tamano { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
 .tabla-herramientas .tabla-herramientas__fechas { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
 .tabla-herramientas .tabla-herramientas__fechas input[type="date"] { margin: 0; padding: 8px 10px; width: auto; }
 .tabla-herramientas select { margin: 0; width: auto; padding: 8px 10px; }
+/* El select de "Por página" va junto a los botones de página
+   (34x34px) — mismo alto que ellos, en vez del tamaño por defecto de
+   un <select> normal (bastante más alto). Bug real reportado por Eloy
+   (30/11/2026). */
+.tabla-herramientas__tamano select {
+    margin: 0; width: auto; height: 34px; padding: 0 8px; font-size: 0.85rem; box-sizing: border-box;
+}
 /* El botón de "+ Nuevo..." (cliente/usuario) siempre en su propia
    línea a ancho completo en móvil — en desktop sigue en la misma fila
    que los demás controles, da igual cuántos quepan antes que él. */
