@@ -947,9 +947,6 @@
     pintarChipCliente_();
     repintar_();
     notificaciones.onCambio(function () { repintar_(); });
-    if (pedidoIdDestacado && pedidos_.some(function (p) { return p.id === pedidoIdDestacado; })) {
-        abrirModal_(pedidoIdDestacado);
-    }
 
     document.querySelectorAll('#tablaPedidos th[data-campo]').forEach(function (th) {
         th.addEventListener('click', function () {
@@ -1266,6 +1263,14 @@
         if (!p) return;
         pintarModal_(p);
         overlay.classList.add('activo');
+    }
+
+    // Entrada directa a un pedido por "?pedido=<id>" en la URL (enlace
+    // "Ver pedido" del calendario, o una notificación) — tiene que
+    // disparase aquí, no antes, porque "abrirModal_" ya necesita
+    // "overlay"/"contenido" (justo arriba) y "pintarModal_" (abajo).
+    if (pedidoIdDestacado && pedidos_.some(function (p) { return p.id === pedidoIdDestacado; })) {
+        abrirModal_(pedidoIdDestacado);
     }
 
     function pintarModal_(p) {
