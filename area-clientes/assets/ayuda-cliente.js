@@ -24,7 +24,15 @@ window.iniciarAyudaCliente_ = function () {
             '<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>' +
             '<line x1="12" y1="17" x2="12.01" y2="17"></line>' +
         '</svg>';
-    if (botonSalir) contenedorUsuario.insertBefore(boton, botonSalir);
+    // El menú de hamburguesa de supabase-client.js envuelve, en cuanto
+    // el DOM está listo, todo lo que hubiera entonces dentro de
+    // ".navbar-om__usuario" en un ".navbar-om__menu-panel" propio —
+    // así que "botonSalir" puede ya no colgar directamente de
+    // "contenedorUsuario" cuando esta función se ejecuta (siempre
+    // después, tras comprobar la sesión). Insertarlo en SU padre
+    // actual (el panel, o el propio contenedor si el menú aún no se
+    // ha montado) funciona en los dos casos.
+    if (botonSalir && botonSalir.parentNode) botonSalir.parentNode.insertBefore(boton, botonSalir);
     else contenedorUsuario.appendChild(boton);
 
     const overlay = document.createElement('div');
