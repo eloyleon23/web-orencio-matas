@@ -58,6 +58,7 @@
         <a href="estadisticas.html">Estadísticas</a>
         <a href="actividad.html">Actividad</a>
         <a href="usuarios.html" class="activo">Usuarios</a>
+        <a href="accesos.html">Accesos</a>
     </aside>
     <main class="panel-contenido">
         <div class="panel-tarjeta">
@@ -148,6 +149,8 @@
     });
 
     const ETIQUETAS_ROL_ = { cliente: 'Cliente', comercial: 'Comercial', almacen: 'Almacén', oficina: 'Oficina', administrador: 'Administrador' };
+    const ETIQUETAS_ESTADO_ = { pendiente: 'Pendiente de activar', activo: 'Activo', bloqueado: 'Bloqueado' };
+    const RANGO_ESTADO_ = { bloqueado: 0, pendiente: 1, activo: 2 };
     function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
     function formatearFecha_(valor) {
         if (!valor) return '—';
@@ -159,15 +162,20 @@
     async function obtenerUsuariosPreparados_() {
         const { data: usuariosBrutos, error } = await cliente
             .from('profiles')
-            .select('id, nombre, apellidos, email, rol, activo, created_at')
+            .select('id, nombre, apellidos, email, rol, activo, created_at, primer_acceso_en')
             .order('created_at', { ascending: false });
 
         if (error) return { ok: false, error: error.message };
 
         const datos = (usuariosBrutos || []).map(function (u, i) {
+            // "Pendiente de activar" (nunca ha entrado todavía) solo
+            // tiene sentido si la cuenta no está también bloqueada —
+            // bloqueada manda siempre (Fase 18).
+            const estado = u.activo === false ? 'bloqueado' : (u.primer_acceso_en ? 'activo' : 'pendiente');
             return {
                 id: u.id, nombre: u.nombre || '', apellidos: u.apellidos || '', email: u.email || '',
-                rol: u.rol, activo: u.activo !== false, created_at: u.created_at,
+                rol: u.rol, activo: u.activo !== false, created_at: u.created_at, estado: estado,
+                primer_acceso_en: u.primer_acceso_en || null,
                 nombreCompleto: [u.nombre, u.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
                 textoBusqueda: [u.nombre, u.apellidos, u.email].join(' ').toLowerCase(),
                 indiceOriginal: i,
@@ -210,7 +218,7 @@
 
     function comparar_(a, b, campo) {
         if (campo === 'created_at') return new Date(a.created_at) - new Date(b.created_at);
-        if (campo === 'estado') return (a.activo === b.activo) ? 0 : (a.activo ? 1 : -1);
+        if (campo === 'estado') return RANGO_ESTADO_[a.estado] - RANGO_ESTADO_[b.estado];
         if (campo === 'rol') return String(ETIQUETAS_ROL_[a.rol] || '').localeCompare(String(ETIQUETAS_ROL_[b.rol] || ''), 'es', { sensitivity: 'base' });
         if (campo === 'nombre') return a.nombreCompleto.localeCompare(b.nombreCompleto, 'es', { sensitivity: 'base' });
         return String(a[campo] || '').localeCompare(String(b[campo] || ''), 'es', { sensitivity: 'base' });
@@ -255,8 +263,10 @@
             '<td>' + escapar_(u.email) + '</td>' +
             '<td><span class="insignia-rol-usuario insignia-rol-usuario--' + u.rol + '">' + ETIQUETAS_ROL_[u.rol] + '</span></td>' +
             '<td><span class="insignia-estado" style="font-size:0.75rem; font-weight:700; padding:3px 9px; border-radius:999px; ' +
-                (u.activo ? 'color:var(--ok); background:var(--ok-soft);' : 'color:var(--danger); background:var(--danger-soft);') +
-                '">' + (u.activo ? 'Activo' : 'Bloqueado') + '</span></td>' +
+                (u.estado === 'activo' ? 'color:var(--ok); background:var(--ok-soft);'
+                    : u.estado === 'bloqueado' ? 'color:var(--danger); background:var(--danger-soft);'
+                        : 'color:#a16207; background:rgba(161, 98, 7, 0.12);') +
+                '">' + ETIQUETAS_ESTADO_[u.estado] + '</span></td>' +
             '<td>' + formatearFecha_(u.created_at) + '</td>';
         return fila;
     }
@@ -402,7 +412,7 @@
                 usuarios_.forEach(function (u) { u.indiceOriginal++; });
                 usuarios_.unshift({
                     id: json.id, nombre: cuerpo.nombre, apellidos: cuerpo.apellidos, email: cuerpo.email.toLowerCase(),
-                    rol: cuerpo.rol, activo: true, created_at: new Date().toISOString(), indiceOriginal: 0,
+                    rol: cuerpo.rol, activo: true, estado: 'pendiente', primer_acceso_en: null, created_at: new Date().toISOString(), indiceOriginal: 0,
                     nombreCompleto: [cuerpo.nombre, cuerpo.apellidos].filter(Boolean).join(' '),
                     textoBusqueda: [cuerpo.nombre, cuerpo.apellidos, cuerpo.email].join(' ').toLowerCase(),
                 });
@@ -582,7 +592,10 @@
                 return;
             }
             const u = usuarios_.find(function (x) { return x.id === idUsuario; });
-            if (u) u.activo = !activoActual;
+            if (u) {
+                u.activo = !activoActual;
+                u.estado = u.activo === false ? 'bloqueado' : (u.primer_acceso_en ? 'activo' : 'pendiente');
+            }
             repintar_();
         }
     });

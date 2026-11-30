@@ -151,6 +151,11 @@
             return;
         }
 
+        // Marca el primer/último acceso real de esta cuenta y añade una
+        // fila al historial de accesos (Fase 18) — nunca bloquea el
+        // login si falla, solo queda sin registrar esa vez.
+        try { await cliente.rpc('registrar_acceso_'); } catch (e) { /* no crítico */ }
+
         // En móvil, redirigir justo después de cerrarse el teclado (tras
         // enviar el formulario) deja a veces la página "congelada" hasta
         // que el usuario toca la pantalla. Quitar el foco del campo
