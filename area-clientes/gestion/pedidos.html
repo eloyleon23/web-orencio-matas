@@ -88,7 +88,13 @@
         margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);
         display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
-    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; font-weight: 700; }
+    /* Sin "white-space: nowrap": con el texto largo que lleva ahora
+       ("Editado por (obligatorio — nombre de quien hace ESTE
+       cambio)") forzaba su propio ancho por encima del de la modal
+       en móvil, y eso arrastraba TODO el contenido de la modal hacia
+       los lados al deslizar el dedo — a petición de Eloy
+       (30/11/2026). */
+    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); font-weight: 700; min-width: 0; }
     .campo-editor-manual input { width: auto; flex: 1; min-width: 200px; margin: 0; }
     /* Resalta el botón "Guardar" en cuanto hay cambios de seguimiento
        sin guardar — a petición de Eloy (30/11/2026), para que no pase
