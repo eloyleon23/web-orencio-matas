@@ -359,7 +359,6 @@
                         <th data-campo="albaran">Albarán <span class="icono-orden">▾</span></th>
                         <th data-campo="factura">Factura <span class="icono-orden">▾</span></th>
                         <th data-campo="bultos">Bultos <span class="icono-orden">▾</span></th>
-                        <th>Equipo (por fase)</th>
                         <th data-campo="actualizado_en">Última edición <span class="icono-orden">▾</span></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
@@ -805,19 +804,6 @@
         p.estado = nuevoEstado;
         if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
         p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
-        // Refleja también en "Equipo (por fase)", igual que hace el
-        // trigger en la BBDD sobre pedido_historial_estados, quién
-        // hizo ESTA transición concreta (no solo "última edición") —
-        // sin esperar a recargar la tabla.
-        const miNombre_ = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : null;
-        if (miNombre_ && p.equipoPorFase) {
-            const fila = p.equipoPorFase.find(function (f) { return f.etiqueta === ESTADOS_LABEL_[nuevoEstado]; });
-            if (fila) fila.nombre = miNombre_;
-            else if (nuevoEstado === 'rechazada') {
-                p.equipoPorFase.splice(ESTADOS_ORDEN_.indexOf('en_revision') + 1, 0,
-                    { etiqueta: ESTADOS_LABEL_.rechazada, nombre: miNombre_ });
-            }
-        }
         await marcarEditadoPorMi_(p, nombreManual);
         repintar_();
 
@@ -874,33 +860,6 @@
 
     // En una función aparte para poder repetir exactamente la misma
     // carga desde el botón "Recargar".
-    // "Equipo (por fase)" — quién hizo cada cambio de estado, en el
-    // mismo orden que el propio flujo (ESTADOS_ORDEN_, con "Rechazada"
-    // como rama si el pedido pasó por ahí). Antes salía de 4 columnas
-    // sueltas (confirmado_por/preparado_por/cerrado_por/entregado_por)
-    // que ya no cubrían los 8 estados actuales ni coincidían con sus
-    // fases (venían de antes del Bloque 1 — revisión/confirmación/
-    // rechazo) — a petición de Eloy (30/11/2026) se sustituyen por el
-    // mismo histórico que ya alimenta el diagrama de estados
-    // (pedido_historial_estados), con una sola consulta para toda la
-    // tabla en vez de una por fila.
-    function construirEquipoPorFase_(filasHistorial) {
-        const nombrePorEstado = {};
-        filasHistorial.forEach(function (f) {
-            if (nombrePorEstado[f.estado_nuevo] !== undefined) return;
-            const autor = desenvolver_(f.profiles);
-            nombrePorEstado[f.estado_nuevo] = autor ? [autor.nombre, autor.apellidos].filter(Boolean).join(' ') || null : null;
-        });
-        const lista = ESTADOS_ORDEN_.map(function (valor) {
-            return { etiqueta: ESTADOS_LABEL_[valor], nombre: nombrePorEstado[valor] || null };
-        });
-        if (filasHistorial.some(function (f) { return f.estado_nuevo === 'rechazada'; })) {
-            lista.splice(ESTADOS_ORDEN_.indexOf('en_revision') + 1, 0,
-                { etiqueta: ESTADOS_LABEL_.rechazada, nombre: nombrePorEstado.rechazada || null });
-        }
-        return lista;
-    }
-
     async function obtenerPedidosPreparados_() {
         const { data: pedidosBrutos, error } = await cliente
             .from('propuestas_pedido')
@@ -943,32 +902,12 @@
                 comercialId: clienteInfo.comercial_id || '',
                 comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
                 editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
-                equipoPorFase: [],
                 dias: diasEntre_(fechaInicio, p.entregado_en || new Date()),
                 textoBusqueda: [perfilCliente.nombre, perfilCliente.apellidos, perfilCliente.email, clienteInfo.empresa, perfilComercial.nombre, perfilComercial.apellidos]
                     .concat(lineas.map(function (l) { return l.ref + ' ' + l.nombre; }))
                     .join(' ').toLowerCase(),
             };
         });
-
-        const ids = datos.map(function (p) { return p.id; });
-        if (ids.length) {
-            const { data: historialBruto, error: errorHistorial } = await cliente
-                .from('pedido_historial_estados')
-                .select('propuesta_id, estado_nuevo, cambiado_en, profiles(nombre, apellidos)')
-                .in('propuesta_id', ids)
-                .order('cambiado_en', { ascending: true });
-            if (!errorHistorial && historialBruto) {
-                const historialPorPedido = {};
-                historialBruto.forEach(function (f) {
-                    if (!historialPorPedido[f.propuesta_id]) historialPorPedido[f.propuesta_id] = [];
-                    historialPorPedido[f.propuesta_id].push(f);
-                });
-                datos.forEach(function (p) {
-                    p.equipoPorFase = construirEquipoPorFase_(historialPorPedido[p.id] || []);
-                });
-            }
-        }
         return { ok: true, datos: datos };
     }
 
@@ -1153,11 +1092,6 @@
             '<td>' + (p.albaran ? escapar_(p.albaran) : '—') + '</td>' +
             '<td>' + (p.factura ? escapar_(p.factura) : '—') + '</td>' +
             '<td>' + (p.bultos ? p.bultos : '—') + '</td>' +
-            '<td style="font-size:0.78rem; line-height:1.5;">' +
-                (p.equipoPorFase || []).map(function (f) {
-                    return escapar_(f.etiqueta) + ': ' + (f.nombre ? escapar_(f.nombre) : '—');
-                }).join('<br>') +
-            '</td>' +
             '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>';
         return fila;
     }
