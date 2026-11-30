@@ -938,10 +938,14 @@
     function construirMultiSelectEstado_(idContenedor, opciones, seleccionSet, etiqueta, alCambiar) {
         const contenedor = document.getElementById(idContenedor);
         const estabaAbierto = contenedor.classList.contains('abierto');
+        // El contador solo se muestra cuando hay una selección PARCIAL
+        // — todo marcado (el valor por defecto) o nada marcado se ven
+        // igual de "sin filtro específico" que un simple recuento.
+        function esSeleccionParcial_() { return seleccionSet.size > 0 && seleccionSet.size < opciones.length; }
         contenedor.innerHTML =
             '<button type="button" class="multi-select__boton">' +
                 '<span>' + etiqueta + '</span>' +
-                (seleccionSet.size ? '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>' : '') +
+                (esSeleccionParcial_() ? '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>' : '') +
             '</button>' +
             '<div class="multi-select__panel"><div class="multi-select__lista"></div></div>';
 
@@ -955,7 +959,7 @@
             chk.addEventListener('change', function () {
                 if (this.checked) seleccionSet.add(this.dataset.valor); else seleccionSet.delete(this.dataset.valor);
                 const contador = boton.querySelector('.multi-select__boton-contador');
-                if (seleccionSet.size) {
+                if (esSeleccionParcial_()) {
                     if (contador) contador.textContent = seleccionSet.size;
                     else boton.insertAdjacentHTML('beforeend', '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>');
                 } else if (contador) {
@@ -987,6 +991,10 @@
         { valor: 'en_reparto', etiqueta: 'En reparto' },
         { valor: 'entregada', etiqueta: 'Entregada' },
     ];
+    // Por defecto, todos marcados — equivale a "sin filtro", pero a
+    // petición de Eloy (30/11/2026) deben verse ya marcados al abrir
+    // el panel, en vez de vacío.
+    ESTADOS_FILTRO_OPCIONES_.forEach(function (o) { filtrosEstado_.add(o.valor); });
     construirMultiSelectEstado_('filtroEstado', ESTADOS_FILTRO_OPCIONES_, filtrosEstado_, 'Estado', function () {
         paginaActual_ = 1;
         repintar_();
