@@ -18,13 +18,25 @@ if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) {
 // en el mismo navegador (misma pestaña o distinta, da igual): abrir
 // una simulación nunca puede cerrar ni pisar la sesión de quien la
 // abre. Ver area-clientes/simular.html.
+// Si no se indica explícitamente (true/false), se usa el valor
+// ambiente "window.enSimulacionAreaClientes_" — lo fija cada página
+// nada más detectar "?simulacion=1" (catalogo.html, mis-pedidos.html,
+// propuesta.html) y vale "false"/"undefined" en cualquier otra
+// página, así que esto nunca cambia nada fuera de esas tres. Hace
+// falta porque las funciones compartidas de assets/propuesta-cliente.js
+// (obtenerOCrearBorradorPropuesta_, listarPropuestasCliente_…) llaman
+// a esta función SIN pasarle nada — si no fuera por este valor
+// ambiente, usarían siempre el almacenamiento normal (el de quien está
+// simulando) en vez del de la simulación, por mucho que la propia
+// página ya hubiera resuelto bien su "cliente" local.
 window.obtenerClienteSupabase_ = function (simulacion) {
-    const clave = simulacion ? '_clienteSupabaseSimulacion' : '_clienteSupabase';
+    const usarSimulacion = simulacion !== undefined ? simulacion : !!window.enSimulacionAreaClientes_;
+    const clave = usarSimulacion ? '_clienteSupabaseSimulacion' : '_clienteSupabase';
     if (!window[clave]) {
         window[clave] = window.supabase.createClient(
             window.SUPABASE_URL,
             window.SUPABASE_ANON_KEY,
-            simulacion ? { auth: { storageKey: 'sb-simulacion-auth' } } : undefined
+            usarSimulacion ? { auth: { storageKey: 'sb-simulacion-auth' } } : undefined
         );
     }
     return window[clave];

@@ -71,41 +71,100 @@
 <script src="assets/propuesta-cliente.js"></script>
 <script>
 (async function () {
-    const sesion = await window.exigirSesionAreaClientes_();
-    if (!sesion) return;
-
-    const cliente = window.obtenerClienteSupabase_();
+    // ?simulacion=1 — llegado desde catalogo.html durante una
+    // simulación: misma sesión con almacenamiento propio, nunca la de
+    // quien está simulando. Solo para CONSULTAR el pedido en curso —
+    // nunca se crea uno si no existiera ya, y todo lo que lo editaría
+    // (cantidades, notas, quitar, vaciar, enviar) se deshabilita más
+    // abajo.
+    const enSimulacion = new URLSearchParams(window.location.search).get('simulacion') === '1';
+    window.enSimulacionAreaClientes_ = enSimulacion;
+    const cliente = window.obtenerClienteSupabase_(enSimulacion);
     const ayuda = document.getElementById('ayuda');
     const avisoError = document.getElementById('avisoError');
     const avisoOk = document.getElementById('avisoOk');
-    window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
-    window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
 
-    document.getElementById('botonSalir').addEventListener('click', async function () {
-        await cliente.auth.signOut();
-        window.location.href = 'index.html';
-    });
+    let sesion;
+    if (enSimulacion) {
+        const banda = document.createElement('div');
+        banda.className = 'banda-simulacion';
+        banda.textContent = 'MODO SIMULACIÓN — solo visualización, no se puede actuar en nombre del cliente';
+        document.body.prepend(banda);
+        document.body.style.paddingTop = '34px';
 
-    const { data: borrador, error: errorBorrador } = await window.obtenerOCrearBorradorPropuesta_();
-    if (errorBorrador || !borrador) {
-        ayuda.textContent = '';
-        avisoError.textContent = 'No se ha podido cargar tu pedido: ' + (errorBorrador || 'error desconocido');
-        avisoError.classList.add('activo');
-        return;
+        const { data } = await cliente.auth.getSession();
+        if (!data.session) {
+            ayuda.textContent = '';
+            avisoError.textContent = 'La simulación ha caducado. Vuelve a generarla desde el listado de clientes.';
+            avisoError.classList.add('activo');
+            document.getElementById('botonSalir').style.display = 'none';
+            return;
+        }
+        sesion = data.session;
+        document.querySelector('a[href="catalogo.html"]').href = 'catalogo.html?simulacion=1';
+        document.querySelector('a[href="mis-pedidos.html"]').href = 'mis-pedidos.html?simulacion=1';
+        document.getElementById('botonSalir').textContent = 'Salir de la simulación';
+        document.getElementById('botonSalir').addEventListener('click', async function () {
+            await cliente.auth.signOut();
+            window.close();
+        });
+    } else {
+        sesion = await window.exigirSesionAreaClientes_();
+        if (!sesion) return;
+        window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
+        window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
+        document.getElementById('botonSalir').addEventListener('click', async function () {
+            await cliente.auth.signOut();
+            window.location.href = 'index.html';
+        });
+    }
+
+    let borrador;
+    if (enSimulacion) {
+        const miClienteIdSim_ = await window.obtenerMiClienteId_(cliente, sesion.user.id);
+        const { data: borradorExistente } = await cliente
+            .from('propuestas_pedido')
+            .select('id, estado, notas, creado_en, actualizado_en')
+            .eq('cliente_id', miClienteIdSim_)
+            .eq('estado', 'borrador')
+            .limit(1)
+            .maybeSingle();
+        if (!borradorExistente) {
+            ayuda.textContent = '';
+            document.getElementById('bloqueVacio').style.display = 'block';
+            return;
+        }
+        borrador = borradorExistente;
+    } else {
+        const { data: borradorPropio, error: errorBorrador } = await window.obtenerOCrearBorradorPropuesta_();
+        if (errorBorrador || !borradorPropio) {
+            ayuda.textContent = '';
+            avisoError.textContent = 'No se ha podido cargar tu pedido: ' + (errorBorrador || 'error desconocido');
+            avisoError.classList.add('activo');
+            return;
+        }
+        borrador = borradorPropio;
     }
 
     // Permitir/impedir pedidos online e importe mínimo (Fase 16) — se
     // comprueban también en la base de datos (defensa en profundidad);
     // aquí es solo para dar un mensaje claro sin tener que intentarlo
-    // primero.
+    // primero. No hace falta en simulación: ahí ya no hay botón de
+    // enviar de ningún tipo.
+    let permitePedidosOnline_ = true;
+    let pedidoMinimoImporte_ = null;
+    if (enSimulacion) {
+        document.getElementById('botonEnviar').style.display = 'none';
+        document.getElementById('botonVaciar').style.display = 'none';
+    } else {
     const miClienteId_ = await window.obtenerMiClienteId_(cliente, sesion.user.id);
     const { data: datosPedidoCliente_ } = await cliente
         .from('clientes')
         .select('permite_pedidos_online, pedido_minimo_importe')
         .eq('id', miClienteId_)
         .maybeSingle();
-    const permitePedidosOnline_ = !datosPedidoCliente_ || datosPedidoCliente_.permite_pedidos_online !== false;
-    const pedidoMinimoImporte_ = datosPedidoCliente_ ? Number(datosPedidoCliente_.pedido_minimo_importe) || null : null;
+    permitePedidosOnline_ = !datosPedidoCliente_ || datosPedidoCliente_.permite_pedidos_online !== false;
+    pedidoMinimoImporte_ = datosPedidoCliente_ ? Number(datosPedidoCliente_.pedido_minimo_importe) || null : null;
     if (!permitePedidosOnline_) {
         document.getElementById('botonEnviar').style.display = 'none';
         avisoError.textContent = 'Tu cuenta no permite enviar pedidos online — contacta con tu comercial para tramitarlo.';
@@ -114,6 +173,7 @@
         const ayudaMinimo = document.getElementById('ayudaPedidoMinimo');
         ayudaMinimo.textContent = 'Importe mínimo de pedido: ' + pedidoMinimoImporte_.toFixed(2).replace('.', ',') + ' €.';
         ayudaMinimo.style.display = 'block';
+    }
     }
 
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
@@ -169,6 +229,13 @@
                 '<button type="button" class="linea-pedido__quitar" title="Quitar del pedido" aria-label="Quitar del pedido">✕</button>' +
                 '<textarea class="linea-pedido__notas" placeholder="Información adicional para el comercial sobre este producto (opcional)">' + (l.notas || '') + '</textarea>';
             lista.appendChild(fila);
+
+            if (enSimulacion) {
+                fila.querySelector('.linea-pedido__cantidad').disabled = true;
+                fila.querySelector('.linea-pedido__notas').disabled = true;
+                fila.querySelector('.linea-pedido__quitar').style.display = 'none';
+                return;
+            }
 
             fila.querySelector('.linea-pedido__notas').addEventListener('change', async function () {
                 const textarea = this;
@@ -235,6 +302,7 @@
 
     const notasGeneralTextarea = document.getElementById('notasPedidoGeneral');
     notasGeneralTextarea.value = borrador.notas || '';
+    notasGeneralTextarea.disabled = enSimulacion;
     notasGeneralTextarea.addEventListener('change', async function () {
         notasGeneralTextarea.disabled = true;
         const { error: errorNotasGenerales } = await window.actualizarNotasPedido_(borrador.id, notasGeneralTextarea.value.trim());

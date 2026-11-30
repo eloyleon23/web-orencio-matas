@@ -1108,7 +1108,7 @@ document.getElementById('modalAnadirPedidoOverlay').addEventListener('click', fu
 });
 
 window.actualizarContadorPedido_ = async function () {
-    if (window.enSimulacionAreaClientes_ || !window.propuestaBorradorId_) return;
+    if (!window.propuestaBorradorId_) return;
     const n = await window.contarLineasBorrador_(window.propuestaBorradorId_);
     const boton = document.getElementById('btnMiPedido');
     const contador = document.getElementById('btnMiPedido__contador');
@@ -1128,7 +1128,6 @@ window.actualizarContadorPedido_ = async function () {
 // la vista de detalle, si está abierta) — llamarlo tras cualquier
 // cambio (añadir, editar, quitar, vaciar, enviar).
 window.refrescarLineasEnPedido_ = async function () {
-    if (window.enSimulacionAreaClientes_) { return; }
     if (window.propuestaBorradorId_) {
         const { data } = await window.obtenerMapaLineasPorRef_(window.propuestaBorradorId_);
         window.lineasEnPedido_ = data || {};
@@ -1148,7 +1147,10 @@ window.refrescarLineasEnPedido_ = async function () {
 function formatearEurosPedido_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
 
 window.abrirModalPedido_ = async function () {
-    if (window.enSimulacionAreaClientes_) return;
+    // En simulación solo se puede CONSULTAR el pedido en curso, nunca
+    // crear uno — si todavía no existe ningún borrador, no hay nada
+    // que mostrar (nunca se crea uno de la nada "para el cliente").
+    if (window.enSimulacionAreaClientes_ && !window.propuestaBorradorId_) return;
     if (!window.propuestaBorradorId_) {
         const { data: borrador, error } = await window.obtenerOCrearBorradorPropuesta_();
         if (error || !borrador) return;
@@ -1158,6 +1160,16 @@ window.abrirModalPedido_ = async function () {
     document.getElementById('modalPedidoNotasGenerales').value = (borradorActual && borradorActual.notas) || '';
     document.getElementById('modalPedidoOverlay').classList.add('activo');
     await window.repintarModalPedido_();
+
+    // En simulación, "Mi pedido" es solo para consultar — nunca para
+    // tocar nada (ver el porqué más arriba, en crearBotonCarritoAnadir_).
+    if (window.enSimulacionAreaClientes_) {
+        document.getElementById('modalPedidoNotasGenerales').disabled = true;
+        document.getElementById('modalPedidoVaciar').style.display = 'none';
+        document.getElementById('modalPedidoEnviar').style.display = 'none';
+        document.querySelectorAll('#modalPedidoLista .linea-pedido__cantidad, #modalPedidoLista .linea-pedido__notas').forEach(function (el) { el.disabled = true; });
+        document.querySelectorAll('#modalPedidoLista .linea-pedido__quitar').forEach(function (el) { el.style.display = 'none'; });
+    }
 };
 
 window.repintarModalPedido_ = async function () {
@@ -1470,8 +1482,25 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     }
 
     // Fase 4: enlace a "Mis pedidos" + borrador de propuesta (para el
-    // contador del botón flotante "Mi pedido") — nunca en simulación.
-    if (!enSimulacion) {
+    // contador del botón flotante "Mi pedido"). En simulación SÍ se
+    // cargan ambos (solo para consultar — nunca para crear un
+    // borrador nuevo si no existiera ya) — ver más abajo, el propio
+    // modal/página se pintan en modo solo lectura.
+    if (enSimulacion) {
+        document.getElementById('enlaceMisPedidos').href = 'mis-pedidos.html?simulacion=1';
+        document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
+        const { data: borradorExistente } = await cliente
+            .from('propuestas_pedido')
+            .select('id')
+            .eq('cliente_id', miClienteId)
+            .eq('estado', 'borrador')
+            .limit(1)
+            .maybeSingle();
+        if (borradorExistente) {
+            window.propuestaBorradorId_ = borradorExistente.id;
+            await window.refrescarLineasEnPedido_();
+        }
+    } else {
         document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
         const { data: borrador } = await window.obtenerOCrearBorradorPropuesta_();
         if (borrador) {

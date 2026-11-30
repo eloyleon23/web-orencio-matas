@@ -99,20 +99,51 @@
 <script src="assets/propuesta-cliente.js"></script>
 <script>
 (async function () {
-    const sesion = await window.exigirSesionAreaClientes_();
-    if (!sesion) return;
-
-    const cliente = window.obtenerClienteSupabase_();
+    // ?simulacion=1 — llegado desde catalogo.html durante una
+    // simulación (ver ese archivo): misma sesión con almacenamiento
+    // propio, nunca la de quien está simulando. Solo para CONSULTAR —
+    // las acciones que mandan algo en nombre del cliente ("Reutilizar
+    // este pedido", "Solicitar copia de factura") se ocultan más abajo.
+    const enSimulacion = new URLSearchParams(window.location.search).get('simulacion') === '1';
+    window.enSimulacionAreaClientes_ = enSimulacion;
+    const cliente = window.obtenerClienteSupabase_(enSimulacion);
     const ayuda = document.getElementById('ayuda');
     const avisoError = document.getElementById('avisoError');
     const avisoOk = document.getElementById('avisoOk');
-    window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
-    window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
 
-    document.getElementById('botonSalir').addEventListener('click', async function () {
-        await cliente.auth.signOut();
-        window.location.href = 'index.html';
-    });
+    let sesion;
+    if (enSimulacion) {
+        const banda = document.createElement('div');
+        banda.className = 'banda-simulacion';
+        banda.textContent = 'MODO SIMULACIÓN — solo visualización, no se puede actuar en nombre del cliente';
+        document.body.prepend(banda);
+        document.body.style.paddingTop = '34px';
+
+        const { data } = await cliente.auth.getSession();
+        if (!data.session) {
+            ayuda.textContent = '';
+            avisoError.textContent = 'La simulación ha caducado. Vuelve a generarla desde el listado de clientes.';
+            avisoError.classList.add('activo');
+            document.getElementById('botonSalir').style.display = 'none';
+            return;
+        }
+        sesion = data.session;
+        document.querySelector('a[href="catalogo.html"]').href = 'catalogo.html?simulacion=1';
+        document.getElementById('botonSalir').textContent = 'Salir de la simulación';
+        document.getElementById('botonSalir').addEventListener('click', async function () {
+            await cliente.auth.signOut();
+            window.close();
+        });
+    } else {
+        sesion = await window.exigirSesionAreaClientes_();
+        if (!sesion) return;
+        window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
+        window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
+        document.getElementById('botonSalir').addEventListener('click', async function () {
+            await cliente.auth.signOut();
+            window.location.href = 'index.html';
+        });
+    }
 
     const ESTADOS_CON_SEGUIMIENTO_ = ['confirmada', 'lista_para_enviar', 'en_reparto', 'entregada'];
     const ESTADOS_LABEL_ = {
@@ -197,11 +228,13 @@
                             (p.fecha_estimada_entrega ? '<br><strong>Fecha estimada de entrega:</strong> ' + formatearSoloFecha_(p.fecha_estimada_entrega) : '') + '</div>'
                         : '') +
                     (esBorrador
-                        ? '<div class="tarjeta-pedido__acciones"><a class="boton-principal" style="text-decoration:none; display:inline-block; width:auto; padding:9px 16px;" href="propuesta.html">Ir a este pedido</a></div>'
-                        : '<div class="tarjeta-pedido__acciones">' +
-                            (p.estado === 'entregada' ? '<button type="button" class="boton-secundario" data-solicitar-factura="' + p.id + '">Solicitar copia de factura</button>' : '') +
-                            '<button type="button" class="boton-secundario" data-id="' + p.id + '">Reutilizar este pedido</button>' +
-                          '</div>');
+                        ? '<div class="tarjeta-pedido__acciones"><a class="boton-principal" style="text-decoration:none; display:inline-block; width:auto; padding:9px 16px;" href="propuesta.html' + (window.enSimulacionAreaClientes_ ? '?simulacion=1' : '') + '">Ir a este pedido</a></div>'
+                        : (window.enSimulacionAreaClientes_
+                            ? ''
+                            : '<div class="tarjeta-pedido__acciones">' +
+                                (p.estado === 'entregada' ? '<button type="button" class="boton-secundario" data-solicitar-factura="' + p.id + '">Solicitar copia de factura</button>' : '') +
+                                '<button type="button" class="boton-secundario" data-id="' + p.id + '">Reutilizar este pedido</button>' +
+                              '</div>'));
                 pintado = true;
 
                 const botonFactura = detalle.querySelector('button[data-solicitar-factura]');
@@ -236,8 +269,9 @@
                     });
                 }
 
-                if (!esBorrador) {
-                    detalle.querySelector('button[data-id]').addEventListener('click', async function (ev) {
+                const botonReutilizar = !esBorrador ? detalle.querySelector('button[data-id]') : null;
+                if (botonReutilizar) {
+                    botonReutilizar.addEventListener('click', async function (ev) {
                         ev.stopPropagation();
                         const boton = this;
                         const confirmado = await window.confirmarModal_(
