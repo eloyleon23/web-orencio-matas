@@ -67,6 +67,22 @@ const ICONO_CAJA_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 // abra el chat.
 const RUTA_LOGO_CHAT_ = (document.currentScript ? document.currentScript.src.replace(/[^/]*$/, '') : 'assets/') + 'logo-icono.png';
 
+// Llamado desde el ciclo de refresco de notificaciones
+// (assets/notificaciones.js) en cuanto detecta un aviso NUEVO de
+// chat_mensaje sin leer — si la modal de chat está abierta y es
+// justo la conversación de ese cliente, la refresca para que el
+// mensaje nuevo aparezca solo, sin tener que cerrarla y reabrirla.
+// Si está cerrada, o es la conversación de otro cliente, no hace
+// nada. Reutiliza el propio botón "Recargar" de la modal (mismo
+// icono girando y todo) en vez de duplicar su lógica.
+window.refrescarChatSiAbierto_ = function (idClienteAfectado) {
+    const overlay = document.getElementById('modalChatOverlay');
+    if (!overlay || !overlay.classList.contains('activo')) return;
+    if (overlay.dataset.idCliente !== String(idClienteAfectado)) return;
+    const botonRecargar = document.getElementById('botonRecargarChat');
+    if (botonRecargar) botonRecargar.click();
+};
+
 // "alAbrirse" (opcional) se llama en cuanto la modal ya es visible en
 // pantalla — antes de empezar a cargar los mensajes, que es lo que
 // puede tardar. Así el botón que la abrió (flotante o de la fila de
@@ -135,6 +151,12 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '</form>' +
         '</div>';
     overlay.classList.add('activo');
+    // De qué conversación es la modal que está abierta AHORA — lo lee
+    // refrescarChatSiAbierto_ (llamado desde el ciclo de
+    // notificaciones) para saber si le toca refrescarse sola cuando
+    // llega un mensaje nuevo, o si la modal está cerrada o es la de
+    // otro cliente.
+    overlay.dataset.idCliente = String(idCliente);
     if (typeof alAbrirse === 'function') alAbrirse();
 
     const contenedorMensajes = document.getElementById('chatMensajes');
@@ -182,6 +204,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         }
         limpiarAdjuntoPendiente_();
         overlay.classList.remove('activo');
+        overlay.dataset.idCliente = '';
     }
     document.getElementById('botonCerrarChat').addEventListener('click', cerrar_);
     overlay.addEventListener('click', function (ev) {
