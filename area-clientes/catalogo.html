@@ -1517,6 +1517,17 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
     }
 
+    // El enlace navega de verdad a otra página (nunca es una SPA) —
+    // hasta que esa página cargue y haga su propia comprobación de
+    // sesión puede tardar un momento en notarse algo en pantalla. Un
+    // spinner en el propio enlace, en cuanto se pulsa, evita la
+    // sensación de que no ha pasado nada o de que ha fallado — la
+    // navegación sigue su curso normal, esto solo cambia lo que se ve
+    // mientras tanto.
+    document.getElementById('enlaceMisPedidos').addEventListener('click', function () {
+        this.innerHTML = '<span class="cargando-spinner"></span>Mis pedidos';
+    });
+
     const { data: datosCliente, error: errorCliente } = await cliente
         .from('clientes')
         .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo, ver_precios, permite_pedidos_online')

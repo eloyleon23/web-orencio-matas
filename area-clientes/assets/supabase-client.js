@@ -101,7 +101,28 @@ window.exigirRolAreaClientes_ = async function (rolesPermitidos, rutaLogin, ruta
         window.location.href = rutaSinPermiso || rutaLogin || 'index.html';
         return null;
     }
+    // Se guarda el rol ya confirmado para que la página de gestión
+    // SIGUIENTE pueda mostrar de entrada los enlaces de "Usuarios"/
+    // "Accesos" sin esperar a esta misma consulta (ver
+    // aplicarCacheRolSidebar_ más abajo) — nunca se usa para decidir
+    // permisos de verdad, solo para no hacer parpadear el sidebar
+    // mientras se repite esta comprobación real en cada página.
+    try { sessionStorage.setItem('om_rol_cache_', perfil.rol); } catch (e) { /* almacenamiento no disponible */ }
     return { sesion, perfil };
+};
+
+// Aplica YA, sin esperar red, el último rol confirmado (si lo hay) a
+// los enlaces de sidebar que solo ve administrador — para que no se
+// vean parpadear (aparecer tarde) al navegar entre páginas de gestión.
+// Se llama como primera línea del script de cada página, antes del
+// "await exigirRolAreaClientes_"; ese await, al resolver, confirma o
+// corrige esto con el dato real (siempre gana la comprobación real).
+window.aplicarCacheRolSidebar_ = function () {
+    try {
+        if (sessionStorage.getItem('om_rol_cache_') === 'administrador') {
+            document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+        }
+    } catch (e) { /* almacenamiento no disponible — se queda como estaba, sin parpadeo que evitar */ }
 };
 
 // Modal de confirmación con estilo propio, en vez del confirm()

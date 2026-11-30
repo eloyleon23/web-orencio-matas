@@ -105,6 +105,7 @@
 <script src="../assets/notificaciones.js"></script>
 <script>
 (async function () {
+    window.aplicarCacheRolSidebar_();
     const resultado = await window.exigirRolAreaClientes_(
         ['comercial', 'almacen', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
@@ -121,6 +122,8 @@
     if (rol === 'administrador') {
         document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
         document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+    } else {
+        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'none'; });
     }
 
     const cliente = window.obtenerClienteSupabase_();

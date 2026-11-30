@@ -51,20 +51,54 @@
                         <option value="cliente_activo">Activar/bloquear cliente</option>
                         <option value="usuario_activo">Activar/bloquear usuario</option>
                     </select>
+                    <select id="filtroCliente" style="width:auto;">
+                        <option value="">Todos los clientes</option>
+                    </select>
+                    <select id="filtroActor" style="width:auto;">
+                        <option value="">Cualquiera</option>
+                    </select>
+                    <div class="tabla-herramientas__fechas">
+                        <label for="filtroFechaDesde" style="margin:0; font-size:0.78rem; color:var(--muted);">Desde</label>
+                        <input type="date" id="filtroFechaDesde" style="width:auto;">
+                        <label for="filtroFechaHasta" style="margin:0; font-size:0.78rem; color:var(--muted);">Hasta</label>
+                        <input type="date" id="filtroFechaHasta" style="width:auto;">
+                    </div>
+                </div>
+                <div class="tabla-herramientas tabla-herramientas--acciones">
                     <button type="button" class="boton-recargar-tabla" id="botonRecargarActividad" title="Recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></button>
                 </div>
 
                 <div class="tabla-scroll tabla-adaptativa">
                 <table>
                     <thead><tr>
-                        <th>Fecha</th>
-                        <th>Tipo</th>
-                        <th>Detalle</th>
-                        <th>Cliente</th>
-                        <th>Hecho por</th>
+                        <th data-campo="creado_en">Fecha <span class="icono-orden">▾</span></th>
+                        <th data-campo="tipo">Tipo <span class="icono-orden">▾</span></th>
+                        <th data-campo="detalleTexto">Detalle <span class="icono-orden">▾</span></th>
+                        <th data-campo="clienteNombre">Cliente <span class="icono-orden">▾</span></th>
+                        <th data-campo="quien">Hecho por <span class="icono-orden">▾</span></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
                 </table>
+                </div>
+
+                <div class="paginacion" id="paginacion">
+                    <span id="paginacionResumen"></span>
+                    <div class="tabla-herramientas__tamano">
+                        <label for="tamanoPagina" style="margin:0;">Por página</label>
+                        <select id="tamanoPagina">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    <div class="paginacion__botones">
+                        <button type="button" id="botonPaginaPrimera" title="Primera página">«</button>
+                        <button type="button" id="botonPaginaAnterior" title="Página anterior" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                        <span id="paginacionTexto"></span>
+                        <button type="button" id="botonPaginaSiguiente" title="Página siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                        <button type="button" id="botonPaginaUltima" title="Última página">»</button>
+                    </div>
                 </div>
             </div>
 
@@ -79,6 +113,7 @@
 <script src="../assets/notificaciones.js"></script>
 <script>
 (async function () {
+    window.aplicarCacheRolSidebar_();
     const resultado = await window.exigirRolAreaClientes_(
         ['comercial', 'almacen', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
@@ -91,6 +126,8 @@
     if (rol === 'administrador') {
         document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
         document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+    } else {
+        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'none'; });
     }
 
     const cliente = window.obtenerClienteSupabase_();
@@ -155,7 +192,7 @@
         const { data, error } = await cliente
             .from('registro_actividad')
             .select(
-                'id, tipo, detalle, creado_en, propuesta_id, cliente_id, usuario_id, ' +
+                'id, tipo, detalle, creado_en, propuesta_id, cliente_id, usuario_id, actor_id, ' +
                 'actor:profiles!registro_actividad_actor_id_fkey(nombre, apellidos), ' +
                 'afectado:profiles!registro_actividad_usuario_id_fkey(nombre, apellidos), ' +
                 'clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos))'
@@ -170,45 +207,172 @@
             return;
         }
 
-        const filas = (data || []).map(function (f) {
+        const filas = (data || []).map(function (f, i) {
             const clienteInfo = desenvolver_(f.clientes) || {};
             const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
             const actor = desenvolver_(f.actor);
             const afectado = desenvolver_(f.afectado);
-            return {
-                tipo: f.tipo,
-                detalle: f.detalle,
-                creado_en: f.creado_en,
+            const actorNombre = nombrePerfil_(actor);
+            const afectadoNombre = nombrePerfil_(afectado);
+            const quien = (f.tipo === 'usuario_activo' && afectadoNombre !== '—')
+                ? actorNombre + ' → sobre ' + afectadoNombre
+                : actorNombre;
+            const filaBase = {
+                id: f.id, tipo: f.tipo, detalle: f.detalle, creado_en: f.creado_en,
+                clienteId: f.cliente_id || '', actorId: f.actor_id || '',
                 clienteNombre: f.cliente_id ? ([perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || clienteInfo.empresa || '—') : '',
-                actorNombre: nombrePerfil_(actor),
-                afectadoNombre: nombrePerfil_(afectado),
+                actorNombre: actorNombre, afectadoNombre: afectadoNombre, quien: quien,
+                indiceOriginal: i,
             };
+            filaBase.detalleTexto = textoDetalle_(filaBase);
+            return filaBase;
         });
 
         ayuda.textContent = filas.length + ' registro(s) (últimos 300).';
         document.getElementById('bloqueTabla').style.display = 'block';
-        window.filasActividad_ = filas;
+        actividad_ = filas;
+        pintarSelectoresCliente_();
         repintar_();
     }
 
+    let actividad_ = [];
+    let filtroTipo_ = '';
+    let filtroClienteId_ = '';
+    let filtroActorId_ = '';
+    let filtroFechaDesde_ = '';
+    let filtroFechaHasta_ = '';
+    let ordenCampo_ = null;
+    let ordenAsc_ = false;
+    let paginaActual_ = 1;
+    let tamanoPagina_ = 50;
+
+    const filtroTipoSelect = document.getElementById('filtroTipo');
+    const filtroClienteSelect = document.getElementById('filtroCliente');
+    const filtroActorSelect = document.getElementById('filtroActor');
+    const fechaDesdeInput = document.getElementById('filtroFechaDesde');
+    const fechaHastaInput = document.getElementById('filtroFechaHasta');
+    const tamanoSelect = document.getElementById('tamanoPagina');
+    const paginacionResumen = document.getElementById('paginacionResumen');
+    const paginacionTexto = document.getElementById('paginacionTexto');
+    const botonPrimera = document.getElementById('botonPaginaPrimera');
+    const botonAnterior = document.getElementById('botonPaginaAnterior');
+    const botonSiguiente = document.getElementById('botonPaginaSiguiente');
+    const botonUltima = document.getElementById('botonPaginaUltima');
+
+    // Selectores de "Cliente" y "Hecho por" — igual que el de
+    // comercial en Pedidos, se rellenan solo con lo que de verdad
+    // aparece en los registros cargados.
+    function pintarSelectoresCliente_() {
+        const clientesVistos_ = {}, clientesEnLista_ = [];
+        const actoresVistos_ = {}, actoresEnLista_ = [];
+        actividad_.forEach(function (f) {
+            if (f.clienteId && !clientesVistos_[f.clienteId]) {
+                clientesVistos_[f.clienteId] = true;
+                clientesEnLista_.push({ id: f.clienteId, nombre: f.clienteNombre });
+            }
+            if (f.actorId && !actoresVistos_[f.actorId]) {
+                actoresVistos_[f.actorId] = true;
+                actoresEnLista_.push({ id: f.actorId, nombre: f.actorNombre });
+            }
+        });
+        clientesEnLista_.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+        actoresEnLista_.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+        const clienteActual = filtroClienteSelect.value, actorActual = filtroActorSelect.value;
+        filtroClienteSelect.innerHTML = '<option value="">Todos los clientes</option>' +
+            clientesEnLista_.map(function (c) { return '<option value="' + c.id + '">' + escapar_(c.nombre) + '</option>'; }).join('');
+        filtroActorSelect.innerHTML = '<option value="">Cualquiera</option>' +
+            actoresEnLista_.map(function (a) { return '<option value="' + a.id + '">' + escapar_(a.nombre) + '</option>'; }).join('');
+        filtroClienteSelect.value = clienteActual;
+        filtroActorSelect.value = actorActual;
+    }
+
+    function comparar_(a, b, campo) {
+        if (campo === 'creado_en') return new Date(a.creado_en) - new Date(b.creado_en);
+        if (campo === 'tipo') return String(TIPO_LABEL_[a.tipo] || a.tipo).localeCompare(String(TIPO_LABEL_[b.tipo] || b.tipo), 'es', { sensitivity: 'base' });
+        return String(a[campo] || '').localeCompare(String(b[campo] || ''), 'es', { sensitivity: 'base' });
+    }
+
+    function listaFiltradaYOrdenada_() {
+        let lista = actividad_.filter(function (f) {
+            if (filtroTipo_ && f.tipo !== filtroTipo_) return false;
+            if (filtroClienteId_ && f.clienteId !== filtroClienteId_) return false;
+            if (filtroActorId_ && f.actorId !== filtroActorId_) return false;
+            if (filtroFechaDesde_ && f.creado_en < filtroFechaDesde_) return false;
+            if (filtroFechaHasta_ && f.creado_en.slice(0, 10) > filtroFechaHasta_) return false;
+            return true;
+        });
+        lista = lista.slice().sort(function (a, b) {
+            if (ordenCampo_) {
+                const resultado = comparar_(a, b, ordenCampo_);
+                if (resultado !== 0) return ordenAsc_ ? resultado : -resultado;
+            }
+            // Sin ordenación explícita, más reciente primero (criterio
+            // de siempre de este listado).
+            return ordenCampo_ ? (a.indiceOriginal - b.indiceOriginal) : (new Date(b.creado_en) - new Date(a.creado_en));
+        });
+        return lista;
+    }
+
+    function actualizarCabecerasOrden_() {
+        document.querySelectorAll('.tabla-adaptativa th[data-campo]').forEach(function (th) {
+            const activo = th.dataset.campo === ordenCampo_;
+            th.toggleAttribute('data-orden-activo', activo);
+            th.querySelector('.icono-orden').textContent = activo ? (ordenAsc_ ? '▲' : '▼') : '▾';
+        });
+    }
+
     function repintar_() {
-        const filtroTipo = document.getElementById('filtroTipo').value;
-        const filas = (window.filasActividad_ || []).filter(function (f) { return !filtroTipo || f.tipo === filtroTipo; });
-        cuerpo.innerHTML = filas.map(function (f) {
-            const quien = (f.tipo === 'usuario_activo' && f.afectadoNombre !== '—')
-                ? f.actorNombre + ' → sobre ' + f.afectadoNombre
-                : f.actorNombre;
+        const filtrada = listaFiltradaYOrdenada_();
+        const total = filtrada.length;
+        const totalPaginas = Math.max(1, Math.ceil(total / tamanoPagina_));
+        if (paginaActual_ > totalPaginas) paginaActual_ = totalPaginas;
+        if (paginaActual_ < 1) paginaActual_ = 1;
+
+        const inicio = (paginaActual_ - 1) * tamanoPagina_;
+        const pagina = filtrada.slice(inicio, inicio + tamanoPagina_);
+
+        cuerpo.innerHTML = pagina.map(function (f) {
             return '<tr>' +
                 '<td>' + formatearFecha_(f.creado_en) + '</td>' +
                 '<td>' + (TIPO_LABEL_[f.tipo] || f.tipo) + '</td>' +
-                '<td class="fila-actividad__detalle">' + escapar_(textoDetalle_(f)) + '</td>' +
+                '<td class="fila-actividad__detalle">' + escapar_(f.detalleTexto) + '</td>' +
                 '<td>' + (f.clienteNombre ? escapar_(f.clienteNombre) : '—') + '</td>' +
-                '<td>' + escapar_(quien) + '</td>' +
+                '<td>' + escapar_(f.quien) + '</td>' +
             '</tr>';
         }).join('') || '<tr><td colspan="5" style="color:var(--muted);">Sin resultados.</td></tr>';
+
+        ayuda.textContent = total + ' registro(s)' + (total !== actividad_.length ? ' (de ' + actividad_.length + ' en total)' : '') + ' — últimos 300.';
+
+        if (total === 0) {
+            paginacionResumen.textContent = 'Sin resultados.';
+            paginacionTexto.textContent = '';
+        } else {
+            paginacionResumen.textContent = 'Mostrando ' + (inicio + 1) + '–' + Math.min(inicio + tamanoPagina_, total) + ' de ' + total;
+            paginacionTexto.textContent = 'Página ' + paginaActual_ + ' de ' + totalPaginas;
+        }
+        botonPrimera.disabled = botonAnterior.disabled = paginaActual_ <= 1;
+        botonUltima.disabled = botonSiguiente.disabled = paginaActual_ >= totalPaginas;
+
+        actualizarCabecerasOrden_();
     }
 
-    document.getElementById('filtroTipo').addEventListener('change', repintar_);
+    filtroTipoSelect.addEventListener('change', function () { filtroTipo_ = filtroTipoSelect.value; paginaActual_ = 1; repintar_(); });
+    filtroClienteSelect.addEventListener('change', function () { filtroClienteId_ = filtroClienteSelect.value; paginaActual_ = 1; repintar_(); });
+    filtroActorSelect.addEventListener('change', function () { filtroActorId_ = filtroActorSelect.value; paginaActual_ = 1; repintar_(); });
+    fechaDesdeInput.addEventListener('change', function () { filtroFechaDesde_ = fechaDesdeInput.value; paginaActual_ = 1; repintar_(); });
+    fechaHastaInput.addEventListener('change', function () { filtroFechaHasta_ = fechaHastaInput.value; paginaActual_ = 1; repintar_(); });
+    tamanoSelect.addEventListener('change', function () { tamanoPagina_ = parseInt(tamanoSelect.value, 10) || 50; paginaActual_ = 1; repintar_(); });
+    document.querySelectorAll('.tabla-adaptativa th[data-campo]').forEach(function (th) {
+        th.addEventListener('click', function () {
+            const campo = th.dataset.campo;
+            if (ordenCampo_ === campo) { ordenAsc_ = !ordenAsc_; } else { ordenCampo_ = campo; ordenAsc_ = true; }
+            repintar_();
+        });
+    });
+    botonPrimera.addEventListener('click', function () { paginaActual_ = 1; repintar_(); });
+    botonAnterior.addEventListener('click', function () { paginaActual_--; repintar_(); });
+    botonSiguiente.addEventListener('click', function () { paginaActual_++; repintar_(); });
+    botonUltima.addEventListener('click', function () { paginaActual_ = Infinity; repintar_(); });
     document.getElementById('botonRecargarActividad').addEventListener('click', cargarYPintar_);
 
     await cargarYPintar_();
