@@ -9,6 +9,35 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
 <link rel="stylesheet" href="../assets/estilos.css?v=20261130a">
 <style>
+    /* Selector múltiple de estados — mismo patrón que Familia/
+       Subfamilia en el catálogo del cliente (catalogo.html), a
+       petición de Eloy (30/11/2026). */
+    .multi-select { position: relative; }
+    .multi-select__boton {
+        display: flex; align-items: center; gap: 6px; width: auto; margin: 0;
+        min-width: 150px; max-width: 220px; padding: 10px 12px;
+        border: 1px solid var(--border); border-radius: 8px; background: var(--white);
+        color: var(--dark); font-size: 0.85rem; font-family: inherit; cursor: pointer;
+        white-space: nowrap;
+    }
+    .multi-select__boton-contador {
+        background: var(--blue); color: white; border-radius: 999px;
+        font-size: 0.68rem; font-weight: 800; padding: 1px 7px; margin-left: auto;
+    }
+    .multi-select__panel {
+        display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 10;
+        background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+        box-shadow: var(--sombra); width: 220px; max-width: 80vw; padding: 10px;
+    }
+    .multi-select.abierto .multi-select__panel { display: block; }
+    .multi-select__lista { max-height: 260px; overflow-y: auto; }
+    .multi-select__opcion {
+        display: flex; align-items: center; gap: 8px; padding: 6px 4px;
+        font-size: 0.85rem; cursor: pointer; border-radius: 6px;
+    }
+    .multi-select__opcion:hover { background: var(--light); }
+    .multi-select__opcion input { margin: 0; width: auto; }
+
     .insignia-estado-pedido {
         font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
         text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; display: inline-block;
@@ -205,17 +234,7 @@
             <div id="bloqueTabla" style="display:none;">
                 <div class="tabla-herramientas">
                     <input type="search" id="filtroPedidos" placeholder="Buscar por cliente, empresa, referencia…" autocomplete="off">
-                    <select id="filtroEstado" style="width:auto;">
-                        <option value="">Todos los estados</option>
-                        <option value="recibida">Recibida</option>
-                        <option value="en_revision">En revisión</option>
-                        <option value="confirmada">Confirmada</option>
-                        <option value="rechazada">Rechazada</option>
-                        <option value="en_preparacion">En preparación</option>
-                        <option value="lista_para_enviar">Lista para enviar</option>
-                        <option value="en_reparto">En reparto</option>
-                        <option value="entregada">Entregada</option>
-                    </select>
+                    <div class="multi-select" id="filtroEstado"></div>
                     <select id="filtroComercial" style="width:auto; display:none;">
                         <option value="">Todos los comerciales</option>
                     </select>
@@ -704,7 +723,7 @@
     }
 
     let filtroTexto_ = '';
-    let filtroEstado_ = '';
+    const filtrosEstado_ = new Set();
     let filtroComercialId_ = '';
     let filtroFechaDesde_ = '';
     let filtroFechaHasta_ = '';
@@ -720,7 +739,6 @@
         }
     });
     const filtroInput = document.getElementById('filtroPedidos');
-    const estadoSelect = document.getElementById('filtroEstado');
     const tamanoSelect = document.getElementById('tamanoPagina');
     const paginacionResumen = document.getElementById('paginacionResumen');
     const paginacionTexto = document.getElementById('paginacionTexto');
@@ -749,7 +767,7 @@
     function listaFiltrada_() {
         return pedidos_.filter(function (p) {
             if (filtroClienteId_ && p.clienteId !== filtroClienteId_) return false;
-            if (filtroEstado_ && p.estado !== filtroEstado_) return false;
+            if (filtrosEstado_.size && !filtrosEstado_.has(p.estado)) return false;
             if (filtroComercialId_ && p.comercialId !== filtroComercialId_) return false;
             if (filtroFechaDesde_ || filtroFechaHasta_) {
                 const fechaPedido = p.fechaInicio ? p.fechaInicio.slice(0, 10) : '';
@@ -913,8 +931,63 @@
             repintar_();
         }, 150);
     });
-    estadoSelect.addEventListener('change', function () {
-        filtroEstado_ = estadoSelect.value;
+    // Selector múltiple de estados — mismo widget que Familia/
+    // Subfamilia en el catálogo del cliente, adaptado aquí a opciones
+    // {valor, etiqueta} (el valor que se guarda en BBDD no es el mismo
+    // texto que se muestra). Sin buscador: solo son 8 opciones fijas.
+    function construirMultiSelectEstado_(idContenedor, opciones, seleccionSet, etiqueta, alCambiar) {
+        const contenedor = document.getElementById(idContenedor);
+        const estabaAbierto = contenedor.classList.contains('abierto');
+        contenedor.innerHTML =
+            '<button type="button" class="multi-select__boton">' +
+                '<span>' + etiqueta + '</span>' +
+                (seleccionSet.size ? '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>' : '') +
+            '</button>' +
+            '<div class="multi-select__panel"><div class="multi-select__lista"></div></div>';
+
+        const boton = contenedor.querySelector('.multi-select__boton');
+        const lista = contenedor.querySelector('.multi-select__lista');
+        lista.innerHTML = opciones.map(function (o) {
+            return '<label class="multi-select__opcion"><input type="checkbox" data-valor="' + o.valor + '"' +
+                (seleccionSet.has(o.valor) ? ' checked' : '') + '>' + o.etiqueta + '</label>';
+        }).join('');
+        lista.querySelectorAll('input[type="checkbox"]').forEach(function (chk) {
+            chk.addEventListener('change', function () {
+                if (this.checked) seleccionSet.add(this.dataset.valor); else seleccionSet.delete(this.dataset.valor);
+                const contador = boton.querySelector('.multi-select__boton-contador');
+                if (seleccionSet.size) {
+                    if (contador) contador.textContent = seleccionSet.size;
+                    else boton.insertAdjacentHTML('beforeend', '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>');
+                } else if (contador) {
+                    contador.remove();
+                }
+                alCambiar();
+            });
+        });
+
+        boton.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            document.querySelectorAll('.multi-select.abierto').forEach(function (el) { if (el !== contenedor) el.classList.remove('abierto'); });
+            contenedor.classList.toggle('abierto');
+        });
+        contenedor.querySelector('.multi-select__panel').addEventListener('click', function (ev) { ev.stopPropagation(); });
+        if (estabaAbierto) contenedor.classList.add('abierto');
+    }
+    document.addEventListener('click', function () {
+        document.querySelectorAll('.multi-select.abierto').forEach(function (el) { el.classList.remove('abierto'); });
+    });
+
+    const ESTADOS_FILTRO_OPCIONES_ = [
+        { valor: 'recibida', etiqueta: 'Recibida' },
+        { valor: 'en_revision', etiqueta: 'En revisión' },
+        { valor: 'confirmada', etiqueta: 'Confirmada' },
+        { valor: 'rechazada', etiqueta: 'Rechazada' },
+        { valor: 'en_preparacion', etiqueta: 'En preparación' },
+        { valor: 'lista_para_enviar', etiqueta: 'Lista para enviar' },
+        { valor: 'en_reparto', etiqueta: 'En reparto' },
+        { valor: 'entregada', etiqueta: 'Entregada' },
+    ];
+    construirMultiSelectEstado_('filtroEstado', ESTADOS_FILTRO_OPCIONES_, filtrosEstado_, 'Estado', function () {
         paginaActual_ = 1;
         repintar_();
     });
