@@ -26,6 +26,17 @@ const TAMANO_MAXIMO_IMAGEN_ = 5 * 1024 * 1024;
 const MIME_IMAGEN_PERMITIDOS_ = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const TAMANO_MAXIMO_AUDIO_ = 8 * 1024 * 1024;
 const DURACION_MAXIMA_AUDIO_MS_ = 120000; // 2 minutos — corta sola la grabación a partir de ahí.
+const TAMANO_MAXIMO_DOCUMENTO_ = 10 * 1024 * 1024;
+const MIME_DOCUMENTO_PERMITIDOS_ = [
+    'application/pdf', 'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+];
+const ESTADOS_PEDIDO_LABEL_ = {
+    borrador: 'Borrador', recibida: 'Recibida', en_revision: 'En revisión', confirmada: 'Confirmada', rechazada: 'Rechazada',
+    en_preparacion: 'En preparación', lista_para_enviar: 'Lista para enviar', en_reparto: 'En reparto', entregada: 'Entregada',
+};
 
 // Iconos de línea (mismo estilo que el de enviar) en vez de los
 // emoji de cámara/micrófono, que cada sistema operativo dibuja de una
@@ -41,6 +52,12 @@ const ICONO_RECARGAR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 // Misma burbuja que el botón flotante de chat — como distintivo
 // superpuesto al logo en la cabecera de la modal.
 const ICONO_BURBUJA_CHAT_ = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
+// Iconos para el nuevo menú "+" (documento / producto / pedido) y
+// para mostrar esos tres tipos de mensaje dentro del chat.
+const ICONO_CLIP_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>';
+const ICONO_DOCUMENTO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
+const ICONO_ETIQUETA_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>';
+const ICONO_CAJA_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"></path><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="M3.3 6.96 12 12.01l8.7-5.05"></path><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>';
 
 // Ruta del logo sin texto, calculada a partir de dónde está ESTE
 // script (siempre "assets/logo-icono.png" junto a él) — no a partir de
@@ -94,10 +111,21 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             '<div class="aviso aviso--error" id="chatAvisoError" style="margin:0 18px 10px;"></div>' +
             '<div class="modal-chat__cita-actual" id="chatCitaActual" style="display:none;"></div>' +
             '<div class="modal-chat__adjunto-pendiente" id="chatAdjuntoPendiente" style="display:none;"></div>' +
+            '<div class="modal-chat__panel-producto" id="chatPanelProducto" style="display:none;"></div>' +
+            '<div class="modal-chat__panel-pedido" id="chatPanelPedido" style="display:none;"></div>' +
             '<form class="modal-chat__formulario" id="chatFormulario">' +
                 '<input type="file" id="chatArchivoImagen" accept="' + MIME_IMAGEN_PERMITIDOS_.join(',') + '" hidden>' +
+                '<input type="file" id="chatArchivoDocumento" accept="' + MIME_DOCUMENTO_PERMITIDOS_.join(',') + '" hidden>' +
                 '<button type="button" class="boton-fila" id="chatBotonImagen" title="Adjuntar imagen (máx. 5 MB)">' + ICONO_CAMARA_ + '</button>' +
                 '<button type="button" class="boton-fila" id="chatBotonAudio" title="Grabar audio (máx. 2 min)">' + ICONO_MICROFONO_ + '</button>' +
+                '<div class="modal-chat__mas-contenedor">' +
+                    '<button type="button" class="boton-fila" id="chatBotonMas" title="Más opciones">' + ICONO_CLIP_ + '</button>' +
+                    '<div class="modal-chat__menu-mas" id="chatMenuMas" hidden>' +
+                        '<button type="button" class="modal-chat__menu-mas-opcion" id="chatOpcionDocumento">' + ICONO_DOCUMENTO_ + '<span>Documento (PDF/Word/Excel)</span></button>' +
+                        '<button type="button" class="modal-chat__menu-mas-opcion" id="chatOpcionProducto">' + ICONO_ETIQUETA_ + '<span>Referencia de producto</span></button>' +
+                        '<button type="button" class="modal-chat__menu-mas-opcion" id="chatOpcionPedido">' + ICONO_CAJA_ + '<span>Compartir un pedido</span></button>' +
+                    '</div>' +
+                '</div>' +
                 '<textarea id="chatTexto" rows="1" maxlength="4000" placeholder="Escribe un mensaje…"></textarea>' +
                 '<button type="submit" class="boton-principal" id="chatBotonEnviar" title="Enviar" aria-label="Enviar">' +
                     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -119,6 +147,11 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
     const botonImagen = document.getElementById('chatBotonImagen');
     const archivoImagenInput = document.getElementById('chatArchivoImagen');
     const botonAudio = document.getElementById('chatBotonAudio');
+    const botonMas = document.getElementById('chatBotonMas');
+    const menuMas = document.getElementById('chatMenuMas');
+    const archivoDocumentoInput = document.getElementById('chatArchivoDocumento');
+    const panelProducto = document.getElementById('chatPanelProducto');
+    const panelPedido = document.getElementById('chatPanelPedido');
 
     // El campo de texto empieza del mismo alto que los botones de al
     // lado (una línea) y crece con lo que se escribe hasta un máximo
@@ -151,7 +184,14 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         overlay.classList.remove('activo');
     }
     document.getElementById('botonCerrarChat').addEventListener('click', cerrar_);
-    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) cerrar_(); });
+    overlay.addEventListener('click', function (ev) {
+        if (ev.target === overlay) { cerrar_(); return; }
+        if (!ev.target.closest('#chatBotonMas') && !ev.target.closest('#chatMenuMas')) menuMas.hidden = true;
+    });
+    botonMas.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        menuMas.hidden = !menuMas.hidden;
+    });
 
     document.getElementById('botonRecargarChat').addEventListener('click', async function () {
         const boton = this;
@@ -196,19 +236,34 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         adjuntoPendienteDiv.style.display = 'flex';
         const previa = adjuntoPendiente_.tipo === 'imagen'
             ? '<img src="' + adjuntoPendiente_.urlPreview + '" alt="Imagen a enviar">'
-            : '<audio controls src="' + adjuntoPendiente_.urlPreview + '"></audio>';
+            : adjuntoPendiente_.tipo === 'audio'
+                ? '<audio controls src="' + adjuntoPendiente_.urlPreview + '"></audio>'
+                : '<div class="modal-chat__adjunto-pendiente-documento">' + ICONO_DOCUMENTO_ + '<span>' + escapar_(adjuntoPendiente_.nombreOriginal) + '</span></div>';
         adjuntoPendienteDiv.innerHTML =
             '<div class="modal-chat__adjunto-pendiente-previa">' + previa + '</div>' +
             '<button type="button" class="modal-chat__adjunto-pendiente-cerrar" id="botonQuitarAdjunto" aria-label="Quitar adjunto">✕</button>';
         document.getElementById('botonQuitarAdjunto').addEventListener('click', limpiarAdjuntoPendiente_);
     }
 
-    function fijarAdjuntoPendiente_(tipo, blob, extension) {
+    // "nombreOriginal" solo se usa (y hace falta) para tipo="documento"
+    // — una imagen o un audio no se muestran nunca por su nombre de
+    // archivo, así que no se guarda para esos dos.
+    function fijarAdjuntoPendiente_(tipo, blob, extension, nombreOriginal) {
         limpiarAdjuntoPendiente_(); // por si ya había uno a medias
-        adjuntoPendiente_ = { tipo: tipo, blob: blob, extension: extension, urlPreview: URL.createObjectURL(blob) };
-        textoInput.placeholder = 'Añade un pie de foto (opcional)…';
+        cerrarPanelesComponer_();
+        adjuntoPendiente_ = { tipo: tipo, blob: blob, extension: extension, nombreOriginal: nombreOriginal || null, urlPreview: tipo === 'documento' ? null : URL.createObjectURL(blob) };
+        textoInput.placeholder = tipo === 'documento' ? 'Añade un comentario (opcional)…' : 'Añade un pie de foto (opcional)…';
         pintarAdjuntoPendiente_();
         textoInput.focus();
+    }
+
+    // Cierra el mini-formulario de "producto" y el selector de "pedido"
+    // si estaban abiertos — se llama al empezar cualquier otra acción de
+    // envío (adjuntar imagen/audio/documento, o abrir el otro panel) para
+    // no tener dos cosas a medio terminar a la vez.
+    function cerrarPanelesComponer_() {
+        panelProducto.style.display = 'none'; panelProducto.innerHTML = '';
+        panelPedido.style.display = 'none'; panelPedido.innerHTML = '';
     }
 
     function validarImagen_(archivo) {
@@ -226,10 +281,25 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         return true;
     }
 
+    function validarDocumento_(archivo) {
+        if (!MIME_DOCUMENTO_PERMITIDOS_.includes(archivo.type)) {
+            avisoError.textContent = 'Formato de documento no admitido (solo PDF, Word o Excel).';
+            avisoError.classList.add('activo');
+            return false;
+        }
+        if (archivo.size > TAMANO_MAXIMO_DOCUMENTO_) {
+            avisoError.textContent = 'El documento pesa demasiado — el máximo es 10 MB.';
+            avisoError.classList.add('activo');
+            return false;
+        }
+        avisoError.classList.remove('activo');
+        return true;
+    }
+
     async function cargarYPintar_() {
         const { data: mensajes, error } = await cliente
             .from('chat_mensajes')
-            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, tipo, adjunto_path, profiles(nombre, apellidos)')
+            .select('id, autor_id, autor_rol, texto, creado_en, editado_en, eliminado_en, cita_id, tipo, adjunto_path, adjunto_nombre_original, pedido_id, profiles(nombre, apellidos)')
             .eq('cliente_id', idCliente)
             .order('creado_en', { ascending: true });
 
@@ -264,7 +334,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         if (idsCitados.length) {
             const { data: citados } = await cliente
                 .from('chat_mensajes')
-                .select('id, texto, eliminado_en, autor_rol, tipo, profiles(nombre, apellidos)')
+                .select('id, texto, eliminado_en, autor_rol, tipo, adjunto_nombre_original, profiles(nombre, apellidos)')
                 .in('id', idsCitados);
             (citados || []).forEach(function (c) { citasPorId[c.id] = c; });
         }
@@ -275,7 +345,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         // siquiera adivinando la ruta.
         const rutasAdjuntos = Array.from(new Set(
             (mensajes || [])
-                .filter(function (m) { return (m.tipo === 'imagen' || m.tipo === 'audio') && !m.eliminado_en && m.adjunto_path; })
+                .filter(function (m) { return (m.tipo === 'imagen' || m.tipo === 'audio' || m.tipo === 'documento') && !m.eliminado_en && m.adjunto_path; })
                 .map(function (m) { return m.adjunto_path; })
         ));
         let urlPorRuta = {};
@@ -284,13 +354,37 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             (firmadas || []).forEach(function (f) { if (f && f.signedUrl && !f.error) urlPorRuta[f.path] = f.signedUrl; });
         }
 
+        // Datos reales de los pedidos compartidos (tipo="pedido") — la
+        // misma consulta/RLS que ya protege "propuestas_pedido" en
+        // cualquier otra pantalla: si quien lee no puede ver ese pedido,
+        // sencillamente no vuelve en el resultado y la tarjeta se queda
+        // en "Pedido no disponible", nunca en un error.
+        const idsPedidosCompartidos = Array.from(new Set(
+            (mensajes || [])
+                .filter(function (m) { return m.tipo === 'pedido' && !m.eliminado_en && m.pedido_id; })
+                .map(function (m) { return m.pedido_id; })
+        ));
+        let pedidosPorId = {};
+        if (idsPedidosCompartidos.length) {
+            const { data: pedidosCompartidos } = await cliente
+                .from('propuestas_pedido')
+                .select('id, estado, creado_en, enviado_en')
+                .in('id', idsPedidosCompartidos);
+            (pedidosCompartidos || []).forEach(function (p) { pedidosPorId[p.id] = p; });
+        }
+
         // Etiqueta de un mensaje cuando no se muestra entero (al citarlo
         // o en la vista previa de "Responder a…") — para imagen/audio no
         // hay texto que mostrar, así que se sustituye por un icono +
-        // el pie de foto si lo hay.
+        // el pie de foto si lo hay. Lo mismo para documento/producto/pedido.
         function etiquetaMensaje_(msg) {
             if (msg.tipo === 'imagen') return '📷 Imagen' + (msg.texto && msg.texto.trim() ? ' — ' + msg.texto : '');
             if (msg.tipo === 'audio') return '🎤 Audio' + (msg.texto && msg.texto.trim() ? ' — ' + msg.texto : '');
+            if (msg.tipo === 'documento') return '📄 ' + (msg.adjunto_nombre_original || 'Documento') + (msg.texto && msg.texto.trim() ? ' — ' + msg.texto : '');
+            if (msg.tipo === 'producto') {
+                try { const d = JSON.parse(msg.texto); return '🏷️ ' + (d.nombre || d.ref || 'Producto'); } catch (e) { return '🏷️ Producto'; }
+            }
+            if (msg.tipo === 'pedido') return '📦 Pedido compartido' + (msg.texto && msg.texto.trim() ? ' — ' + msg.texto : '');
             return msg.texto;
         }
 
@@ -320,18 +414,20 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 const textoCitable = etiquetaMensaje_(m);
 
                 if (editandoId_ === m.id) {
-                    const urlAdjuntoEdicion = (m.tipo === 'imagen' || m.tipo === 'audio') ? urlPorRuta[m.adjunto_path] : null;
+                    const urlAdjuntoEdicion = (m.tipo === 'imagen' || m.tipo === 'audio' || m.tipo === 'documento') ? urlPorRuta[m.adjunto_path] : null;
                     const previaAdjuntoEdicion = !urlAdjuntoEdicion ? '' : (
                         m.tipo === 'imagen'
                             ? '<div class="mensaje-chat__imagen"><img src="' + urlAdjuntoEdicion + '" alt="Imagen adjunta"></div>'
-                            : '<div class="mensaje-chat__audio"><audio controls src="' + urlAdjuntoEdicion + '" preload="none"></audio></div>'
+                            : m.tipo === 'audio'
+                                ? '<div class="mensaje-chat__audio"><audio controls src="' + urlAdjuntoEdicion + '" preload="none"></audio></div>'
+                                : '<div class="mensaje-chat__documento">' + ICONO_DOCUMENTO_ + '<span>' + escapar_(m.adjunto_nombre_original || 'Documento') + '</span></div>'
                     );
                     return (
                         '<div class="mensaje-chat' + (esMio ? ' mensaje-chat--propio' : '') + '" data-id="' + m.id + '">' +
                             '<div class="mensaje-chat__cabecera">' + escapar_(nombreAutor) + ' <span class="mensaje-chat__rol">(' + (ROL_LABEL_[m.autor_rol] || m.autor_rol) + ')</span></div>' +
                             citaHtml +
                             previaAdjuntoEdicion +
-                            '<textarea class="mensaje-chat__editar-textarea" maxlength="4000" placeholder="' + (m.tipo === 'texto' ? 'Mensaje' : 'Pie de foto (opcional)') + '">' + escapar_(m.texto) + '</textarea>' +
+                            '<textarea class="mensaje-chat__editar-textarea" maxlength="4000" placeholder="' + (m.tipo === 'texto' ? 'Mensaje' : 'Comentario (opcional)') + '">' + escapar_(m.texto) + '</textarea>' +
                             '<div class="mensaje-chat__acciones">' +
                                 '<button type="button" class="boton-fila boton-guardar-edicion" data-id="' + m.id + '">Guardar</button>' +
                                 '<button type="button" class="boton-fila boton-cancelar-edicion">Cancelar</button>' +
@@ -362,7 +458,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                 const accionesHtml = eliminado ? '' : (
                     '<div class="mensaje-chat__acciones">' +
                         '<button type="button" class="boton-citar-mensaje" data-id="' + m.id + '" data-autor="' + escapar_(nombreAutor) + '" data-texto="' + escapar_(textoCitable) + '">Responder</button>' +
-                        (esMio ? '<button type="button" class="boton-editar-mensaje" data-id="' + m.id + '">Editar</button>' : '') +
+                        (esMio && m.tipo !== 'producto' ? '<button type="button" class="boton-editar-mensaje" data-id="' + m.id + '">Editar</button>' : '') +
                         (esMio ? '<button type="button" class="boton-eliminar-mensaje" data-id="' + m.id + '">Eliminar</button>' : '') +
                     '</div>'
                 );
@@ -387,6 +483,35 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                                 ? '<audio controls src="' + urlAudio + '" preload="none"></audio>'
                                 : '<div class="mensaje-chat__imagen-error">No se ha podido cargar el audio.</div>') +
                         '</div>' +
+                        (m.texto.trim() ? '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>' : '');
+                } else if (m.tipo === 'documento') {
+                    const urlDocumento = urlPorRuta[m.adjunto_path];
+                    cuerpoHtml =
+                        (urlDocumento
+                            ? '<a class="mensaje-chat__documento" href="' + urlDocumento + '" target="_blank" rel="noopener">' + ICONO_DOCUMENTO_ + '<span>' + escapar_(m.adjunto_nombre_original || 'Documento') + '</span></a>'
+                            : '<div class="mensaje-chat__imagen-error">No se ha podido cargar el documento.</div>') +
+                        (m.texto.trim() ? '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>' : '');
+                } else if (m.tipo === 'producto') {
+                    let datosProducto = null;
+                    try { datosProducto = JSON.parse(m.texto); } catch (e) { /* queda null */ }
+                    cuerpoHtml = (datosProducto && (datosProducto.ref || datosProducto.nombre))
+                        ? '<div class="mensaje-chat__producto">' + ICONO_ETIQUETA_ +
+                            '<div><div class="mensaje-chat__producto-nombre">' + escapar_(datosProducto.nombre || '(sin nombre)') + '</div>' +
+                            '<div class="mensaje-chat__producto-ref">Ref. ' + escapar_(datosProducto.ref || '—') + '</div></div></div>'
+                        : '<div class="mensaje-chat__imagen-error">Referencia de producto no válida.</div>';
+                } else if (m.tipo === 'pedido') {
+                    const pedidoCompartido = m.pedido_id ? pedidosPorId[m.pedido_id] : null;
+                    // "miRol" dice en qué tipo de página está abierto este
+                    // chat (cliente o gestión) — el enlace es siempre
+                    // relativo a esa página, nunca a la del autor del
+                    // mensaje, que puede ser la otra.
+                    const enlacePedido = (miRol === 'cliente' ? 'mis-pedidos.html?pedido=' : 'pedidos.html?pedido=') + encodeURIComponent(m.pedido_id);
+                    cuerpoHtml =
+                        (pedidoCompartido
+                            ? '<a class="mensaje-chat__pedido" href="' + enlacePedido + '">' + ICONO_CAJA_ +
+                                '<div><span class="insignia-estado-pedido insignia-estado-pedido--' + pedidoCompartido.estado + '">' + (ESTADOS_PEDIDO_LABEL_[pedidoCompartido.estado] || pedidoCompartido.estado) + '</span>' +
+                                '<div class="mensaje-chat__pedido-fecha">Pedido del ' + formatearFecha_(pedidoCompartido.enviado_en || pedidoCompartido.creado_en) + '</div></div></a>'
+                            : '<div class="mensaje-chat__imagen-error">Pedido no disponible.</div>') +
                         (m.texto.trim() ? '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>' : '');
                 } else {
                     cuerpoHtml = '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>';
@@ -602,6 +727,36 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         return true;
     }
 
+    // Misma idea que enviarImagen_/enviarAudio_ pero con un documento
+    // (PDF/Word/Excel) — a diferencia de los otros dos, aquí SÍ se
+    // guarda el nombre original del archivo (nadie lo reconoce por su
+    // UUID aleatorio en el bucket).
+    async function enviarDocumento_(archivo, extension, nombreOriginal, citaId) {
+        const ruta = idCliente + '/' + crypto.randomUUID() + '.' + extension;
+        const { error: errorSubida } = await cliente.storage.from('chat-adjuntos').upload(ruta, archivo, { contentType: archivo.type });
+        if (errorSubida) {
+            avisoError.textContent = 'No se ha podido subir el documento: ' + errorSubida.message;
+            avisoError.classList.add('activo');
+            return false;
+        }
+
+        const { data: insertado, error } = await cliente
+            .from('chat_mensajes')
+            .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: textoInput.value.trim(), tipo: 'documento', adjunto_path: ruta, adjunto_nombre_original: nombreOriginal, cita_id: citaId || null })
+            .select('id')
+            .single();
+
+        if (error) {
+            avisoError.textContent = 'No se ha podido enviar el documento: ' + error.message;
+            avisoError.classList.add('activo');
+            return false;
+        }
+
+        textoInput.value = '';
+        await avisarYRecargar_(insertado.id);
+        return true;
+    }
+
     formulario.addEventListener('submit', async function (ev) {
         ev.preventDefault();
         const texto = textoInput.value.trim();
@@ -615,7 +770,9 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         const ok = habiaAdjunto
             ? (adjuntoPendiente_.tipo === 'imagen'
                 ? await enviarImagen_(adjuntoPendiente_.blob, adjuntoPendiente_.extension, citaId)
-                : await enviarAudio_(adjuntoPendiente_.blob, adjuntoPendiente_.extension, citaId))
+                : adjuntoPendiente_.tipo === 'audio'
+                    ? await enviarAudio_(adjuntoPendiente_.blob, adjuntoPendiente_.extension, citaId)
+                    : await enviarDocumento_(adjuntoPendiente_.blob, adjuntoPendiente_.extension, adjuntoPendiente_.nombreOriginal, citaId))
             : await enviarMensaje_(texto, citaId);
 
         botonEnviar.disabled = false;
@@ -634,6 +791,132 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         if (!archivo || !validarImagen_(archivo)) return;
         const extension = (archivo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
         fijarAdjuntoPendiente_('imagen', archivo, extension);
+    });
+
+    document.getElementById('chatOpcionDocumento').addEventListener('click', function () {
+        menuMas.hidden = true;
+        archivoDocumentoInput.click();
+    });
+    archivoDocumentoInput.addEventListener('change', function () {
+        const archivo = this.files && this.files[0];
+        this.value = '';
+        if (!archivo || !validarDocumento_(archivo)) return;
+        const extension = (archivo.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
+        fijarAdjuntoPendiente_('documento', archivo, extension, archivo.name);
+    });
+
+    // Mini-formulario de referencia de producto — sin catálogo
+    // accesible desde el chat (vive a dos profundidades distintas según
+    // la página, cliente o gestión), así que es una entrada manual de
+    // ref+nombre en vez de un buscador. Se envía directamente, no pasa
+    // por el campo de texto principal.
+    function pintarPanelProducto_() {
+        panelProducto.style.display = 'flex';
+        panelProducto.innerHTML =
+            '<div class="modal-chat__panel-campo">' +
+                '<input type="text" id="chatProductoRef" maxlength="40" placeholder="Referencia" autocomplete="off">' +
+                '<input type="text" id="chatProductoNombre" maxlength="120" placeholder="Nombre del producto" autocomplete="off">' +
+            '</div>' +
+            '<div class="modal-chat__panel-botones">' +
+                '<button type="button" class="modal-chat__adjunto-pendiente-cerrar" id="chatProductoCancelar" aria-label="Cancelar">✕</button>' +
+                '<button type="button" class="boton-principal" id="chatProductoEnviar">Enviar</button>' +
+            '</div>';
+        document.getElementById('chatProductoCancelar').addEventListener('click', cerrarPanelesComponer_);
+        document.getElementById('chatProductoEnviar').addEventListener('click', async function () {
+            const ref = document.getElementById('chatProductoRef').value.trim();
+            const nombre = document.getElementById('chatProductoNombre').value.trim();
+            if (!ref || !nombre) {
+                avisoError.textContent = 'Indica referencia y nombre del producto.';
+                avisoError.classList.add('activo');
+                return;
+            }
+            this.disabled = true;
+            const citaId = citaActual_ ? citaActual_.id : null;
+            const { data: insertado, error } = await cliente
+                .from('chat_mensajes')
+                .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: JSON.stringify({ ref: ref, nombre: nombre }), tipo: 'producto', cita_id: citaId || null })
+                .select('id')
+                .single();
+            if (error) {
+                avisoError.textContent = 'No se ha podido enviar la referencia: ' + error.message;
+                avisoError.classList.add('activo');
+                this.disabled = false;
+                return;
+            }
+            cerrarPanelesComponer_();
+            citaActual_ = null;
+            pintarCitaActual_();
+            await avisarYRecargar_(insertado.id);
+        });
+    }
+    document.getElementById('chatOpcionProducto').addEventListener('click', function () {
+        menuMas.hidden = true;
+        limpiarAdjuntoPendiente_();
+        pintarPanelProducto_();
+    });
+
+    // Selector de "compartir un pedido" — lista los pedidos de esta
+    // misma conversación ("idCliente" es la empresa, no un usuario
+    // concreto) y, al elegir uno, lo envía directamente como mensaje de
+    // tipo="pedido" (sin pasar por el campo de texto principal, igual
+    // que la referencia de producto).
+    document.getElementById('chatOpcionPedido').addEventListener('click', async function () {
+        menuMas.hidden = true;
+        limpiarAdjuntoPendiente_();
+        panelProducto.style.display = 'none'; panelProducto.innerHTML = '';
+        panelPedido.style.display = 'flex';
+        panelPedido.innerHTML = '<div class="modal-chat__panel-cargando"><span class="cargando-spinner"></span>Cargando tus pedidos…</div>';
+
+        const { data: pedidosParaCompartir, error } = await cliente
+            .from('propuestas_pedido')
+            .select('id, estado, creado_en, enviado_en')
+            .eq('cliente_id', idCliente)
+            .neq('estado', 'borrador')
+            .order('creado_en', { ascending: false })
+            .limit(20);
+
+        if (error || !pedidosParaCompartir || !pedidosParaCompartir.length) {
+            panelPedido.innerHTML =
+                '<div class="modal-chat__panel-vacio">' + (error ? 'No se ha podido cargar la lista de pedidos.' : 'Todavía no hay ningún pedido para compartir.') + '</div>' +
+                '<div class="modal-chat__panel-botones"><button type="button" class="modal-chat__adjunto-pendiente-cerrar" id="chatPedidoCancelar" aria-label="Cerrar">✕</button></div>';
+            document.getElementById('chatPedidoCancelar').addEventListener('click', cerrarPanelesComponer_);
+            return;
+        }
+
+        panelPedido.innerHTML =
+            '<div class="modal-chat__panel-lista-pedidos">' +
+                pedidosParaCompartir.map(function (p) {
+                    return '<button type="button" class="modal-chat__panel-pedido-opcion" data-id="' + p.id + '">' +
+                        '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + (ESTADOS_PEDIDO_LABEL_[p.estado] || p.estado) + '</span>' +
+                        '<span>' + formatearFecha_(p.enviado_en || p.creado_en) + '</span>' +
+                    '</button>';
+                }).join('') +
+            '</div>' +
+            '<div class="modal-chat__panel-botones"><button type="button" class="modal-chat__adjunto-pendiente-cerrar" id="chatPedidoCancelar" aria-label="Cerrar">✕</button></div>';
+        document.getElementById('chatPedidoCancelar').addEventListener('click', cerrarPanelesComponer_);
+        panelPedido.querySelectorAll('.modal-chat__panel-pedido-opcion').forEach(function (boton) {
+            boton.addEventListener('click', async function () {
+                if (boton.disabled) return;
+                boton.disabled = true;
+                const citaId = citaActual_ ? citaActual_.id : null;
+                const { data: insertado, error: errorInsertar } = await cliente
+                    .from('chat_mensajes')
+                    .insert({ cliente_id: idCliente, autor_id: miId, autor_rol: miRol, texto: textoInput.value.trim(), tipo: 'pedido', pedido_id: boton.dataset.id, cita_id: citaId || null })
+                    .select('id')
+                    .single();
+                if (errorInsertar) {
+                    avisoError.textContent = 'No se ha podido compartir el pedido: ' + errorInsertar.message;
+                    avisoError.classList.add('activo');
+                    boton.disabled = false;
+                    return;
+                }
+                textoInput.value = '';
+                cerrarPanelesComponer_();
+                citaActual_ = null;
+                pintarCitaActual_();
+                await avisarYRecargar_(insertado.id);
+            });
+        });
     });
 
     // Pegar una captura de pantalla (Ctrl+V / Cmd+V) directamente en el

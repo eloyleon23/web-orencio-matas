@@ -666,14 +666,77 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 /* Botones de adjuntar (imagen/audio) — icono suelto sin fondo ni
    borde, como los de WhatsApp junto al campo de texto; ganan el hueco
    que antes ocupaba el botón "Enviar" con su propio texto. */
-#chatBotonImagen, #chatBotonAudio {
+#chatBotonImagen, #chatBotonAudio, #chatBotonMas {
     flex: none; width: 38px; height: 38px; margin: 0; padding: 0;
     border: none; background: none; color: var(--muted); font-size: 1.2rem; line-height: 1;
     border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
 }
-#chatBotonImagen:hover, #chatBotonAudio:hover { background: rgba(15, 23, 42, 0.06); }
-#chatBotonImagen:disabled, #chatBotonAudio:disabled { opacity: 0.5; cursor: wait; }
-#chatBotonImagen svg, #chatBotonAudio svg { width: 20px; height: 20px; }
+#chatBotonImagen:hover, #chatBotonAudio:hover, #chatBotonMas:hover { background: rgba(15, 23, 42, 0.06); }
+#chatBotonImagen:disabled, #chatBotonAudio:disabled, #chatBotonMas:disabled { opacity: 0.5; cursor: wait; }
+#chatBotonImagen svg, #chatBotonAudio svg, #chatBotonMas svg { width: 20px; height: 20px; }
+
+/* Menú "+" (documento / producto / pedido) — mismo patrón de popover
+   que el selector de emoticonos de cada mensaje (ver .selector-reaccion),
+   pero anclado encima del propio botón que lo abre. */
+.modal-chat__mas-contenedor { position: relative; flex: none; }
+.modal-chat__menu-mas {
+    position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 6;
+    display: flex; flex-direction: column; gap: 2px; width: 230px;
+    padding: 6px; background: var(--white); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15);
+}
+.modal-chat__menu-mas[hidden] { display: none; }
+.modal-chat__menu-mas-opcion {
+    display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 8px 10px;
+    background: none; border: none; border-radius: 6px; font-size: 0.85rem; text-align: left; cursor: pointer;
+}
+.modal-chat__menu-mas-opcion:hover { background: rgba(15, 23, 42, 0.06); }
+.modal-chat__menu-mas-opcion svg { width: 17px; height: 17px; flex: none; color: var(--muted); }
+
+.modal-chat__adjunto-pendiente-documento { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+.modal-chat__adjunto-pendiente-documento svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+
+/* Mini-formulario de "producto" y selector de "pedido" — mismo estilo
+   de panel que .modal-chat__adjunto-pendiente (franja verde a la
+   izquierda) para que se note que son del mismo tipo de componer. */
+.modal-chat__panel-producto, .modal-chat__panel-pedido {
+    display: flex; flex-direction: column; gap: 8px;
+    margin: 0 18px 8px; padding: 10px; background: var(--light); border-left: 3px solid #0f9d6e;
+    border-radius: 6px;
+}
+.modal-chat__panel-campo { display: flex; gap: 8px; flex-wrap: wrap; }
+.modal-chat__panel-campo input { flex: 1; min-width: 120px; margin: 0; padding: 7px 10px; font-size: 0.85rem; border: 1px solid var(--border); border-radius: 6px; }
+.modal-chat__panel-botones { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+.modal-chat__panel-cargando { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
+.modal-chat__panel-vacio { font-size: 0.85rem; color: var(--muted); }
+.modal-chat__panel-lista-pedidos { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.modal-chat__panel-pedido-opcion {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    width: 100%; margin: 0; padding: 8px 10px; background: var(--white); border: 1px solid var(--border);
+    border-radius: 6px; font-size: 0.82rem; cursor: pointer; text-align: left;
+}
+.modal-chat__panel-pedido-opcion:hover { border-color: var(--blue); }
+.modal-chat__panel-pedido-opcion:disabled { opacity: 0.6; cursor: wait; }
+
+/* Tarjetas de los tres nuevos tipos de mensaje dentro del chat. */
+.mensaje-chat__documento {
+    display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; padding: 6px 8px;
+    background: rgba(15, 23, 42, 0.04); border-radius: 8px; text-decoration: none; color: inherit; max-width: 230px;
+}
+.mensaje-chat__documento svg { width: 22px; height: 22px; flex: none; color: var(--blue); }
+.mensaje-chat__documento span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; }
+
+.mensaje-chat__producto { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; padding: 6px 8px; background: rgba(15, 23, 42, 0.04); border-radius: 8px; }
+.mensaje-chat__producto svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.mensaje-chat__producto-nombre { font-weight: 700; font-size: 0.82rem; }
+.mensaje-chat__producto-ref { font-size: 0.74rem; color: var(--muted); }
+
+.mensaje-chat__pedido {
+    display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; padding: 6px 8px;
+    background: rgba(15, 23, 42, 0.04); border-radius: 8px; text-decoration: none; color: inherit;
+}
+.mensaje-chat__pedido svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.mensaje-chat__pedido-fecha { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
 /* Botón de enviar — circular, con un icono de flecha en vez de texto,
    para que el campo de texto gane todo el ancho que antes se comía la
    palabra "Enviar". */
