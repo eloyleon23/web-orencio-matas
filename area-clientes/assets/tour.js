@@ -130,6 +130,11 @@ window.iniciarTour_ = function (pasos) {
     botonSiguiente.addEventListener('click', siguiente_);
     botonAnterior.addEventListener('click', anterior_);
     botonCerrar.addEventListener('click', terminar_);
+    // Clic fuera de la burbuja (sobre el fondo oscurecido, que es lo
+    // único que puede recibir el clic ahí: el halo no intercepta,
+    // "pointer-events:none") también termina el tour, igual que en
+    // las modales de ayuda — consistencia para quien usa el ratón.
+    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) terminar_(); });
     document.addEventListener('keydown', alTecleear_);
     window.addEventListener('resize', posicionar_);
     window.addEventListener('scroll', posicionar_, true);
