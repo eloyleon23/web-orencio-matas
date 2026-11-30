@@ -45,6 +45,12 @@ window.iniciarAyudaCliente_ = function () {
                 '<h2 id="modalAyudaTitulo">Ayuda — Área de Clientes</h2>' +
                 '<button type="button" class="modal-ayuda__cerrar" id="botonCerrarAyuda" aria-label="Cerrar ayuda">✕</button>' +
             '</div>' +
+            '<div class="modal-ayuda__tour">' +
+                '<button type="button" class="boton-secundario" id="botonIniciarTourCliente" style="width:auto; margin:0; padding:9px 16px;">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px; margin-right:6px;"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>' +
+                    'Hacer un recorrido guiado' +
+                '</button>' +
+            '</div>' +
             '<div class="modal-ayuda__cuerpo" id="modalAyudaCuerpo">' + contenidoAyudaCliente_() + '</div>' +
         '</div>';
     document.body.appendChild(overlay);
@@ -86,6 +92,21 @@ window.iniciarAyudaCliente_ = function () {
     boton.addEventListener('click', abrirModal_);
     botonCerrar.addEventListener('click', cerrarModal_);
     overlay.addEventListener('click', function (ev) { if (ev.target === overlay) cerrarModal_(); });
+
+    // Fase C (30/11/2026) — el tour interactivo se lanza SOLO bajo
+    // demanda desde aquí, nunca solo; cierra primero esta modal para
+    // no tener dos overlays a la vez.
+    overlay.querySelector('#botonIniciarTourCliente').addEventListener('click', function () {
+        cerrarModal_();
+        window.iniciarTour_([
+            { selector: '#buscador', titulo: 'Busca en tu catálogo', texto: 'Escribe el nombre o la referencia de un producto para encontrarlo al momento.' },
+            { selector: '.producto-tarjeta', titulo: 'Tu catálogo', texto: 'Cada tarjeta es un producto de tu catálogo personalizado, con tu precio y tus condiciones.' },
+            { selector: '#btnMiPedido', titulo: 'Tu pedido en curso', texto: 'Aquí ves lo que llevas añadido. Pulsa para revisarlo antes de enviarlo.' },
+            { selector: '#enlaceMisPedidos', titulo: 'Mis pedidos', texto: 'Desde aquí consultas el estado y el seguimiento de todos tus pedidos ya enviados.' },
+            { selector: '#botonChatCliente', titulo: 'Habla con tu comercial', texto: 'Escribe directamente por el chat: texto, fotos, audio, documentos o un pedido compartido.' },
+            { selector: '#campanaNotificaciones', titulo: 'Notificaciones', texto: 'Te avisa de cambios de estado en tus pedidos y de mensajes nuevos del chat.' },
+        ]);
+    });
 };
 
 function contenidoAyudaCliente_() {
