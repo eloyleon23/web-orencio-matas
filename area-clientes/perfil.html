@@ -100,17 +100,50 @@
 <script src="assets/supabase-client.js?v=20261130a"></script>
 <script>
 (async function () {
-    const sesion = await window.exigirSesionAreaClientes_();
-    if (!sesion) return;
-
-    const cliente = window.obtenerClienteSupabase_();
+    // ?simulacion=1 — llegado desde catalogo.html durante una
+    // simulación: misma sesión con almacenamiento propio (nunca la de
+    // quien está simulando), y nunca con exigirSesionAreaClientes_
+    // (que exige/usa la sesión normal y, al no encontrar una de
+    // cliente ahí, devolvía a quien simula a gestion/pedidos.html y
+    // cerraba la simulación sin querer). Solo CONSULTA — el
+    // interruptor de notificaciones se deshabilita más abajo.
+    const enSimulacion = new URLSearchParams(window.location.search).get('simulacion') === '1';
+    window.enSimulacionAreaClientes_ = enSimulacion;
+    const cliente = window.obtenerClienteSupabase_(enSimulacion);
     const ayuda = document.getElementById('ayuda');
     const avisoError = document.getElementById('avisoError');
 
-    document.getElementById('botonSalir').addEventListener('click', async function () {
-        await cliente.auth.signOut();
-        window.location.href = 'index.html';
-    });
+    let sesion;
+    if (enSimulacion) {
+        const banda = document.createElement('div');
+        banda.className = 'banda-simulacion';
+        banda.textContent = 'MODO SIMULACIÓN — solo visualización, no se puede actuar en nombre del cliente';
+        document.body.prepend(banda);
+        document.body.style.paddingTop = '34px';
+
+        const { data } = await cliente.auth.getSession();
+        if (!data.session) {
+            ayuda.textContent = '';
+            avisoError.textContent = 'La simulación ha caducado. Vuelve a generarla desde el listado de clientes.';
+            avisoError.classList.add('activo');
+            document.getElementById('botonSalir').style.display = 'none';
+            return;
+        }
+        sesion = data.session;
+        document.querySelector('a[href="catalogo.html"]').href = 'catalogo.html?simulacion=1';
+        document.getElementById('botonSalir').textContent = 'Salir de la simulación';
+        document.getElementById('botonSalir').addEventListener('click', async function () {
+            await cliente.auth.signOut();
+            window.close();
+        });
+    } else {
+        sesion = await window.exigirSesionAreaClientes_();
+        if (!sesion) return;
+        document.getElementById('botonSalir').addEventListener('click', async function () {
+            await cliente.auth.signOut();
+            window.location.href = 'index.html';
+        });
+    }
 
     function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
     function formatearFechaHora_(valor) {
@@ -143,6 +176,7 @@
     }
 
     document.getElementById('enlaceMisPedidos').style.display = '';
+    if (enSimulacion) document.getElementById('enlaceMisPedidos').href = 'mis-pedidos.html?simulacion=1';
 
     const [{ data: datosCliente }, { data: ultimoPedido }] = await Promise.all([
         cliente.from('clientes').select('empresa, created_at, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)').eq('id', perfil.cliente_id).maybeSingle(),
@@ -165,6 +199,7 @@
     const avisoGuardado = document.getElementById('avisoGuardado');
     const avisoErrorGuardar = document.getElementById('avisoErrorGuardar');
     switchNotif.checked = perfil.notificaciones_email !== false;
+    if (enSimulacion) switchNotif.disabled = true;
 
     switchNotif.addEventListener('change', async function () {
         switchNotif.disabled = true;
