@@ -43,6 +43,17 @@
     .interruptor input:checked + .interruptor__pista { background: var(--blue); }
     .interruptor input:checked + .interruptor__pista::before { transform: translateX(18px); }
     .interruptor input:disabled + .interruptor__pista { opacity: 0.55; cursor: default; }
+    .lista-acciones-notif {
+        margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 2px;
+    }
+    .lista-acciones-notif.deshabilitada { opacity: 0.45; }
+    .fila-accion-notif {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 0;
+    }
+    .fila-accion-notif__titulo { font-size: 0.88rem; }
+    .fila-accion-notif .interruptor { width: 38px; height: 22px; }
+    .fila-accion-notif .interruptor__pista::before { width: 16px; height: 16px; }
+    .fila-accion-notif .interruptor input:checked + .interruptor__pista::before { transform: translateX(16px); }
 </style>
 </head>
 <body>
@@ -79,16 +90,18 @@
             <h2>Notificaciones</h2>
             <div class="interruptor-fila">
                 <div class="interruptor-fila__texto">
-                    <div class="interruptor-fila__titulo">Avisos por correo</div>
-                    <div class="interruptor-fila__ayuda">Cambios de estado de tus pedidos y mensajes nuevos del chat. Habilitado por defecto.</div>
+                    <div class="interruptor-fila__titulo">Avisos por correo (general)</div>
+                    <div class="interruptor-fila__ayuda">El interruptor más restrictivo: en desactivado, no llega ningún aviso aunque esté habilitado abajo. Habilitado por defecto.</div>
                 </div>
                 <label class="interruptor">
                     <input type="checkbox" id="switchNotificacionesEmail" checked>
                     <span class="interruptor__pista"></span>
                 </label>
             </div>
+            <div id="listaAccionesNotif" class="lista-acciones-notif"></div>
             <p class="aviso aviso--ok" id="avisoGuardado" style="margin-top:12px;">Preferencia guardada.</p>
             <p class="aviso aviso--error" id="avisoErrorGuardar" style="margin-top:12px;"></p>
+            <p class="ayuda" id="ultimaModificacionNotif" style="margin-top:10px; font-size:0.8rem;"></p>
         </div>
     </div>
 
@@ -158,7 +171,7 @@
 
     const { data: perfil, error: errorPerfil } = await cliente
         .from('profiles')
-        .select('rol, nombre, apellidos, email, ultimo_acceso_en, notificaciones_email, cliente_id')
+        .select('rol, nombre, apellidos, email, ultimo_acceso_en, notificaciones_email, notificaciones_email_detalle, notificaciones_email_actualizado_en, notificaciones_email_actualizado_por, cliente_id, editor:profiles!notificaciones_email_actualizado_por(nombre, apellidos)')
         .eq('id', sesion.user.id)
         .single();
 
@@ -195,28 +208,92 @@
     document.getElementById('datoUltimoAcceso').textContent = formatearFechaHora_(perfil.ultimo_acceso_en);
     document.getElementById('datoAlta').textContent = datosCliente ? formatearFecha_(datosCliente.created_at) : '—';
 
+    // Acciones concretas que desencadenan un correo al cliente — a
+    // petición de Eloy (1/12/2026), además del interruptor general
+    // (el más restrictivo) se puede habilitar/deshabilitar cada una
+    // por separado. Las claves tienen que coincidir EXACTAMENTE con
+    // las que miran las Edge Functions (notificar-pedido,
+    // notificar-cambio-estado, chat-mensaje-email).
+    const ACCIONES_NOTIF_CLIENTE_ = [
+        { clave: 'pedido_recibido', etiqueta: 'Confirmación de que hemos recibido tu pedido' },
+        { clave: 'estado_en_revision', etiqueta: 'Tu pedido pasa a "en revisión"' },
+        { clave: 'estado_confirmada', etiqueta: 'Tu pedido queda confirmado' },
+        { clave: 'estado_rechazada', etiqueta: 'Tu pedido es rechazado' },
+        { clave: 'estado_en_reparto', etiqueta: 'Tu pedido pasa a "en reparto"' },
+        { clave: 'estado_entregada', etiqueta: 'Tu pedido queda entregado' },
+        { clave: 'chat_mensaje', etiqueta: 'Mensajes nuevos del chat' },
+    ];
+
     const switchNotif = document.getElementById('switchNotificacionesEmail');
     const avisoGuardado = document.getElementById('avisoGuardado');
     const avisoErrorGuardar = document.getElementById('avisoErrorGuardar');
+    const contenedorAcciones = document.getElementById('listaAccionesNotif');
+    const ultimaModificacion = document.getElementById('ultimaModificacionNotif');
+    let detalleActual = perfil.notificaciones_email_detalle || {};
+
+    function pintarUltimaModificacion_() {
+        if (!perfil.notificaciones_email_actualizado_en) { ultimaModificacion.textContent = ''; return; }
+        const editorAnidado = Array.isArray(perfil.editor) ? perfil.editor[0] : perfil.editor;
+        const nombreEditor = editorAnidado ? [editorAnidado.nombre, editorAnidado.apellidos].filter(Boolean).join(' ') : 'ti mismo';
+        ultimaModificacion.textContent = 'Última modificación: ' + formatearFechaHora_(perfil.notificaciones_email_actualizado_en) + ' — ' + nombreEditor;
+    }
+
+    function pintarAccionesNotif_() {
+        contenedorAcciones.classList.toggle('deshabilitada', !switchNotif.checked);
+        contenedorAcciones.innerHTML = ACCIONES_NOTIF_CLIENTE_.map(function (a) {
+            const activo = detalleActual[a.clave] !== false;
+            return '<div class="fila-accion-notif">' +
+                '<span class="fila-accion-notif__titulo">' + escapar_(a.etiqueta) + '</span>' +
+                '<label class="interruptor">' +
+                    '<input type="checkbox" data-clave="' + a.clave + '"' + (activo ? ' checked' : '') + (!switchNotif.checked || enSimulacion ? ' disabled' : '') + '>' +
+                    '<span class="interruptor__pista"></span>' +
+                '</label>' +
+            '</div>';
+        }).join('');
+        contenedorAcciones.querySelectorAll('input[type="checkbox"]').forEach(function (chk) {
+            chk.addEventListener('change', function () { guardarPreferencias_(null, chk.dataset.clave, chk.checked); });
+        });
+    }
+
     switchNotif.checked = perfil.notificaciones_email !== false;
     if (enSimulacion) switchNotif.disabled = true;
+    pintarAccionesNotif_();
+    pintarUltimaModificacion_();
 
-    switchNotif.addEventListener('change', async function () {
+    // Guarda el interruptor general (si "nuevoGeneral" no es null) y/o
+    // una acción concreta en el detalle — un único punto de guardado
+    // para que la auditoría (quién/cuándo) se registre siempre igual,
+    // tocando el cambio que sea.
+    async function guardarPreferencias_(nuevoGeneral, claveAccion, nuevoValorAccion) {
         switchNotif.disabled = true;
         avisoGuardado.classList.remove('activo');
         avisoErrorGuardar.classList.remove('activo');
-        const nuevoValor = switchNotif.checked;
-        const { error } = await cliente.from('profiles').update({ notificaciones_email: nuevoValor }).eq('id', sesion.user.id);
-        switchNotif.disabled = false;
+        const cuerpo = { notificaciones_email_actualizado_en: new Date().toISOString(), notificaciones_email_actualizado_por: sesion.user.id };
+        if (nuevoGeneral !== null) cuerpo.notificaciones_email = nuevoGeneral;
+        if (claveAccion) {
+            const nuevoDetalle = Object.assign({}, detalleActual);
+            nuevoDetalle[claveAccion] = nuevoValorAccion;
+            cuerpo.notificaciones_email_detalle = nuevoDetalle;
+        }
+        const { error } = await cliente.from('profiles').update(cuerpo).eq('id', sesion.user.id);
+        switchNotif.disabled = enSimulacion;
         if (error) {
-            switchNotif.checked = !nuevoValor;
+            if (nuevoGeneral !== null) switchNotif.checked = !nuevoGeneral;
             avisoErrorGuardar.textContent = 'No se ha podido guardar: ' + error.message;
             avisoErrorGuardar.classList.add('activo');
+            pintarAccionesNotif_();
             return;
         }
+        if (claveAccion) detalleActual[claveAccion] = nuevoValorAccion;
+        perfil.notificaciones_email_actualizado_en = cuerpo.notificaciones_email_actualizado_en;
+        perfil.editor = { nombre: perfil.nombre, apellidos: perfil.apellidos };
+        pintarUltimaModificacion_();
+        pintarAccionesNotif_();
         avisoGuardado.classList.add('activo');
         setTimeout(function () { avisoGuardado.classList.remove('activo'); }, 2500);
-    });
+    }
+
+    switchNotif.addEventListener('change', function () { guardarPreferencias_(switchNotif.checked, null, null); });
 })();
 </script>
 </body>

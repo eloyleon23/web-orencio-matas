@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuración — Panel de gestión · Orencio Matas</title>
+<link rel="icon" type="image/x-icon" href="../assets/logos/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
+<link rel="stylesheet" href="../assets/estilos.css?v=20261130a">
+<style>
+    .tarjeta-config {
+        background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
+        padding: 20px 22px; margin-bottom: 18px; box-shadow: var(--sombra); max-width: 640px;
+    }
+    .tarjeta-config h2 { margin: 0 0 4px; font-size: 1.05rem; }
+    .tarjeta-config__ayuda { font-size: 0.85rem; color: var(--muted); margin: 0 0 14px; }
+    .tarjeta-config--peligro { border-color: var(--danger); }
+    .tarjeta-config--peligro h2 { color: var(--danger); }
+    .interruptor-fila {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 4px 0;
+    }
+    .interruptor-fila__texto { min-width: 0; }
+    .interruptor-fila__titulo { font-weight: 600; }
+    .interruptor-fila__ayuda { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .interruptor { position: relative; display: inline-block; width: 44px; height: 26px; flex: none; }
+    .interruptor input { opacity: 0; width: 0; height: 0; }
+    .interruptor__pista {
+        position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 999px;
+        transition: background 0.2s ease;
+    }
+    .interruptor__pista::before {
+        content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+        background: var(--white); border-radius: 50%; transition: transform 0.2s ease;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    }
+    .interruptor input:checked + .interruptor__pista { background: var(--blue); }
+    .interruptor input:checked + .interruptor__pista::before { transform: translateX(18px); }
+    .interruptor input:disabled + .interruptor__pista { opacity: 0.55; cursor: default; }
+    .tarjeta-config--peligro .interruptor input:checked + .interruptor__pista { background: var(--danger); }
+    .lista-acciones-notif {
+        margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 2px;
+    }
+    .lista-acciones-notif.deshabilitada { opacity: 0.45; }
+    .fila-accion-notif { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 0; }
+    .fila-accion-notif__titulo { font-size: 0.88rem; }
+    .fila-accion-notif .interruptor { width: 38px; height: 22px; }
+    .fila-accion-notif .interruptor__pista::before { width: 16px; height: 16px; }
+    .fila-accion-notif .interruptor input:checked + .interruptor__pista::before { transform: translateX(16px); }
+</style>
+</head>
+<body>
+<nav class="navbar-om">
+    <div class="navbar-om__marca">
+        <img src="../assets/logo-orencio.png" alt="Orencio Matas" class="navbar-om__logo">
+        <span class="navbar-om__etiqueta">Panel de gestión</span>
+    </div>
+    <div class="navbar-om__usuario">
+        <span class="insignia-rol" id="insigniaRol">…</span>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
+    </div>
+</nav>
+<div class="layout-panel">
+    <aside class="panel-lateral" id="panelLateral">
+        <div class="panel-lateral__titulo">Gestión</div>
+        <a href="clientes.html" id="enlaceClientes">Clientes</a>
+        <a href="pedidos.html">Pedidos</a>
+        <a href="calendario.html">Calendario</a>
+        <a href="estadisticas.html">Estadísticas</a>
+        <a href="actividad.html">Actividad</a>
+        <a href="usuarios.html" id="enlaceUsuarios">Usuarios</a>
+        <a href="accesos.html" id="enlaceAccesos">Accesos</a>
+        <a href="perfil.html">Perfil</a>
+        <a href="configuracion.html" class="activo">Configuración</a>
+    </aside>
+    <main class="panel-contenido">
+        <div class="panel-tarjeta" style="box-shadow:none; border:none; padding:0; background:transparent;">
+            <h1>Configuración</h1>
+            <p class="ayuda" id="ayuda">Cargando…</p>
+
+            <div id="bloqueConfig" style="display:none;">
+                <div class="tarjeta-config">
+                    <h2>Notificaciones al correo general de la empresa</h2>
+                    <p class="tarjeta-config__ayuda">Afecta solo a los avisos que llegan al correo general configurado en la Edge Function (PEDIDOS_EMAIL_DESTINO) — no a los de cada usuario, que cada uno gestiona en su propio Perfil.</p>
+                    <div class="interruptor-fila">
+                        <div class="interruptor-fila__texto">
+                            <div class="interruptor-fila__titulo">Avisos por correo (general)</div>
+                            <div class="interruptor-fila__ayuda">El más restrictivo de esta tarjeta: en desactivado, no llega ningún aviso al correo general aunque esté habilitado abajo.</div>
+                        </div>
+                        <label class="interruptor">
+                            <input type="checkbox" id="switchEmpresaEmail" checked>
+                            <span class="interruptor__pista"></span>
+                        </label>
+                    </div>
+                    <div id="listaAccionesEmpresa" class="lista-acciones-notif"></div>
+                    <p class="aviso aviso--ok" id="avisoGuardadoEmpresa" style="margin-top:12px;">Preferencia guardada.</p>
+                    <p class="aviso aviso--error" id="avisoErrorEmpresa" style="margin-top:12px;"></p>
+                    <p class="ayuda" id="ultimaModificacionEmpresa" style="margin-top:10px; font-size:0.8rem;"></p>
+                </div>
+
+                <div class="tarjeta-config tarjeta-config--peligro">
+                    <h2>Notificaciones a clientes</h2>
+                    <p class="tarjeta-config__ayuda">Interruptor general por encima de la preferencia de cada cliente — es el más restrictivo de toda la configuración de notificaciones: en desactivado, NINGÚN cliente recibe avisos por correo, aunque tenga su propio interruptor en Perfil habilitado.</p>
+                    <div class="interruptor-fila">
+                        <div class="interruptor-fila__texto">
+                            <div class="interruptor-fila__titulo">Habilitar notificaciones a clientes</div>
+                            <div class="interruptor-fila__ayuda">Habilitado por defecto.</div>
+                        </div>
+                        <label class="interruptor">
+                            <input type="checkbox" id="switchClientesHabilitados" checked>
+                            <span class="interruptor__pista"></span>
+                        </label>
+                    </div>
+                    <p class="aviso aviso--ok" id="avisoGuardadoClientes" style="margin-top:12px;">Preferencia guardada.</p>
+                    <p class="aviso aviso--error" id="avisoErrorClientes" style="margin-top:12px;"></p>
+                    <p class="ayuda" id="ultimaModificacionClientes" style="margin-top:10px; font-size:0.8rem;"></p>
+                </div>
+            </div>
+
+            <div class="aviso aviso--error" id="avisoError"></div>
+        </div>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../assets/entorno.js?v=20261130a"></script>
+<script src="../assets/supabase-client.js?v=20261130a"></script>
+<script src="../assets/notificaciones.js?v=20261130a"></script>
+<script src="../assets/ayuda-gestion.js?v=20261130a"></script>
+<script>
+(async function () {
+    window.aplicarCacheRolSidebar_();
+    const resultado = await window.exigirRolAreaClientes_(['administrador'], '../index.html', '../app.html');
+    if (!resultado) return;
+    const rol = resultado.perfil.rol;
+    document.getElementById('insigniaRol').textContent = rol;
+    window.iniciarAyudaGestion_(rol);
+
+    const cliente = window.obtenerClienteSupabase_();
+    const ayuda = document.getElementById('ayuda');
+    const avisoError = document.getElementById('avisoError');
+    window.iniciarNotificaciones_(cliente, resultado.sesion.user.id);
+
+    document.getElementById('botonSalir').addEventListener('click', async function () {
+        await cliente.auth.signOut();
+        window.location.href = '../index.html';
+    });
+
+    function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
+    function formatearFechaHora_(valor) {
+        if (!valor) return '—';
+        const f = new Date(valor);
+        return f.toLocaleDateString('es-ES') + ' ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Claves por acción del correo general — tienen que coincidir
+    // EXACTAMENTE con las que miran las Edge Functions
+    // (notificar-pedido, notificar-cambio-estado, alta-cliente,
+    // alta-usuario-interno).
+    const ACCIONES_NOTIF_EMPRESA_ = [
+        { clave: 'pedido_nuevo', etiqueta: 'Pedido nuevo recibido de un cliente' },
+        { clave: 'solicitud_factura', etiqueta: 'Solicitud de copia de factura' },
+        { clave: 'alta_cliente', etiqueta: 'Alta de un cliente nuevo' },
+        { clave: 'alta_usuario', etiqueta: 'Alta de un usuario interno nuevo' },
+    ];
+
+    const { data: config, error } = await cliente
+        .from('configuracion_notificaciones')
+        .select('notificaciones_email, notificaciones_email_detalle, notificaciones_clientes_habilitadas, actualizado_en, actualizado_por, editor:profiles!actualizado_por(nombre, apellidos)')
+        .eq('id', 1)
+        .maybeSingle();
+
+    if (error || !config) {
+        ayuda.textContent = '';
+        avisoError.textContent = 'No se ha podido cargar la configuración' + (error ? ': ' + error.message : ' (puede que falte aplicar la migración SQL de la Fase 21).');
+        avisoError.classList.add('activo');
+        return;
+    }
+
+    ayuda.textContent = '';
+    document.getElementById('bloqueConfig').style.display = 'block';
+
+    // ── Tarjeta 1: correo general de la empresa ──────────────────────
+    const switchEmpresa = document.getElementById('switchEmpresaEmail');
+    const avisoGuardadoEmpresa = document.getElementById('avisoGuardadoEmpresa');
+    const avisoErrorEmpresa = document.getElementById('avisoErrorEmpresa');
+    const contenedorAccionesEmpresa = document.getElementById('listaAccionesEmpresa');
+    const ultimaModEmpresa = document.getElementById('ultimaModificacionEmpresa');
+    let detalleEmpresa = config.notificaciones_email_detalle || {};
+    let ultimaInfo = { en: config.actualizado_en, editor: Array.isArray(config.editor) ? config.editor[0] : config.editor };
+
+    function pintarUltimaModificacion_() {
+        const texto = ultimaInfo.en
+            ? 'Última modificación: ' + formatearFechaHora_(ultimaInfo.en) + ' — ' + (ultimaInfo.editor ? [ultimaInfo.editor.nombre, ultimaInfo.editor.apellidos].filter(Boolean).join(' ') : 'desconocido')
+            : '';
+        ultimaModEmpresa.textContent = texto;
+        document.getElementById('ultimaModificacionClientes').textContent = texto;
+    }
+
+    function pintarAccionesEmpresa_() {
+        contenedorAccionesEmpresa.classList.toggle('deshabilitada', !switchEmpresa.checked);
+        contenedorAccionesEmpresa.innerHTML = ACCIONES_NOTIF_EMPRESA_.map(function (a) {
+            const activo = detalleEmpresa[a.clave] !== false;
+            return '<div class="fila-accion-notif">' +
+                '<span class="fila-accion-notif__titulo">' + escapar_(a.etiqueta) + '</span>' +
+                '<label class="interruptor">' +
+                    '<input type="checkbox" data-clave="' + a.clave + '"' + (activo ? ' checked' : '') + (!switchEmpresa.checked ? ' disabled' : '') + '>' +
+                    '<span class="interruptor__pista"></span>' +
+                '</label>' +
+            '</div>';
+        }).join('');
+        contenedorAccionesEmpresa.querySelectorAll('input[type="checkbox"]').forEach(function (chk) {
+            chk.addEventListener('change', function () { guardarEmpresa_(null, chk.dataset.clave, chk.checked); });
+        });
+    }
+
+    switchEmpresa.checked = config.notificaciones_email !== false;
+    pintarAccionesEmpresa_();
+    pintarUltimaModificacion_();
+
+    async function guardarEmpresa_(nuevoGeneral, claveAccion, nuevoValorAccion) {
+        switchEmpresa.disabled = true;
+        avisoGuardadoEmpresa.classList.remove('activo');
+        avisoErrorEmpresa.classList.remove('activo');
+        const cuerpo = { actualizado_en: new Date().toISOString(), actualizado_por: resultado.sesion.user.id };
+        if (nuevoGeneral !== null) cuerpo.notificaciones_email = nuevoGeneral;
+        if (claveAccion) {
+            const nuevoDetalle = Object.assign({}, detalleEmpresa);
+            nuevoDetalle[claveAccion] = nuevoValorAccion;
+            cuerpo.notificaciones_email_detalle = nuevoDetalle;
+        }
+        const { error: errorGuardar } = await cliente.from('configuracion_notificaciones').update(cuerpo).eq('id', 1);
+        switchEmpresa.disabled = false;
+        if (errorGuardar) {
+            if (nuevoGeneral !== null) switchEmpresa.checked = !nuevoGeneral;
+            avisoErrorEmpresa.textContent = 'No se ha podido guardar: ' + errorGuardar.message;
+            avisoErrorEmpresa.classList.add('activo');
+            pintarAccionesEmpresa_();
+            return;
+        }
+        if (claveAccion) detalleEmpresa[claveAccion] = nuevoValorAccion;
+        ultimaInfo = { en: cuerpo.actualizado_en, editor: { nombre: resultado.perfil.nombre, apellidos: resultado.perfil.apellidos } };
+        pintarUltimaModificacion_();
+        pintarAccionesEmpresa_();
+        avisoGuardadoEmpresa.classList.add('activo');
+        setTimeout(function () { avisoGuardadoEmpresa.classList.remove('activo'); }, 2500);
+    }
+    switchEmpresa.addEventListener('change', function () { guardarEmpresa_(switchEmpresa.checked, null, null); });
+
+    // ── Tarjeta 2: kill-switch de notificaciones a clientes ─────────
+    const switchClientes = document.getElementById('switchClientesHabilitados');
+    const avisoGuardadoClientes = document.getElementById('avisoGuardadoClientes');
+    const avisoErrorClientes = document.getElementById('avisoErrorClientes');
+    switchClientes.checked = config.notificaciones_clientes_habilitadas !== false;
+
+    switchClientes.addEventListener('change', async function () {
+        switchClientes.disabled = true;
+        avisoGuardadoClientes.classList.remove('activo');
+        avisoErrorClientes.classList.remove('activo');
+        const nuevoValor = switchClientes.checked;
+        const cuerpo = { notificaciones_clientes_habilitadas: nuevoValor, actualizado_en: new Date().toISOString(), actualizado_por: resultado.sesion.user.id };
+        const { error: errorGuardar } = await cliente.from('configuracion_notificaciones').update(cuerpo).eq('id', 1);
+        switchClientes.disabled = false;
+        if (errorGuardar) {
+            switchClientes.checked = !nuevoValor;
+            avisoErrorClientes.textContent = 'No se ha podido guardar: ' + errorGuardar.message;
+            avisoErrorClientes.classList.add('activo');
+            return;
+        }
+        ultimaInfo = { en: cuerpo.actualizado_en, editor: { nombre: resultado.perfil.nombre, apellidos: resultado.perfil.apellidos } };
+        pintarUltimaModificacion_();
+        avisoGuardadoClientes.classList.add('activo');
+        setTimeout(function () { avisoGuardadoClientes.classList.remove('activo'); }, 2500);
+    });
+})();
+</script>
+</body>
+</html>
