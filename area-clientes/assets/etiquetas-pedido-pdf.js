@@ -216,13 +216,31 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
         doc.text(direccion.lineas, x + margenInterior, cursorY + alturaLineaDireccion * 0.75);
     }
 
+    const textoBulto = 'Bulto ' + indice + ' de ' + total;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(fuenteBulto);
-    doc.text('Bulto ' + indice + ' de ' + total, x + margenInterior, yBulto);
+    const anchoBulto = doc.getTextWidth(textoBulto);
 
+    let textoEnvio = null, anchoEnvio = 0;
     if (pedido.fecha_estimada_entrega) {
+        textoEnvio = 'Env. previsto: ' + formatearFechaEtiqueta_(pedido.fecha_estimada_entrega);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
-        doc.text('Env. previsto: ' + formatearFechaEtiqueta_(pedido.fecha_estimada_entrega), x + ancho - margenInterior, yBulto, { align: 'right' });
+        anchoEnvio = doc.getTextWidth(textoEnvio);
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(fuenteBulto);
+    doc.text(textoBulto, x + margenInterior, yBulto);
+
+    if (textoEnvio) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        // En etiquetas muy estrechas, "Bulto X de N" y "Env. previsto"
+        // no caben uno junto al otro — si no caben, "Env. previsto" se
+        // apila encima en vez de solaparse.
+        const caben = anchoBulto + anchoEnvio + 4 <= anchoUtil;
+        const yEnvio = caben ? yBulto : yBulto - fuenteBulto * 0.42 - 1;
+        doc.text(textoEnvio, x + ancho - margenInterior, yEnvio, { align: 'right' });
     }
 }
