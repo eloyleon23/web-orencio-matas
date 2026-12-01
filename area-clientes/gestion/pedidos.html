@@ -440,6 +440,7 @@
 <script src="../assets/notificaciones.js?v=20261130a"></script>
 <script src="../assets/tour.js?v=20261130a"></script>
 <script src="../assets/ayuda-gestion.js?v=20261130a"></script>
+<script src="../assets/chat.js?v=20261130a"></script>
 <script src="../assets/pedido-pdf.js?v=20261130a"></script>
 <script src="../assets/etiquetas-pedido-pdf.js?v=20261130a"></script>
 <script>
@@ -517,7 +518,16 @@
     // initialization" en cuanto se entraba directo a un pedido por
     // enlace en vez de hacer clic en la tabla.
     const ESTADOS_CON_SEGUIMIENTO_ = ['confirmada', 'lista_para_enviar', 'en_reparto', 'entregada'];
-    const ESTADOS_EDITABLES_LINEAS_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion'];
+    // Antes incluía "recibida" (se podía editar un pedido recién
+    // llegado, sin que nadie lo hubiera revisado todavía) y
+    // "confirmada" (la RLS de BBDD nunca lo permitió de verdad ahí,
+    // así que daba un error de permisos si se intentaba). A petición
+    // de Eloy (1/12/2026): solo "en_revision" y "en_preparacion" —
+    // mismos permisos en los dos, para que quien revisa el pedido
+    // pueda ya sustituir/quitar/añadir/rectificar sin esperar a que
+    // pase a preparación. Debe coincidir con los estados que acepta
+    // puede_gestionar_lineas_() en supabase/area_clientes_schema_fase19_edicion_en_revision.sql.
+    const ESTADOS_EDITABLES_LINEAS_ = ['en_revision', 'en_preparacion'];
 
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
     function formatearFecha_(valor) {
@@ -542,6 +552,7 @@
         sustituir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
         quitar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
         diagrama: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>',
+        chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>',
     };
 
     // Icono (contenido del <svg>, sin la etiqueta) y color por estado
@@ -602,6 +613,140 @@
             const etiquetaNueva = ESTADOS_LABEL_[fila.estado_nuevo] || fila.estado_nuevo;
             return '<div class="bloque-historial-estados__fila">' +
                 '<span>' + etiquetaAnterior + ' → <strong>' + etiquetaNueva + '</strong>' + (nombreAutor ? ' — ' + escapar_(nombreAutor) : '') + '</span>' +
+                '<span>' + formatearFecha_(fila.cambiado_en) + '</span>' +
+            '</div>';
+        }).join('');
+    }
+
+    // ── Histórico de cambios sobre las líneas del pedido ─────────────
+    // (sustituir/quitar/añadir producto, rectificar cantidad) — a
+    // petición de Eloy (1/12/2026), para saber quién hizo cada cambio,
+    // cuándo y en qué estado estaba el pedido. Se inserta a mano desde
+    // cada acción de línea (ver más abajo); no hay trigger posible
+    // porque la descripción la arma el propio código al conocer el
+    // antes/después. Ver supabase/area_clientes_schema_fase19_edicion_en_revision.sql.
+    const MOTIVOS_CAMBIO_LINEA_ = [
+        { codigo: 'sin_stock', etiqueta: 'Sin stock' },
+        { codigo: 'producto_no_disponible', etiqueta: 'Producto no disponible' },
+        { codigo: 'producto_descatalogado', etiqueta: 'Producto descatalogado' },
+        { codigo: 'error_al_tomar_pedido', etiqueta: 'Error al tomar el pedido' },
+        { codigo: 'peticion_cliente', etiqueta: 'Petición del cliente' },
+        { codigo: 'mejor_alternativa', etiqueta: 'Cambio por una alternativa equivalente' },
+        { codigo: 'otro', etiqueta: 'Otro motivo' },
+    ];
+    const ETIQUETAS_TIPO_CAMBIO_LINEA_ = {
+        sustituido: 'Sustitución', quitado: 'Producto quitado', anadido: 'Producto añadido', rectificado: 'Rectificación de cantidad',
+    };
+
+    // Modal para pedir un motivo (código + texto libre opcional) antes
+    // de sustituir/quitar un producto o guardar una rectificación —
+    // sustituye a la antigua doble confirmación (dos "confirmarModal_"
+    // seguidos) por un único paso que además deja constancia del
+    // motivo. Devuelve {codigo, etiqueta, texto} o null si se cancela.
+    function pedirMotivoCambio_(titulo, descripcionAccion) {
+        return new Promise(function (resolve) {
+            let overlay = document.getElementById('modalMotivoOverlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'modalMotivoOverlay';
+                overlay.className = 'modal-confirmar-overlay';
+                document.body.appendChild(overlay);
+            }
+            overlay.innerHTML =
+                '<div class="modal-confirmar" style="max-width:420px;">' +
+                    '<h3 class="modal-confirmar__titulo" id="modalMotivoTitulo"></h3>' +
+                    '<p class="modal-confirmar__texto" id="modalMotivoDescripcion"></p>' +
+                    '<div class="modal-etiquetas__campo">' +
+                        '<label for="selectMotivoCambio">Motivo del cambio</label>' +
+                        '<select id="selectMotivoCambio">' +
+                            MOTIVOS_CAMBIO_LINEA_.map(function (m) { return '<option value="' + m.codigo + '">' + escapar_(m.etiqueta) + '</option>'; }).join('') +
+                        '</select>' +
+                    '</div>' +
+                    '<div class="modal-etiquetas__campo">' +
+                        '<label for="textareaMotivoCambio">Detalle (opcional — lo verá el cliente)</label>' +
+                        '<textarea id="textareaMotivoCambio" rows="2"></textarea>' +
+                    '</div>' +
+                    '<div class="modal-confirmar__botones">' +
+                        '<button type="button" class="boton-secundario" id="modalMotivoCancelar">Cancelar</button>' +
+                        '<button type="button" class="boton-principal" id="modalMotivoAceptar">Confirmar</button>' +
+                    '</div>' +
+                '</div>';
+            document.getElementById('modalMotivoTitulo').textContent = titulo;
+            document.getElementById('modalMotivoDescripcion').textContent = descripcionAccion;
+            overlay.classList.add('activo');
+
+            const botonAceptar = document.getElementById('modalMotivoAceptar');
+            const botonCancelar = document.getElementById('modalMotivoCancelar');
+            function cerrar_(resultado) {
+                overlay.classList.remove('activo');
+                botonAceptar.removeEventListener('click', onAceptar_);
+                botonCancelar.removeEventListener('click', onCancelar_);
+                overlay.removeEventListener('click', onFondo_);
+                resolve(resultado);
+            }
+            function onAceptar_() {
+                const codigo = document.getElementById('selectMotivoCambio').value;
+                const etiqueta = (MOTIVOS_CAMBIO_LINEA_.find(function (m) { return m.codigo === codigo; }) || {}).etiqueta || codigo;
+                const texto = document.getElementById('textareaMotivoCambio').value.trim();
+                cerrar_({ codigo: codigo, etiqueta: etiqueta, texto: texto });
+            }
+            function onCancelar_() { cerrar_(null); }
+            function onFondo_(ev) { if (ev.target === overlay) cerrar_(null); }
+            botonAceptar.addEventListener('click', onAceptar_);
+            botonCancelar.addEventListener('click', onCancelar_);
+            overlay.addEventListener('click', onFondo_);
+        });
+    }
+
+    async function registrarHistorialLinea_(p, tipoCambio, descripcion, motivo) {
+        try {
+            await cliente.from('pedido_historial_lineas').insert({
+                propuesta_id: p.id,
+                tipo_cambio: tipoCambio,
+                descripcion: descripcion,
+                motivo_codigo: motivo ? motivo.codigo : null,
+                motivo_texto: (motivo && motivo.texto) ? motivo.texto : null,
+                estado_pedido: p.estado,
+                cambiado_por: resultado.sesion.user.id,
+            });
+        } catch (e) { console.warn('No se ha podido registrar el histórico de líneas:', e); }
+    }
+
+    // Avisa al cliente del cambio por el chat (mismo mecanismo que
+    // "Compartir un pedido" del chat — tipo "pedido" con pedido_id —
+    // para que el mensaje muestre la tarjeta del pedido enlazada).
+    async function notificarCambioLineaAlCliente_(p, descripcion, motivo) {
+        try {
+            const textoMotivo = motivo ? (' Motivo: ' + motivo.etiqueta + (motivo.texto ? ' (' + motivo.texto + ')' : '') + '.') : '';
+            await cliente.from('chat_mensajes').insert({
+                cliente_id: p.clienteId,
+                autor_id: resultado.sesion.user.id,
+                autor_rol: rol,
+                texto: 'Hemos actualizado tu pedido. ' + descripcion + '.' + textoMotivo,
+                tipo: 'pedido',
+                pedido_id: p.id,
+            });
+        } catch (e) { console.warn('No se ha podido avisar al cliente por chat:', e); }
+    }
+
+    async function pintarHistorialLineasPedido_(pedidoId, idContenedor) {
+        const contenedor = document.getElementById(idContenedor || 'contenedorHistorialLineas');
+        if (!contenedor) return;
+        const { data, error } = await cliente
+            .from('pedido_historial_lineas')
+            .select('tipo_cambio, descripcion, motivo_codigo, motivo_texto, estado_pedido, cambiado_en, profiles(nombre, apellidos)')
+            .eq('propuesta_id', pedidoId)
+            .order('cambiado_en', { ascending: false });
+        if (error) { contenedor.textContent = 'No se ha podido cargar el histórico: ' + error.message; return; }
+        if (!data || !data.length) { contenedor.textContent = 'Sin cambios registrados en los productos todavía.'; return; }
+        contenedor.innerHTML = data.map(function (fila) {
+            const autor = desenvolver_(fila.profiles);
+            const nombreAutor = autor ? [autor.nombre, autor.apellidos].filter(Boolean).join(' ') : null;
+            const motivoEtiqueta = fila.motivo_codigo ? (MOTIVOS_CAMBIO_LINEA_.find(function (m) { return m.codigo === fila.motivo_codigo; }) || {}).etiqueta : null;
+            const motivoTxt = motivoEtiqueta ? (' — ' + motivoEtiqueta + (fila.motivo_texto ? ' (' + escapar_(fila.motivo_texto) + ')' : '')) : '';
+            return '<div class="bloque-historial-estados__fila">' +
+                '<span><strong>' + (ETIQUETAS_TIPO_CAMBIO_LINEA_[fila.tipo_cambio] || fila.tipo_cambio) + ':</strong> ' + escapar_(fila.descripcion) + motivoTxt +
+                    (nombreAutor ? ' — ' + escapar_(nombreAutor) : '') + ' (' + (ESTADOS_LABEL_[fila.estado_pedido] || fila.estado_pedido) + ')</span>' +
                 '<span>' + formatearFecha_(fila.cambiado_en) + '</span>' +
             '</div>';
         }).join('');
@@ -778,9 +923,18 @@
         return Math.max(0, Math.round((new Date(hasta).getTime() - new Date(desde).getTime()) / msPorDia));
     }
 
+    // Cantidad a facturar de una línea: la rectificada si la hay
+    // (p. ej. se sirvieron 2 cajas de las 3 pedidas por falta de
+    // stock), si no la pedida — a petición de Eloy (1/12/2026), para
+    // que el total del pedido refleje lo que de verdad se sirve y no
+    // lie con lo que se pidió originalmente.
+    function cantidadAFacturar_(l) {
+        return (l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined) ? Number(l.cantidad_confirmada) : Number(l.cantidad);
+    }
+
     function recomputarTotal_(p) {
         p.totalImporte = p.lineas.reduce(function (acc, l) {
-            return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
+            return acc + (l.precio_unitario !== null ? cantidadAFacturar_(l) * Number(l.precio_unitario) : 0);
         }, 0);
     }
     // "Editado por" a mano — la cuenta usada para entrar (arriba) suele
@@ -911,7 +1065,7 @@
             const perfilEditor = desenvolver_(p.editor) || {};
             const lineas = p.propuesta_pedido_lineas || [];
             const totalImporte = lineas.reduce(function (acc, l) {
-                return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
+                return acc + (l.precio_unitario !== null ? cantidadAFacturar_(l) * Number(l.precio_unitario) : 0);
             }, 0);
             const fechaInicio = p.enviado_en || p.creado_en;
             return {
@@ -1602,7 +1756,7 @@
     }
 
     function pintarModal_(p) {
-        const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && p.estado === 'en_preparacion';
+        const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && ESTADOS_EDITABLES_LINEAS_.includes(p.estado);
         const siguienteEstado = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
         // Administrador: además de avanzar, puede devolver el pedido a
         // cualquier estado anterior mientras no esté entregado (p. ej.
@@ -1622,16 +1776,19 @@
         // de "lista para enviar".
         const mostrarSeguimiento = ESTADOS_CON_SEGUIMIENTO_.includes(p.estado) || rol === 'administrador';
         const puedeEditarSeguimiento = mostrarSeguimiento && (rol === 'oficina' || rol === 'administrador');
-        // Comercial/almacén/oficina pueden sustituir, quitar o
-        // añadir productos mientras el pedido todavía se pueda tocar
-        // (recibida o en preparación) — por si lo que pidió el cliente
-        // ya no hay, o hace falta añadir algo a mano. Ver
-        // supabase/area_clientes_schema_fase5e_editar_lineas.sql.
+        // Comercial/almacén/oficina/administrador pueden sustituir,
+        // quitar o añadir productos mientras el pedido esté "en
+        // revisión" o "en preparación" — nunca en "recibida" (todavía
+        // nadie lo ha revisado) ni a partir de "confirmada" (ya se le
+        // ha dado el visto bueno al cliente). Mismos permisos en los
+        // dos estados — lo que cambia es quién suele actuar en cada
+        // uno, no lo que puede hacer. Ver
+        // supabase/area_clientes_schema_fase19_edicion_en_revision.sql.
         const puedeEditarLineas = ESTADOS_EDITABLES_LINEAS_.includes(p.estado);
 
         const lineasHtml = p.lineas.map(function (l) {
             const haySubtotal = l.precio_unitario !== null && l.precio_unitario !== undefined;
-            const subtotal = haySubtotal ? Number(l.precio_unitario) * Number(l.cantidad) : null;
+            const subtotal = haySubtotal ? Number(l.precio_unitario) * cantidadAFacturar_(l) : null;
             const rectificada = l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined && Number(l.cantidad_confirmada) !== Number(l.cantidad);
             return (
                 '<div class="linea-gestion" data-linea-id="' + l.id + '">' +
@@ -1667,15 +1824,18 @@
         );
 
         const puedeRectificarRol = (rol === 'almacen' || rol === 'administrador');
-        const avisoAyudaHtml = (!puedeRectificar && puedeRectificarRol && p.estado === 'recibida')
-            ? '<div class="modal-pedido-gestion__aviso-ayuda">Para poder rectificar cantidades por falta de stock, primero hay que pasar el pedido a «En preparación».</div>'
+        const avisoAyudaHtml = (!puedeRectificar && puedeRectificarRol && !ESTADOS_EDITABLES_LINEAS_.includes(p.estado))
+            ? '<div class="modal-pedido-gestion__aviso-ayuda">Para poder rectificar cantidades por falta de stock, el pedido tiene que estar «En revisión» o «En preparación».</div>'
             : '';
 
         let accionesHtml = '';
-        if (puedeRectificar) {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarRectificacion">' + ICONOS_ACCION_.guardar + 'Guardar rectificación</button>';
-        }
-        if (puedeEditarSeguimiento) {
+        // Un único botón "Guardar" para rectificación de cantidades y
+        // seguimiento — antes eran dos botones distintos ("Guardar
+        // rectificación" y "Guardar") y liaba saber cuál guardaba qué.
+        // Guarda lo que haya cambiado de cualquiera de los dos
+        // bloques, con una modal de confirmación que resume el cambio
+        // antes de aplicarlo. Ver "hayCambiosSinGuardar_" más abajo.
+        if (puedeRectificar || puedeEditarSeguimiento) {
             accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">' + ICONOS_ACCION_.guardar + 'Guardar</button>';
         }
         if (siguienteEstado) {
@@ -1695,6 +1855,7 @@
         if (puedeRechazar) {
             accionesHtml += '<button type="button" class="boton-secundario boton-peligro" id="botonRechazarPedido">' + ICONOS_ACCION_.rechazar + 'Rechazar pedido</button>';
         }
+        accionesHtml += '<button type="button" class="boton-secundario" id="botonChatPedido">' + ICONOS_ACCION_.chat + 'Chat con el cliente</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
         if (window.navigator && typeof window.navigator.share === 'function') {
@@ -1786,10 +1947,15 @@
             '<div class="bloque-historial-estados">' +
                 '<div class="bloque-historial-estados__titulo">Histórico de cambios de estado</div>' +
                 '<div id="contenedorHistorialEstados" class="bloque-historial-estados__lista">Cargando…</div>' +
+            '</div>' +
+            '<div class="bloque-historial-estados">' +
+                '<div class="bloque-historial-estados__titulo">Histórico de cambios en productos</div>' +
+                '<div id="contenedorHistorialLineas" class="bloque-historial-estados__lista">Cargando…</div>' +
             '</div>';
 
         document.getElementById('botonCerrarModalX').addEventListener('click', cerrarModal_);
         pintarHistorialEstadosPedido_(p.id);
+        pintarHistorialLineasPedido_(p.id);
         pintarDiagramaEstadosPedido_(p, 'contenedorDiagramaEstados', true);
 
         const modalAvisoError = document.getElementById('modalAvisoError');
@@ -1812,20 +1978,10 @@
                         const nombreManual = exigirNombreEditor_();
                         if (!nombreManual) return;
                         const precioNuevo = parsearPrecio_(nuevoProducto.precio_con);
-                        const confirmado1 = await window.confirmarModal_(
-                            'Sustituir producto',
-                            'Vas a sustituir "' + lineaActual.nombre + '" (Ref. ' + lineaActual.ref + ') por "' + nuevoProducto.nombre + '" (Ref. ' + nuevoProducto.ref + '). Se mantiene la cantidad pedida (' + lineaActual.cantidad + ').',
-                            'Continuar',
-                            false
-                        );
-                        if (!confirmado1) return;
-                        const confirmado2 = await window.confirmarModal_(
-                            'Confirma la sustitución',
-                            'Esta acción no se puede deshacer. ¿Confirmas definitivamente el cambio de producto?',
-                            'Sustituir definitivamente',
-                            true
-                        );
-                        if (!confirmado2) return;
+                        const refAnterior = lineaActual.ref, nombreAnterior = lineaActual.nombre;
+                        const descripcionCambio = '"' + nombreAnterior + '" (Ref. ' + refAnterior + ') → "' + nuevoProducto.nombre + '" (Ref. ' + nuevoProducto.ref + '), se mantiene la cantidad (' + lineaActual.cantidad + ')';
+                        const motivo = await pedirMotivoCambio_('Sustituir producto', 'Vas a sustituir ' + descripcionCambio + '. Esta acción no se puede deshacer.');
+                        if (!motivo) return;
 
                         const { error: errorSustituir } = await cliente
                             .from('propuesta_pedido_lineas')
@@ -1846,6 +2002,8 @@
                             cantidad_confirmada: null, motivo_rectificacion: null,
                         });
                         recomputarTotal_(p);
+                        await registrarHistorialLinea_(p, 'sustituido', descripcionCambio, motivo);
+                        await notificarCambioLineaAlCliente_(p, 'Sustituimos "' + nombreAnterior + '" por "' + nuevoProducto.nombre + '"', motivo);
                         await marcarEditadoPorMi_(p, nombreManual);
                         modalAvisoOk.textContent = 'Producto sustituido.';
                         modalAvisoOk.classList.add('activo');
@@ -1862,20 +2020,9 @@
                     if (!lineaActual) return;
                     const nombreManual = exigirNombreEditor_();
                     if (!nombreManual) return;
-                    const confirmado1 = await window.confirmarModal_(
-                        'Quitar producto del pedido',
-                        '¿Seguro que quieres quitar "' + lineaActual.nombre + '" (Ref. ' + lineaActual.ref + ') de este pedido?',
-                        'Quitar',
-                        true
-                    );
-                    if (!confirmado1) return;
-                    const confirmado2 = await window.confirmarModal_(
-                        'Confirma que quieres quitarlo',
-                        'Esta acción no se puede deshacer. ¿Confirmas definitivamente que se quita del pedido?',
-                        'Quitar definitivamente',
-                        true
-                    );
-                    if (!confirmado2) return;
+                    const descripcionQuitado = '"' + lineaActual.nombre + '" (Ref. ' + lineaActual.ref + ', cantidad ' + lineaActual.cantidad + ')';
+                    const motivo = await pedirMotivoCambio_('Quitar producto del pedido', '¿Seguro que quieres quitar ' + descripcionQuitado + ' de este pedido? Esta acción no se puede deshacer.');
+                    if (!motivo) return;
 
                     boton.disabled = true;
                     const { error: errorQuitar } = await cliente.from('propuesta_pedido_lineas').delete().eq('id', lineaId);
@@ -1887,6 +2034,8 @@
                     }
                     p.lineas = p.lineas.filter(function (l) { return l.id !== lineaId; });
                     recomputarTotal_(p);
+                    await registrarHistorialLinea_(p, 'quitado', descripcionQuitado, motivo);
+                    await notificarCambioLineaAlCliente_(p, 'Quitamos ' + descripcionQuitado + ' de tu pedido', motivo);
                     await marcarEditadoPorMi_(p, nombreManual);
                     modalAvisoOk.textContent = 'Producto quitado del pedido.';
                     modalAvisoOk.classList.add('activo');
@@ -1949,6 +2098,7 @@
                     }
                     p.lineas.push(insertada);
                     recomputarTotal_(p);
+                    await registrarHistorialLinea_(p, 'anadido', cantidad + ' × "' + productoElegido.nombre + '" (Ref. ' + productoElegido.ref + ')', null);
                     await marcarEditadoPorMi_(p, nombreManual);
                     modalAvisoOk.textContent = 'Producto añadido al pedido.';
                     modalAvisoOk.classList.add('activo');
@@ -1957,6 +2107,37 @@
                 });
             });
         }
+
+        document.getElementById('botonChatPedido').addEventListener('click', async function () {
+            const boton = this;
+            const overlayExistente = document.getElementById('modalChatOverlay');
+            const yaAbierta = !!(overlayExistente && overlayExistente.classList.contains('activo'));
+            const textoOriginal = boton.innerHTML;
+            if (!yaAbierta) {
+                boton.disabled = true;
+                boton.innerHTML = '<span class="cargando-spinner cargando-spinner--oscuro"></span>';
+            }
+            function restaurarBoton_() {
+                if (!yaAbierta) { boton.disabled = false; boton.innerHTML = textoOriginal; }
+            }
+            try {
+                await window.abrirChatCliente_(
+                    cliente, resultado.sesion.user.id, rol, resultado.sesion.access_token,
+                    p.clienteId, p.clienteNombre, restaurarBoton_
+                );
+                // Referencia al pedido ya puesta en el mensaje — solo
+                // falta escribir el aviso en sí. No se envía sola:
+                // así el que escribe decide si de verdad hace falta.
+                const inputTexto = document.getElementById('chatTexto');
+                if (inputTexto && !inputTexto.value) {
+                    inputTexto.value = 'Sobre tu pedido ' + p.id.slice(0, 8) + ': ';
+                    inputTexto.focus();
+                    inputTexto.selectionStart = inputTexto.selectionEnd = inputTexto.value.length;
+                }
+            } finally {
+                restaurarBoton_();
+            }
+        });
 
         document.getElementById('botonDescargarPdf').addEventListener('click', async function () {
             const boton = this;
@@ -1987,45 +2168,6 @@
                     modalAvisoOk.classList.add('activo');
                 }
                 boton.disabled = false;
-            });
-        }
-
-        if (puedeRectificar) {
-            document.getElementById('botonGuardarRectificacion').addEventListener('click', async function () {
-                const nombreManual = exigirNombreEditor_();
-                if (!nombreManual) return;
-                const boton = this;
-                boton.disabled = true;
-                modalAvisoError.classList.remove('activo');
-                const filas = contenido.querySelectorAll('.linea-gestion[data-linea-id]');
-                let errorGuardado = null;
-                for (const fila of filas) {
-                    const inputCantidad = fila.querySelector('.input-cantidad-confirmada');
-                    if (!inputCantidad) continue;
-                    const lineaId = fila.dataset.lineaId;
-                    const inputMotivo = fila.querySelector('.input-motivo-rectificacion');
-                    const nuevaCantidad = inputCantidad.value === '' ? null : Number(inputCantidad.value);
-                    const { error: errorUpd } = await cliente
-                        .from('propuesta_pedido_lineas')
-                        .update({ cantidad_confirmada: nuevaCantidad, motivo_rectificacion: (inputMotivo.value || '').trim() || null })
-                        .eq('id', lineaId);
-                    if (errorUpd) { errorGuardado = errorUpd.message; break; }
-                    const lineaLocal = p.lineas.find(function (l) { return l.id === lineaId; });
-                    if (lineaLocal) {
-                        lineaLocal.cantidad_confirmada = nuevaCantidad;
-                        lineaLocal.motivo_rectificacion = (inputMotivo.value || '').trim() || null;
-                    }
-                }
-                boton.disabled = false;
-                if (errorGuardado) {
-                    modalAvisoError.textContent = 'No se ha podido guardar: ' + errorGuardado;
-                    modalAvisoError.classList.add('activo');
-                    return;
-                }
-                await marcarEditadoPorMi_(p, nombreManual);
-                modalAvisoOk.textContent = 'Rectificación guardada.';
-                modalAvisoOk.classList.add('activo');
-                pintarModal_(p);
             });
         }
 
@@ -2090,7 +2232,7 @@
             );
         }
 
-        async function guardarSeguimiento_(nombreManual) {
+        async function guardarSeguimiento_() {
             const nuevo = leerSeguimientoFormulario_();
             const { error: errorSeguimiento } = await cliente.from('propuestas_pedido').update(nuevo).eq('id', p.id);
             if (errorSeguimiento) return { ok: false, error: errorSeguimiento.message };
@@ -2100,64 +2242,176 @@
             p.factura = nuevo.factura || '';
             p.bultos = nuevo.bultos;
             p.fecha_estimada_entrega = nuevo.fecha_estimada_entrega || '';
+            return { ok: true };
+        }
+
+        // Mismo patrón que "leerSeguimientoFormulario_" pero para las
+        // cantidades a servir — una fila por línea con rectificación
+        // visible, diga o no diga algo distinto a lo ya guardado
+        // ("cambiada" marca justo eso).
+        function leerRectificacionesActuales_() {
+            if (!puedeRectificar) return [];
+            return Array.from(contenido.querySelectorAll('.linea-gestion[data-linea-id]')).map(function (fila) {
+                const inputCantidad = fila.querySelector('.input-cantidad-confirmada');
+                if (!inputCantidad) return null;
+                const linea = p.lineas.find(function (l) { return l.id === fila.dataset.lineaId; });
+                if (!linea) return null;
+                const nuevaCantidad = inputCantidad.value === '' ? null : Number(inputCantidad.value);
+                const inputMotivo = fila.querySelector('.input-motivo-rectificacion');
+                const nuevoMotivoTexto = (inputMotivo.value || '').trim() || null;
+                const cantidadGuardada = (linea.cantidad_confirmada !== undefined && linea.cantidad_confirmada !== null) ? Number(linea.cantidad_confirmada) : null;
+                const cambiada = nuevaCantidad !== cantidadGuardada || nuevoMotivoTexto !== (linea.motivo_rectificacion || null);
+                return { lineaId: linea.id, linea: linea, nuevaCantidad: nuevaCantidad, nuevoMotivoTexto: nuevoMotivoTexto, cambiada: cambiada };
+            }).filter(Boolean);
+        }
+
+        function hayRectificacionSinGuardar_() {
+            return leerRectificacionesActuales_().some(function (r) { return r.cambiada; });
+        }
+
+        // Un único punto de "¿hay algo sin guardar en este pedido?" —
+        // antes solo miraba el seguimiento; ahora también las
+        // cantidades a servir, para el mismo botón "Guardar" unificado.
+        function hayCambiosSinGuardar_() { return haySeguimientoSinGuardar_() || hayRectificacionSinGuardar_(); }
+
+        // Texto legible de qué va a cambiar, para mostrarlo en la
+        // modal de confirmación antes de guardar — así el usuario ve
+        // claramente qué está a punto de aplicar.
+        function construirResumenCambios_() {
+            const lineasResumen = [];
+            if (haySeguimientoSinGuardar_()) {
+                const actual = leerSeguimientoFormulario_();
+                [
+                    ['transportista', 'Transportista'], ['numero_seguimiento', 'Nº de seguimiento'], ['albaran', 'Albarán'],
+                    ['factura', 'Factura'], ['bultos', 'Bultos'], ['fecha_estimada_entrega', 'Fecha estimada de entrega'],
+                ].forEach(function (par) {
+                    const campo = par[0], etiqueta = par[1];
+                    const antes = p[campo] || (campo === 'transportista' ? 'Reparto propio' : null);
+                    const despues = actual[campo];
+                    if (antes !== despues) lineasResumen.push(etiqueta + ': ' + (antes || '—') + ' → ' + (despues || '—'));
+                });
+            }
+            leerRectificacionesActuales_().forEach(function (r) {
+                if (!r.cambiada) return;
+                const etiquetaCantidad = r.nuevaCantidad === null ? 'sin rectificar' : (r.nuevaCantidad + ' ud. (pedido: ' + r.linea.cantidad + ')');
+                lineasResumen.push('"' + r.linea.nombre + '" — cantidad a servir: ' + etiquetaCantidad + (r.nuevoMotivoTexto ? ' — ' + r.nuevoMotivoTexto : ''));
+            });
+            return lineasResumen.join('\n');
+        }
+
+        // Guarda TODO lo que esté pendiente (seguimiento y/o
+        // rectificaciones) en un único paso — el botón "Guardar" ya es
+        // uno solo, así que también lo es el guardado. "motivo" (si
+        // hay rectificaciones) se registra en el histórico de líneas y
+        // se avisa al cliente por chat.
+        async function guardarCambiosPendientes_(nombreManual, motivo) {
+            if (haySeguimientoSinGuardar_()) {
+                const resultadoSeg = await guardarSeguimiento_();
+                if (!resultadoSeg.ok) return resultadoSeg;
+            }
+            const rectificacionesCambiadas = leerRectificacionesActuales_().filter(function (r) { return r.cambiada; });
+            for (const r of rectificacionesCambiadas) {
+                const { error: errorUpd } = await cliente
+                    .from('propuesta_pedido_lineas')
+                    .update({ cantidad_confirmada: r.nuevaCantidad, motivo_rectificacion: r.nuevoMotivoTexto })
+                    .eq('id', r.lineaId);
+                if (errorUpd) return { ok: false, error: errorUpd.message };
+                r.linea.cantidad_confirmada = r.nuevaCantidad;
+                r.linea.motivo_rectificacion = r.nuevoMotivoTexto;
+                const descripcionRect = '"' + r.linea.nombre + '" (Ref. ' + r.linea.ref + '): cantidad a servir ' +
+                    (r.nuevaCantidad === null ? 'sin rectificar' : r.nuevaCantidad) + ' (pedido: ' + r.linea.cantidad + ')';
+                await registrarHistorialLinea_(p, 'rectificado', descripcionRect, motivo);
+            }
+            if (rectificacionesCambiadas.length) {
+                recomputarTotal_(p);
+                const resumenRect = rectificacionesCambiadas.map(function (r) {
+                    return '"' + r.linea.nombre + '": ' + (r.nuevaCantidad === null ? 'sin rectificar' : r.nuevaCantidad + ' ud. (pediste ' + r.linea.cantidad + ')');
+                }).join('; ');
+                await notificarCambioLineaAlCliente_(p, 'Hemos ajustado la cantidad a servir — ' + resumenRect, motivo);
+            }
             await marcarEditadoPorMi_(p, nombreManual);
             actualizarEstiloBotonGuardar_();
             return { ok: true };
         }
 
         // Antes de cambiar de estado (avanzar, retroceder, rechazar o
-        // reactivar) con cambios de seguimiento sin guardar: la modal
-        // se vuelve a pintar desde "p", que todavía no los tiene, así
-        // que se perderían en silencio. Avisa y obliga a guardarlos
-        // (o a cancelar) — nunca deja continuar sin guardar. Reutiliza
-        // el mismo nombre ya validado por "exigirNombreEditor_" al
+        // reactivar) con cambios sin guardar: la modal se vuelve a
+        // pintar desde "p", que todavía no los tiene, así que se
+        // perderían en silencio. Avisa y obliga a guardarlos (o a
+        // cancelar) — nunca deja continuar sin guardar. Reutiliza el
+        // mismo nombre ya validado por "exigirNombreEditor_" al
         // principio del gesto (avanzar/retroceder/…), antes de que este
         // guardado intermedio vacíe el campo.
         async function confirmarCambioEstadoConSeguimientoPendiente_(nombreManual) {
-            if (!haySeguimientoSinGuardar_()) return true;
+            if (!hayCambiosSinGuardar_()) return true;
+            const resumen = construirResumenCambios_();
             const confirmado = await window.confirmarModal_(
                 'Cambios sin guardar',
-                'Has cambiado datos de envío (transportista, albarán, bultos, fecha estimada…) sin guardarlos. Hay que guardarlos antes de cambiar el estado del pedido, o se perderían.',
+                'Hay cambios sin guardar en este pedido:\n\n' + resumen + '\n\nHay que guardarlos antes de cambiar el estado, o se perderían.',
                 'Guardar y continuar'
             );
             if (!confirmado) return false;
-            const resultadoGuardado = await guardarSeguimiento_(nombreManual);
+            let motivo = null;
+            if (hayRectificacionSinGuardar_()) {
+                motivo = await pedirMotivoCambio_('Motivo de la rectificación', resumen);
+                if (!motivo) return false;
+            }
+            const resultadoGuardado = await guardarCambiosPendientes_(nombreManual, motivo);
             if (!resultadoGuardado.ok) {
-                modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + resultadoGuardado.error;
+                modalAvisoError.textContent = 'No se ha podido guardar: ' + resultadoGuardado.error;
                 modalAvisoError.classList.add('activo');
                 return false;
             }
             return true;
         }
 
-        // Resalta el botón "Guardar" en cuanto hay algo sin guardar en
-        // el bloque de seguimiento — para que se note de un vistazo que
-        // hace falta guardar antes de cambiar de estado o de cerrar.
+        // Resalta el botón "Guardar" en cuanto hay algo sin guardar
+        // (seguimiento o rectificación) — para que se note de un
+        // vistazo que hace falta guardar antes de cambiar de estado o
+        // de cerrar.
         function actualizarEstiloBotonGuardar_() {
             const boton = document.getElementById('botonGuardarSeguimiento');
             if (!boton) return;
-            boton.classList.toggle('boton-guardar--pendiente', haySeguimientoSinGuardar_());
+            boton.classList.toggle('boton-guardar--pendiente', hayCambiosSinGuardar_());
         }
         if (puedeEditarSeguimiento) {
             ['inputTransportista', 'inputSeguimiento', 'inputAlbaran', 'inputFactura', 'inputBultos', 'inputFechaEstimadaEntrega']
                 .forEach(function (id) { document.getElementById(id).addEventListener('input', actualizarEstiloBotonGuardar_); });
         }
+        if (puedeRectificar) {
+            contenido.querySelectorAll('.input-cantidad-confirmada, .input-motivo-rectificacion')
+                .forEach(function (input) { input.addEventListener('input', actualizarEstiloBotonGuardar_); });
+        }
 
-        if (puedeEditarSeguimiento) {
+        if (puedeRectificar || puedeEditarSeguimiento) {
             document.getElementById('botonGuardarSeguimiento').addEventListener('click', async function () {
                 const nombreManual = exigirNombreEditor_();
                 if (!nombreManual) return;
+                if (!hayCambiosSinGuardar_()) {
+                    modalAvisoOk.textContent = 'No hay cambios nuevos que guardar.';
+                    modalAvisoOk.classList.add('activo');
+                    return;
+                }
+                const resumen = construirResumenCambios_();
+                let motivo = null;
+                if (hayRectificacionSinGuardar_()) {
+                    motivo = await pedirMotivoCambio_('Guardar cambios', 'Vas a guardar estos cambios:\n\n' + resumen);
+                    if (!motivo) return;
+                } else {
+                    const confirmado = await window.confirmarModal_('Guardar cambios', 'Vas a guardar estos cambios:\n\n' + resumen, 'Guardar');
+                    if (!confirmado) return;
+                }
                 const boton = this;
                 boton.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoGuardado = await guardarSeguimiento_(nombreManual);
+                const resultadoGuardado = await guardarCambiosPendientes_(nombreManual, motivo);
                 boton.disabled = false;
                 if (!resultadoGuardado.ok) {
-                    modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + resultadoGuardado.error;
+                    modalAvisoError.textContent = 'No se ha podido guardar: ' + resultadoGuardado.error;
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                modalAvisoOk.textContent = 'Seguimiento guardado.';
+                modalAvisoOk.textContent = 'Cambios guardados.';
                 modalAvisoOk.classList.add('activo');
                 repintar_();
                 pintarModal_(p);

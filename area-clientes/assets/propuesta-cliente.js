@@ -245,8 +245,13 @@ window.listarPropuestasCliente_ = async function () {
         data: (data || []).map(function (p) {
             const lineas = p.propuesta_pedido_lineas || [];
             const totalUnidades = lineas.reduce(function (acc, l) { return acc + Number(l.cantidad); }, 0);
+            // Cantidad a facturar: la rectificada si la hay, si no la
+            // pedida — mismo criterio que en gestión (1/12/2026), para
+            // que el cliente vea el total real que se le va a
+            // facturar y no el de lo que pidió originalmente.
             const totalImporte = lineas.reduce(function (acc, l) {
-                return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
+                const cantidadAFacturar = (l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined) ? Number(l.cantidad_confirmada) : Number(l.cantidad);
+                return acc + (l.precio_unitario !== null ? cantidadAFacturar * Number(l.precio_unitario) : 0);
             }, 0);
             return Object.assign({}, p, { lineas: lineas, totalUnidades: totalUnidades, totalImporte: totalImporte });
         }),
