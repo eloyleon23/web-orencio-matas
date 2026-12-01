@@ -2259,7 +2259,13 @@
                 const nuevaCantidad = inputCantidad.value === '' ? null : Number(inputCantidad.value);
                 const inputMotivo = fila.querySelector('.input-motivo-rectificacion');
                 const nuevoMotivoTexto = (inputMotivo.value || '').trim() || null;
-                const cantidadGuardada = (linea.cantidad_confirmada !== undefined && linea.cantidad_confirmada !== null) ? Number(linea.cantidad_confirmada) : null;
+                // Igual criterio que el valor inicial del input (ver
+                // más arriba, al pintar la fila): si no hay
+                // cantidad_confirmada todavía, lo "guardado" es la
+                // cantidad pedida — si no, comparar contra null hace
+                // que cualquier fila se marque como cambiada sin que
+                // el usuario haya tocado nada.
+                const cantidadGuardada = (linea.cantidad_confirmada !== undefined && linea.cantidad_confirmada !== null) ? Number(linea.cantidad_confirmada) : Number(linea.cantidad);
                 const cambiada = nuevaCantidad !== cantidadGuardada || nuevoMotivoTexto !== (linea.motivo_rectificacion || null);
                 return { lineaId: linea.id, linea: linea, nuevaCantidad: nuevaCantidad, nuevoMotivoTexto: nuevoMotivoTexto, cambiada: cambiada };
             }).filter(Boolean);
