@@ -181,7 +181,9 @@
             return de + ' → ' + a;
         }
         if (fila.tipo === 'pedido_seguimiento') {
-            return Object.keys(d).map(function (campo) { return (CAMPO_LABEL_[campo] || campo) + ': ' + d[campo]; }).join(', ');
+            return Object.keys(d)
+                .filter(function (campo) { return campo !== 'editado_por_nombre'; })
+                .map(function (campo) { return (CAMPO_LABEL_[campo] || campo) + ': ' + d[campo]; }).join(', ');
         }
         if (fila.tipo === 'cliente_comercial') {
             return 'Comercial reasignado';
@@ -220,9 +222,17 @@
             const afectado = desenvolver_(f.afectado);
             const actorNombre = nombrePerfil_(actor);
             const afectadoNombre = nombrePerfil_(afectado);
+            // Nombre manual escrito en la modal "¿Quién hace este
+            // cambio?" (Fase 22) — se guarda en el "detalle" jsonb de
+            // los tipos pedido_estado/pedido_seguimiento. Se muestra
+            // junto al de la cuenta logada cuando no coinciden.
+            const nombreManual = (f.detalle && f.detalle.editado_por_nombre) || null;
+            const actorConManual = (nombreManual && nombreManual.trim().toLowerCase() !== actorNombre.trim().toLowerCase())
+                ? actorNombre + ' (' + nombreManual + ')'
+                : (nombreManual || actorNombre);
             const quien = (f.tipo === 'usuario_activo' && afectadoNombre !== '—')
-                ? actorNombre + ' → sobre ' + afectadoNombre
-                : actorNombre;
+                ? actorConManual + ' → sobre ' + afectadoNombre
+                : actorConManual;
             const filaBase = {
                 id: f.id, tipo: f.tipo, detalle: f.detalle, creado_en: f.creado_en,
                 clienteId: f.cliente_id || '', actorId: f.actor_id || '',

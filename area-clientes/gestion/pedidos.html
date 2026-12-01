@@ -594,7 +594,7 @@
         if (!contenedor) return;
         const { data, error } = await cliente
             .from('pedido_historial_estados')
-            .select('estado_anterior, estado_nuevo, cambiado_en, profiles(nombre, apellidos)')
+            .select('estado_anterior, estado_nuevo, cambiado_en, editado_por_nombre, profiles(nombre, apellidos)')
             .eq('propuesta_id', pedidoId)
             .order('cambiado_en', { ascending: false });
         if (error) { contenedor.textContent = 'No se ha podido cargar el histórico: ' + error.message; return; }
@@ -604,8 +604,9 @@
             const nombreAutor = autor ? [autor.nombre, autor.apellidos].filter(Boolean).join(' ') : null;
             const etiquetaAnterior = fila.estado_anterior ? (ESTADOS_LABEL_[fila.estado_anterior] || fila.estado_anterior) : '(creación)';
             const etiquetaNueva = ESTADOS_LABEL_[fila.estado_nuevo] || fila.estado_nuevo;
+            const quien = textoQuien_(nombreAutor, fila.editado_por_nombre);
             return '<div class="bloque-historial-estados__fila">' +
-                '<span>' + etiquetaAnterior + ' → <strong>' + etiquetaNueva + '</strong>' + (nombreAutor ? ' — ' + escapar_(nombreAutor) : '') + '</span>' +
+                '<span>' + etiquetaAnterior + ' → <strong>' + etiquetaNueva + '</strong>' + (quien ? ' — ' + quien : '') + '</span>' +
                 '<span>' + formatearFecha_(fila.cambiado_en) + '</span>' +
             '</div>';
         }).join('');
@@ -781,7 +782,7 @@
         });
     }
 
-    async function registrarHistorialLinea_(p, tipoCambio, descripcion, motivo) {
+    async function registrarHistorialLinea_(p, tipoCambio, descripcion, motivo, nombreManual) {
         try {
             await cliente.from('pedido_historial_lineas').insert({
                 propuesta_id: p.id,
@@ -791,6 +792,7 @@
                 motivo_texto: (motivo && motivo.texto) ? motivo.texto : null,
                 estado_pedido: p.estado,
                 cambiado_por: resultado.sesion.user.id,
+                editado_por_nombre: nombreManual || null,
             });
         } catch (e) { console.warn('No se ha podido registrar el histórico de líneas:', e); }
     }
@@ -817,7 +819,7 @@
         if (!contenedor) return;
         const { data, error } = await cliente
             .from('pedido_historial_lineas')
-            .select('tipo_cambio, descripcion, motivo_codigo, motivo_texto, estado_pedido, cambiado_en, profiles(nombre, apellidos)')
+            .select('tipo_cambio, descripcion, motivo_codigo, motivo_texto, estado_pedido, cambiado_en, editado_por_nombre, profiles(nombre, apellidos)')
             .eq('propuesta_id', pedidoId)
             .order('cambiado_en', { ascending: false });
         if (error) { contenedor.textContent = 'No se ha podido cargar el histórico: ' + error.message; return; }
@@ -827,9 +829,10 @@
             const nombreAutor = autor ? [autor.nombre, autor.apellidos].filter(Boolean).join(' ') : null;
             const motivoEtiqueta = fila.motivo_codigo ? (MOTIVOS_CAMBIO_LINEA_.find(function (m) { return m.codigo === fila.motivo_codigo; }) || {}).etiqueta : null;
             const motivoTxt = motivoEtiqueta ? (' — ' + motivoEtiqueta + (fila.motivo_texto ? ' (' + escapar_(fila.motivo_texto) + ')' : '')) : '';
+            const quien = textoQuien_(nombreAutor, fila.editado_por_nombre);
             return '<div class="bloque-historial-estados__fila">' +
                 '<span><strong>' + (ETIQUETAS_TIPO_CAMBIO_LINEA_[fila.tipo_cambio] || fila.tipo_cambio) + ':</strong> ' + escapar_(fila.descripcion) + motivoTxt +
-                    (nombreAutor ? ' — ' + escapar_(nombreAutor) : '') + ' (' + (ESTADOS_LABEL_[fila.estado_pedido] || fila.estado_pedido) + ')</span>' +
+                    (quien ? ' — ' + quien : '') + ' (' + (ESTADOS_LABEL_[fila.estado_pedido] || fila.estado_pedido) + ')</span>' +
                 '<span>' + formatearFecha_(fila.cambiado_en) + '</span>' +
             '</div>';
         }).join('');
@@ -997,6 +1000,17 @@
 
     function desenvolver_(x) { return Array.isArray(x) ? x[0] : x; }
 
+    // Combina el nombre de la cuenta logada con el nombre manual
+    // escrito en la modal "¿Quién hace este cambio?" (Fase 22) — se
+    // muestran los dos porque no siempre coinciden (una cuenta
+    // compartida, alguien que hace el cambio por otra persona, etc.).
+    function textoQuien_(nombreCuenta, nombreManual) {
+        if (nombreManual && nombreCuenta && nombreManual.trim().toLowerCase() !== nombreCuenta.trim().toLowerCase()) {
+            return escapar_(nombreCuenta) + ' (' + escapar_(nombreManual) + ')';
+        }
+        return escapar_(nombreManual || nombreCuenta || '');
+    }
+
     // Días entre el envío y hoy (pedido todavía en curso) o entre el
     // envío y la entrega (pedido ya cerrado) — para ver de un vistazo
     // qué pedidos llevan demasiado tiempo sin moverse.
@@ -1045,7 +1059,14 @@
     // pasar (eso ya lo filtra TRANSICION_POR_ROL_ en cada sitio que la
     // llama): solo ejecuta la transición ya elegida.
     async function avanzarEstadoPedido_(p, nuevoEstado, nombreManual) {
-        const { error: errorEstado } = await cliente.from('propuestas_pedido').update({ estado: nuevoEstado }).eq('id', p.id);
+        // El nombre manual va en el MISMO update que el estado — el
+        // trigger que alimenta el histórico y la actividad (Fase 22)
+        // solo puede leer columnas ya en la fila (NEW), así que si se
+        // guardara en una llamada aparte y posterior vería el nombre
+        // manual todavía desactualizado de la acción anterior.
+        const cambiosEstado = { estado: nuevoEstado };
+        if (nombreManual) cambiosEstado.editado_por_nombre = nombreManual;
+        const { error: errorEstado } = await cliente.from('propuestas_pedido').update(cambiosEstado).eq('id', p.id);
         if (errorEstado) return { ok: false, error: errorEstado.message };
 
         p.estado = nuevoEstado;
@@ -2090,7 +2111,7 @@
                             cantidad_confirmada: null, motivo_rectificacion: null,
                         });
                         recomputarTotal_(p);
-                        await registrarHistorialLinea_(p, 'sustituido', descripcionCambio, motivo);
+                        await registrarHistorialLinea_(p, 'sustituido', descripcionCambio, motivo, nombreManual);
                         await notificarCambioLineaAlCliente_(p, 'Sustituimos "' + nombreAnterior + '" por "' + nuevoProducto.nombre + '"', motivo);
                         await marcarEditadoPorMi_(p, nombreManual);
                         modalAvisoOk.textContent = 'Producto sustituido.';
@@ -2125,7 +2146,7 @@
                     }
                     p.lineas = p.lineas.filter(function (l) { return l.id !== lineaId; });
                     recomputarTotal_(p);
-                    await registrarHistorialLinea_(p, 'quitado', descripcionQuitado, motivo);
+                    await registrarHistorialLinea_(p, 'quitado', descripcionQuitado, motivo, nombreManual);
                     await notificarCambioLineaAlCliente_(p, 'Quitamos ' + descripcionQuitado + ' de tu pedido', motivo);
                     await marcarEditadoPorMi_(p, nombreManual);
                     modalAvisoOk.textContent = 'Producto quitado del pedido.';
@@ -2180,7 +2201,7 @@
                     }
                     p.lineas.push(insertada);
                     recomputarTotal_(p);
-                    await registrarHistorialLinea_(p, 'anadido', cantidad + ' × "' + productoElegido.nombre + '" (Ref. ' + productoElegido.ref + ')', null);
+                    await registrarHistorialLinea_(p, 'anadido', cantidad + ' × "' + productoElegido.nombre + '" (Ref. ' + productoElegido.ref + ')', null, nombreManual);
                     await marcarEditadoPorMi_(p, nombreManual);
                     modalAvisoOk.textContent = 'Producto añadido al pedido.';
                     modalAvisoOk.classList.add('activo');
@@ -2318,8 +2339,12 @@
             );
         }
 
-        async function guardarSeguimiento_() {
+        async function guardarSeguimiento_(nombreManual) {
             const nuevo = leerSeguimientoFormulario_();
+            // Mismo motivo que en avanzarEstadoPedido_ (Fase 22): el
+            // nombre manual tiene que ir en este mismo update para que
+            // el trigger de actividad lo vea ya actualizado.
+            if (nombreManual) nuevo.editado_por_nombre = nombreManual;
             const { error: errorSeguimiento } = await cliente.from('propuestas_pedido').update(nuevo).eq('id', p.id);
             if (errorSeguimiento) return { ok: false, error: errorSeguimiento.message };
             p.transportista = nuevo.transportista;
@@ -2398,7 +2423,7 @@
         // se avisa al cliente por chat.
         async function guardarCambiosPendientes_(nombreManual, motivo) {
             if (haySeguimientoSinGuardar_()) {
-                const resultadoSeg = await guardarSeguimiento_();
+                const resultadoSeg = await guardarSeguimiento_(nombreManual);
                 if (!resultadoSeg.ok) return resultadoSeg;
             }
             const rectificacionesCambiadas = leerRectificacionesActuales_().filter(function (r) { return r.cambiada; });
@@ -2412,7 +2437,7 @@
                 r.linea.motivo_rectificacion = r.nuevoMotivoTexto;
                 const descripcionRect = '"' + r.linea.nombre + '" (Ref. ' + r.linea.ref + '): cantidad a servir ' +
                     (r.nuevaCantidad === null ? 'sin rectificar' : r.nuevaCantidad) + ' (pedido: ' + r.linea.cantidad + ')';
-                await registrarHistorialLinea_(p, 'rectificado', descripcionRect, motivo);
+                await registrarHistorialLinea_(p, 'rectificado', descripcionRect, motivo, nombreManual);
             }
             if (rectificacionesCambiadas.length) {
                 recomputarTotal_(p);
