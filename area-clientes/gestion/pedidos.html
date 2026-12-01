@@ -206,7 +206,7 @@
     }
     .modal-etiquetas-overlay.activo { display: flex; }
     .modal-etiquetas {
-        background: var(--white); border-radius: var(--radius); max-width: 440px; width: 100%;
+        background: var(--white); border-radius: var(--radius); max-width: 600px; width: 100%;
         max-height: 90vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
     }
     .modal-etiquetas__titulo { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
@@ -216,6 +216,11 @@
     .modal-etiquetas__campo input, .modal-etiquetas__campo select { margin: 0; }
     .modal-etiquetas__fila { display: flex; gap: 10px; }
     .modal-etiquetas__fila > .modal-etiquetas__campo { flex: 1; }
+    .modal-etiquetas__check {
+        display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 0.85rem;
+        color: var(--dark); font-weight: 600;
+    }
+    .modal-etiquetas__check input { width: 16px; height: 16px; margin: 0; }
     .modal-etiquetas__acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
     .modal-etiquetas__acciones button { width: auto; margin: 0; padding: 10px 18px; font-size: 0.88rem; min-height: 38px; }
     .modal-etiquetas__cerrar-x {
@@ -225,6 +230,28 @@
         transition: background 0.15s ease, color 0.15s ease;
     }
     .modal-etiquetas__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
+
+    /* ── Vista previa de la etiqueta — a petición de Eloy
+       (30/11/2026): aproximación visual (no es el PDF real) que se
+       actualiza al cambiar el tamaño o "Destacar nombre y dirección",
+       para ver el efecto antes de generar el PDF. */
+    .modal-etiquetas__preview-titulo { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
+    .etiqueta-preview {
+        border: 1px solid var(--border); border-radius: 4px; background: var(--white);
+        margin: 0 auto 18px; padding: 3mm; box-sizing: border-box; display: flex; flex-direction: column;
+        width: 100%; max-width: 320px; overflow: hidden;
+    }
+    .etiqueta-preview__marca { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 0.62rem; }
+    .etiqueta-preview__marca img { height: 14px; width: auto; }
+    .etiqueta-preview__separador { border: none; border-top: 1px solid var(--dark); margin: 3px 0 4px; }
+    .etiqueta-preview__pedido { font-weight: 700; font-size: 0.68rem; line-height: 1.5; }
+    .etiqueta-preview__nombre { font-size: 0.7rem; margin-top: 3px; line-height: 1.25; word-break: break-word; }
+    .etiqueta-preview__nombre--destacado { font-weight: 700; font-size: 1.05rem; }
+    .etiqueta-preview__direccion { font-size: 0.6rem; color: var(--dark); margin-top: 1px; line-height: 1.25; word-break: break-word; }
+    .etiqueta-preview__direccion--destacado { font-weight: 700; font-size: 0.8rem; }
+    .etiqueta-preview__pie { margin-top: auto; padding-top: 4px; }
+    .etiqueta-preview__envio { font-size: 0.58rem; color: var(--muted); }
+    .etiqueta-preview__bulto { font-weight: 800; font-size: 0.82rem; }
 
     /* ── Diagrama de estados del pedido — a petición de Eloy
        (30/11/2026): icono + texto en escritorio, con los estados ya
@@ -1366,6 +1393,36 @@
     overlayEtiquetas.addEventListener('click', function (ev) { if (ev.target === overlayEtiquetas) cerrarModalEtiquetas_(); });
     function cerrarModalEtiquetas_() { overlayEtiquetas.classList.remove('activo'); }
 
+    // Vista previa aproximada de la etiqueta (no es el PDF real, pero
+    // sigue el mismo contenido y orden que dibujarEtiquetaPedido_ en
+    // etiquetas-pedido-pdf.js) — se repinta al cambiar el tamaño o
+    // "Destacar nombre y dirección", para ver el efecto antes de
+    // generar el PDF.
+    function pintarVistaPreviaEtiqueta_(p) {
+        const contenedor = document.getElementById('vistaPreviaEtiqueta');
+        if (!contenedor) return;
+        const anchoMm = parseInt(document.getElementById('inputAnchoEtiqueta').value, 10) || 90;
+        const altoMm = parseInt(document.getElementById('inputAltoEtiqueta').value, 10) || 50;
+        const destacar = document.getElementById('checkDestacarNombreDireccion').checked;
+        contenedor.style.aspectRatio = anchoMm + ' / ' + altoMm;
+        contenedor.innerHTML =
+            '<div class="etiqueta-preview__marca"><img src="../assets/logo-orencio.png" alt="">Orencio Matas y Hnos, S.L.</div>' +
+            '<hr class="etiqueta-preview__separador">' +
+            '<div class="etiqueta-preview__pedido">Pedido ' + p.id.slice(0, 8) + (p.albaran ? '<br>Albarán ' + escapar_(p.albaran) : '') + '</div>' +
+            '<div class="etiqueta-preview__nombre' + (destacar ? ' etiqueta-preview__nombre--destacado' : '') + '">' +
+                escapar_(p.clienteNombre) + (p.clienteEmpresa ? ' — ' + escapar_(p.clienteEmpresa) : '') +
+            '</div>' +
+            (p.clienteDireccion
+                ? '<div class="etiqueta-preview__direccion' + (destacar ? ' etiqueta-preview__direccion--destacado' : '') + '">' + escapar_(p.clienteDireccion) + '</div>'
+                : '') +
+            '<div class="etiqueta-preview__pie">' +
+                (p.fecha_estimada_entrega
+                    ? '<div class="etiqueta-preview__envio">Env. previsto: ' + formatearSoloFecha_(p.fecha_estimada_entrega) + '</div>'
+                    : '') +
+                '<div class="etiqueta-preview__bulto">Bulto 1 de ' + ((p.bultos && p.bultos > 0) ? p.bultos : 1) + '</div>' +
+            '</div>';
+    }
+
     function abrirModalEtiquetas_(p) {
         const contenidoEtiquetas = document.getElementById('modalEtiquetasContenido');
         const valorInicial = p.bultos && p.bultos > 0 ? p.bultos : 1;
@@ -1373,6 +1430,8 @@
             '<button type="button" class="modal-etiquetas__cerrar-x" id="botonCerrarEtiquetasX" aria-label="Cerrar">✕</button>' +
             '<div class="modal-etiquetas__titulo">Imprimir etiquetas de bulto</div>' +
             '<div class="modal-etiquetas__subtitulo">Pedido ' + p.id.slice(0, 8) + ' — ' + escapar_(p.clienteNombre) + '</div>' +
+            '<div class="modal-etiquetas__preview-titulo">Vista previa (aproximada)</div>' +
+            '<div class="etiqueta-preview" id="vistaPreviaEtiqueta"></div>' +
             '<div class="modal-etiquetas__campo">' +
                 '<label for="inputNumEtiquetas">Número de etiquetas a imprimir</label>' +
                 '<input type="number" id="inputNumEtiquetas" min="1" step="1" value="' + valorInicial + '">' +
@@ -1394,6 +1453,10 @@
                     '<input type="number" id="inputAltoEtiqueta" min="20" step="1" value="50">' +
                 '</div>' +
             '</div>' +
+            '<label class="modal-etiquetas__check">' +
+                '<input type="checkbox" id="checkDestacarNombreDireccion">' +
+                'Destacar nombre y dirección (letra más grande — lo que más debe verse)' +
+            '</label>' +
             '<div class="aviso aviso--error" id="etiquetasAvisoError"></div>' +
             '<div class="modal-etiquetas__acciones">' +
                 '<button type="button" class="boton-secundario" id="botonCancelarEtiquetas">Cancelar</button>' +
@@ -1402,6 +1465,11 @@
 
         document.getElementById('botonCerrarEtiquetasX').addEventListener('click', cerrarModalEtiquetas_);
         document.getElementById('botonCancelarEtiquetas').addEventListener('click', cerrarModalEtiquetas_);
+        ['inputAnchoEtiqueta', 'inputAltoEtiqueta'].forEach(function (id) {
+            document.getElementById(id).addEventListener('input', function () { pintarVistaPreviaEtiqueta_(p); });
+        });
+        document.getElementById('checkDestacarNombreDireccion').addEventListener('change', function () { pintarVistaPreviaEtiqueta_(p); });
+        pintarVistaPreviaEtiqueta_(p);
         document.getElementById('botonGenerarEtiquetas').addEventListener('click', async function () {
             const boton = this;
             const avisoEtiquetasError = document.getElementById('etiquetasAvisoError');
@@ -1415,9 +1483,12 @@
             const anchoMm = parseInt(document.getElementById('inputAnchoEtiqueta').value, 10) || 90;
             const altoMm = parseInt(document.getElementById('inputAltoEtiqueta').value, 10) || 50;
             const formato = document.getElementById('selectFormatoEtiqueta').value;
+            const destacarNombreDireccion = document.getElementById('checkDestacarNombreDireccion').checked;
             boton.disabled = true;
             try {
-                const doc = await window.generarEtiquetasPedidoPdf_(p, numEtiquetas, { formato: formato, anchoMm: anchoMm, altoMm: altoMm });
+                const doc = await window.generarEtiquetasPedidoPdf_(p, numEtiquetas, {
+                    formato: formato, anchoMm: anchoMm, altoMm: altoMm, destacarNombreDireccion: destacarNombreDireccion,
+                });
                 doc.save('etiquetas-pedido-' + p.id.slice(0, 8) + '.pdf');
                 cerrarModalEtiquetas_();
             } catch (e) {
