@@ -9,6 +9,35 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
 <link rel="stylesheet" href="../assets/estilos.css?v=20261130a">
 <style>
+    /* Selector múltiple de estados — mismo patrón que Familia/
+       Subfamilia en el catálogo del cliente (catalogo.html), a
+       petición de Eloy (30/11/2026). */
+    .multi-select { position: relative; }
+    .multi-select__boton {
+        display: flex; align-items: center; gap: 6px; width: auto; margin: 0;
+        min-width: 150px; max-width: 220px; padding: 10px 12px;
+        border: 1px solid var(--border); border-radius: 8px; background: var(--white);
+        color: var(--dark); font-size: 0.85rem; font-family: inherit; cursor: pointer;
+        white-space: nowrap;
+    }
+    .multi-select__boton-contador {
+        background: var(--blue); color: white; border-radius: 999px;
+        font-size: 0.68rem; font-weight: 800; padding: 1px 7px; margin-left: auto;
+    }
+    .multi-select__panel {
+        display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 10;
+        background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+        box-shadow: var(--sombra); width: 220px; max-width: 80vw; padding: 10px;
+    }
+    .multi-select.abierto .multi-select__panel { display: block; }
+    .multi-select__lista { max-height: 260px; overflow-y: auto; }
+    .multi-select__opcion {
+        display: flex; align-items: center; gap: 8px; padding: 6px 4px;
+        font-size: 0.85rem; cursor: pointer; border-radius: 6px;
+    }
+    .multi-select__opcion:hover { background: var(--light); }
+    .multi-select__opcion input { margin: 0; width: auto; }
+
     .insignia-estado-pedido {
         font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
         text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; display: inline-block;
@@ -59,8 +88,23 @@
         margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);
         display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
-    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+    /* Sin "white-space: nowrap": con el texto largo que lleva ahora
+       ("Editado por (obligatorio — nombre de quien hace ESTE
+       cambio)") forzaba su propio ancho por encima del de la modal
+       en móvil, y eso arrastraba TODO el contenido de la modal hacia
+       los lados al deslizar el dedo — a petición de Eloy
+       (30/11/2026). */
+    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); font-weight: 700; min-width: 0; }
     .campo-editor-manual input { width: auto; flex: 1; min-width: 200px; margin: 0; }
+    /* Resalta el botón "Guardar" en cuanto hay cambios de seguimiento
+       sin guardar — a petición de Eloy (30/11/2026), para que no pase
+       desapercibido que hace falta guardar antes de cambiar de estado
+       o de cerrar la modal. */
+    #botonGuardarSeguimiento.boton-guardar--pendiente {
+        background: var(--blue); color: #fff; border-color: var(--blue);
+        box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.22);
+    }
+    #botonGuardarSeguimiento.boton-guardar--pendiente:hover { background: #1456a0; }
 
     .bloque-nota-interna {
         margin-top: 14px; padding: 10px; border-radius: 8px; background: #fff7ed; border: 1px solid #fed7aa;
@@ -74,6 +118,23 @@
         width: auto; padding: 10px 18px; font-size: 0.88rem; min-height: 38px;
         box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
         text-decoration: none; margin: 0;
+    }
+    .modal-pedido-gestion__acciones svg { width: 15px; height: 15px; flex: none; margin-right: 6px; }
+    .acciones-retroceder { display: inline-flex; gap: 6px; margin: 0; }
+    .acciones-retroceder select { width: auto; margin: 0; }
+    /* En móvil se apilan en una sola columna, en vez de envolver en
+       varias líneas con justify-content:flex-end (que mezclaba el
+       orden visual sin ningún criterio) — el orden que ya traen en el
+       HTML (guardar, avanzar de estado, retroceder, reactivar/
+       rechazar, y al final las "de salida" que no cambian nada del
+       pedido: descargar, imprimir, compartir) se respeta tal cual. */
+    @media (max-width: 640px) {
+        .modal-pedido-gestion__acciones { flex-direction: column; align-items: stretch; }
+        .modal-pedido-gestion__acciones > button, .modal-pedido-gestion__acciones > a,
+        .modal-pedido-gestion__acciones > .acciones-retroceder { width: 100%; }
+        .acciones-retroceder { flex-wrap: wrap; }
+        .acciones-retroceder select { flex: 1; min-width: 0; }
+        .acciones-retroceder button { flex: none; width: auto; }
     }
     .modal-pedido-gestion__cerrar { position: sticky; top: 0; }
     .modal-pedido-gestion__aviso-ayuda {
@@ -113,6 +174,7 @@
 
     .linea-gestion__acciones-gestion { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .linea-gestion__acciones-gestion button { width: auto; margin: 0; padding: 5px 10px; font-size: 0.76rem; }
+    .linea-gestion__acciones-gestion button svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; flex: none; }
     .linea-gestion__sustituir-contenedor { margin-top: 8px; }
 
     .buscador-producto { position: relative; }
@@ -144,7 +206,7 @@
     }
     .modal-etiquetas-overlay.activo { display: flex; }
     .modal-etiquetas {
-        background: var(--white); border-radius: var(--radius); max-width: 440px; width: 100%;
+        background: var(--white); border-radius: var(--radius); max-width: 600px; width: 100%;
         max-height: 90vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
     }
     .modal-etiquetas__titulo { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
@@ -154,6 +216,11 @@
     .modal-etiquetas__campo input, .modal-etiquetas__campo select { margin: 0; }
     .modal-etiquetas__fila { display: flex; gap: 10px; }
     .modal-etiquetas__fila > .modal-etiquetas__campo { flex: 1; }
+    .modal-etiquetas__check {
+        display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 0.85rem;
+        color: var(--dark); font-weight: 600;
+    }
+    .modal-etiquetas__check input { width: 16px; height: 16px; margin: 0; }
     .modal-etiquetas__acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
     .modal-etiquetas__acciones button { width: auto; margin: 0; padding: 10px 18px; font-size: 0.88rem; min-height: 38px; }
     .modal-etiquetas__cerrar-x {
@@ -163,6 +230,100 @@
         transition: background 0.15s ease, color 0.15s ease;
     }
     .modal-etiquetas__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
+
+    /* ── Vista previa de la etiqueta — a petición de Eloy
+       (30/11/2026): aproximación visual (no es el PDF real) que se
+       actualiza al cambiar el tamaño o "Destacar nombre y dirección",
+       para ver el efecto antes de generar el PDF. */
+    .modal-etiquetas__preview-titulo { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
+    .etiqueta-preview {
+        border: 1px solid var(--border); border-radius: 4px; background: var(--white);
+        margin: 0 auto 18px; padding: 3mm; box-sizing: border-box; display: flex; flex-direction: column;
+        width: 100%; max-width: 320px; overflow: hidden;
+    }
+    .etiqueta-preview__marca { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 0.62rem; }
+    .etiqueta-preview__marca img { height: 14px; width: auto; }
+    .etiqueta-preview__separador { border: none; border-top: 1px solid var(--dark); margin: 3px 0 4px; }
+    .etiqueta-preview__pedido { font-weight: 700; font-size: 0.68rem; line-height: 1.5; }
+    .etiqueta-preview__nombre { font-size: 0.7rem; margin-top: 3px; line-height: 1.25; word-break: break-word; }
+    .etiqueta-preview__nombre--destacado { font-weight: 700; font-size: 1.05rem; }
+    .etiqueta-preview__direccion { font-size: 0.6rem; color: var(--dark); margin-top: 1px; line-height: 1.25; word-break: break-word; }
+    .etiqueta-preview__direccion--destacado { font-weight: 700; font-size: 0.8rem; }
+    .etiqueta-preview__pie { margin-top: auto; padding-top: 4px; }
+    .etiqueta-preview__envio { font-size: 0.58rem; color: var(--muted); }
+    .etiqueta-preview__bulto { font-weight: 800; font-size: 0.82rem; }
+
+    /* ── Diagrama de estados del pedido — a petición de Eloy
+       (30/11/2026): icono + texto en escritorio, con los estados ya
+       superados marcados y los pendientes en gris; solo iconos en
+       móvil. Vive dentro de "Ver detalle" (compacto) y en una modal
+       propia desde el menú ⋮ ("Ver diagrama de estados"). */
+    .diagrama-estados { margin: 14px 0; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+    .stepper-desk { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: visible; padding: 18px 2px 96px; }
+    .diagrama-estados--compacto .stepper-desk { padding: 10px 2px 70px; }
+    .paso { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; width: 112px; position: relative; }
+    .diagrama-estados--compacto .paso { width: 92px; gap: 4px; }
+    .paso__circulo {
+        width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        border: 2px solid var(--border); background: var(--light); color: var(--muted); flex: none;
+    }
+    .diagrama-estados--compacto .paso__circulo { width: 34px; height: 34px; }
+    .paso__circulo svg { width: 18px; height: 18px; }
+    .diagrama-estados--compacto .paso__circulo svg { width: 15px; height: 15px; }
+    .paso__linea { position: absolute; top: 21px; left: calc(50% + 21px); width: calc(100% - 42px); height: 2px; background: var(--border); z-index: 0; }
+    .diagrama-estados--compacto .paso__linea { top: 17px; left: calc(50% + 17px); width: calc(100% - 34px); }
+    .stepper-desk .paso:last-child .paso__linea { display: none; }
+    .paso__etiqueta { font-size: 0.74rem; font-weight: 600; color: var(--muted); text-align: center; line-height: 1.25; }
+    .diagrama-estados--compacto .paso__etiqueta { font-size: 0.68rem; }
+    .paso__fecha { font-size: 0.64rem; color: var(--muted); opacity: 0.8; text-align: center; }
+    .paso--hecho .paso__circulo { background: var(--estado-soft); color: var(--estado-color); border-color: var(--estado-color); }
+    .paso--hecho .paso__linea { background: var(--estado-color); }
+    .paso--hecho .paso__etiqueta { color: var(--dark); }
+    .paso--actual .paso__circulo { background: var(--estado-color); color: #fff; border-color: var(--estado-color); box-shadow: 0 0 0 4px var(--estado-soft); }
+    .paso--actual .paso__etiqueta { color: var(--estado-color); font-weight: 800; }
+    .paso--pendiente .paso__circulo { opacity: 0.55; }
+    .paso--pendiente .paso__etiqueta { opacity: 0.55; }
+    .paso--rama { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); }
+    .diagrama-estados--compacto .paso--rama { top: 58px; }
+    .rama-rechazada { position: absolute; top: 46px; left: 50%; width: 2px; height: 20px; background: var(--border); transform: translateX(-50%); }
+    .diagrama-estados--compacto .rama-rechazada { top: 38px; height: 16px; }
+    .rama-rechazada--hecho, .rama-rechazada--actual { background: var(--danger); }
+
+    .stepper-movil { display: none; align-items: center; overflow-x: auto; gap: 0; padding: 4px 2px; }
+    .paso-mini__circulo {
+        width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        border: 2px solid var(--border); background: var(--light); color: var(--muted); flex: none;
+    }
+    .paso-mini__circulo svg { width: 14px; height: 14px; }
+    .paso-mini__linea { width: 12px; height: 2px; background: var(--border); flex: none; }
+    .paso-mini--hecho .paso-mini__circulo { background: var(--estado-soft); color: var(--estado-color); border-color: var(--estado-color); }
+    .paso-mini--actual .paso-mini__circulo { background: var(--estado-color); color: #fff; border-color: var(--estado-color); box-shadow: 0 0 0 3px var(--estado-soft); }
+    .paso-mini--pendiente .paso-mini__circulo { opacity: 0.5; }
+
+    @media (max-width: 640px) {
+        .stepper-desk { display: none; }
+        .stepper-movil { display: flex; }
+    }
+
+    .menu-fila-panel .boton-fila svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; flex: none; color: var(--muted); }
+
+    .modal-diagrama-overlay {
+        display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+        align-items: center; justify-content: center; z-index: 210; padding: 16px;
+    }
+    .modal-diagrama-overlay.activo { display: flex; }
+    .modal-diagrama {
+        background: var(--white); border-radius: var(--radius); max-width: 900px; width: 100%;
+        max-height: 90vh; overflow-y: auto; padding: 26px 30px; box-shadow: var(--sombra); position: relative;
+    }
+    .modal-diagrama__cerrar-x {
+        position: sticky; top: 0; float: right; margin: -10px -14px 0 10px;
+        width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--light);
+        color: var(--muted); font-size: 1.1rem; cursor: pointer; z-index: 1;
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .modal-diagrama__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
 </style>
 </head>
 <body>
@@ -196,17 +357,7 @@
             <div id="bloqueTabla" style="display:none;">
                 <div class="tabla-herramientas">
                     <input type="search" id="filtroPedidos" placeholder="Buscar por cliente, empresa, referencia…" autocomplete="off">
-                    <select id="filtroEstado" style="width:auto;">
-                        <option value="">Todos los estados</option>
-                        <option value="recibida">Recibida</option>
-                        <option value="en_revision">En revisión</option>
-                        <option value="confirmada">Confirmada</option>
-                        <option value="rechazada">Rechazada</option>
-                        <option value="en_preparacion">En preparación</option>
-                        <option value="lista_para_enviar">Lista para enviar</option>
-                        <option value="en_reparto">En reparto</option>
-                        <option value="entregada">Entregada</option>
-                    </select>
+                    <div class="multi-select" id="filtroEstado"></div>
                     <select id="filtroComercial" style="width:auto; display:none;">
                         <option value="">Todos los comerciales</option>
                     </select>
@@ -235,7 +386,6 @@
                         <th data-campo="albaran">Albarán <span class="icono-orden">▾</span></th>
                         <th data-campo="factura">Factura <span class="icono-orden">▾</span></th>
                         <th data-campo="bultos">Bultos <span class="icono-orden">▾</span></th>
-                        <th>Equipo (por fase)</th>
                         <th data-campo="actualizado_en">Última edición <span class="icono-orden">▾</span></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
@@ -276,11 +426,17 @@
     <div class="modal-pedido-gestion" id="modalContenido"></div>
 </div>
 
+<div class="modal-diagrama-overlay" id="modalDiagramaOverlay">
+    <div class="modal-diagrama" id="modalDiagramaContenido"></div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../assets/entorno.js?v=20261130a"></script>
 <script src="../assets/supabase-client.js?v=20261130a"></script>
 <script src="../assets/notificaciones.js?v=20261130a"></script>
+<script src="../assets/tour.js?v=20261130a"></script>
+<script src="../assets/ayuda-gestion.js?v=20261130a"></script>
 <script src="../assets/pedido-pdf.js?v=20261130a"></script>
 <script src="../assets/etiquetas-pedido-pdf.js?v=20261130a"></script>
 <script>
@@ -292,6 +448,7 @@
     if (!resultado) return;
     const rol = resultado.perfil.rol;
     document.getElementById('insigniaRol').textContent = rol;
+    window.iniciarAyudaGestion_(rol);
 
     // Almacén no gestiona clientes/altas — solo pedidos.
     if (rol === 'almacen') {
@@ -350,6 +507,14 @@
     // opciones ofrecer en el desplegable. "rechazada" no entra aquí:
     // es una rama lateral, no un paso de esta secuencia.
     const ESTADOS_ORDEN_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada'];
+    // Estos dos se usaban más abajo pero se declaraban después del
+    // punto donde "abrirModal_" (llamada al cargar con "?pedido=<id>"
+    // en la URL, como hace ahora el modal del día en Calendario) ya
+    // los necesitaba — "ReferenceError: Cannot access... before
+    // initialization" en cuanto se entraba directo a un pedido por
+    // enlace en vez de hacer clic en la tabla.
+    const ESTADOS_CON_SEGUIMIENTO_ = ['confirmada', 'lista_para_enviar', 'en_reparto', 'entregada'];
+    const ESTADOS_EDITABLES_LINEAS_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion'];
 
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
     function formatearFecha_(valor) {
@@ -358,6 +523,52 @@
         return f.toLocaleDateString('es-ES') + ' ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
     }
     function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
+
+    // Iconos de las acciones del detalle de pedido — a petición de
+    // Eloy (30/11/2026), para que se puedan reconocer de un vistazo
+    // en vez de leer el texto de cada botón.
+    const ICONOS_ACCION_ = {
+        guardar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>',
+        descargar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>',
+        imprimir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>',
+        compartir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>',
+        retroceder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>',
+        rechazar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>',
+        reactivar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>',
+        avanzar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>',
+        sustituir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
+        quitar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+        diagrama: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>',
+    };
+
+    // Icono (contenido del <svg>, sin la etiqueta) y color por estado
+    // del pedido, para el diagrama de estados — mismos colores que
+    // ".insignia-estado-pedido--<estado>" de más arriba, para que se
+    // reconozca de un vistazo con el resto de insignias de la página.
+    const ICONOS_ESTADO_ = {
+        recibida: '<path d="M22 12h-6l-2 3h-4l-2-3H2"></path><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>',
+        en_revision: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+        confirmada: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+        rechazada: '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>',
+        en_preparacion: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
+        lista_para_enviar: '<polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>',
+        en_reparto: '<rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle>',
+        entregada: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>',
+    };
+    const COLORES_ESTADO_ = {
+        recibida: { color: 'var(--blue)', soft: 'rgba(25, 118, 210, 0.12)' },
+        en_revision: { color: '#a16207', soft: 'rgba(161, 98, 7, 0.12)' },
+        confirmada: { color: '#0369a1', soft: 'rgba(3, 105, 161, 0.12)' },
+        rechazada: { color: 'var(--danger)', soft: 'var(--danger-soft)' },
+        en_preparacion: { color: '#b7791f', soft: 'rgba(183, 121, 31, 0.14)' },
+        lista_para_enviar: { color: '#6b46c1', soft: 'rgba(107, 70, 193, 0.14)' },
+        en_reparto: { color: '#0f766e', soft: 'rgba(15, 118, 110, 0.14)' },
+        entregada: { color: 'var(--ok)', soft: 'var(--ok-soft)' },
+    };
+    function formatearFechaCorta_(valor) {
+        if (!valor) return '';
+        return new Date(valor).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    }
     // Solo fecha, sin hora — para "fecha estimada de entrega" (columna
     // "date" sin franja horaria, formatearFecha_ le añadiría una hora
     // fantasma por el desfase de zona al parsear "YYYY-MM-DD").
@@ -371,8 +582,8 @@
     // Línea de tiempo de cambios de estado — se pinta aparte y async
     // porque es una consulta más (pedido_historial_estados, Fase 13)
     // que no hace falta esperar para mostrar el resto del detalle.
-    async function pintarHistorialEstadosPedido_(pedidoId) {
-        const contenedor = document.getElementById('contenedorHistorialEstados');
+    async function pintarHistorialEstadosPedido_(pedidoId, idContenedor) {
+        const contenedor = document.getElementById(idContenedor || 'contenedorHistorialEstados');
         if (!contenedor) return;
         const { data, error } = await cliente
             .from('pedido_historial_estados')
@@ -391,6 +602,103 @@
                 '<span>' + formatearFecha_(fila.cambiado_en) + '</span>' +
             '</div>';
         }).join('');
+    }
+
+    // ── Diagrama de estados del pedido ──────────────────────────────
+    // Icono + texto en escritorio (solo iconos en móvil, por CSS),
+    // con los estados ya superados marcados, el actual resaltado y
+    // los pendientes en gris — y la rama de "Rechazada" solo si el
+    // histórico pasó por ahí alguna vez. Las fechas de cada paso ya
+    // superado salen del mismo histórico que usa el bloque de arriba
+    // (pedido_historial_estados); "Recibida" usa la fecha de creación
+    // del pedido, porque esa no deja fila en el histórico.
+    async function obtenerHistorialEstadosAsc_(pedidoId) {
+        const { data, error } = await cliente
+            .from('pedido_historial_estados')
+            .select('estado_anterior, estado_nuevo, cambiado_en')
+            .eq('propuesta_id', pedidoId)
+            .order('cambiado_en', { ascending: true });
+        if (error) return { ok: false, error: error.message };
+        return { ok: true, filas: data || [] };
+    }
+
+    function construirNodosDiagrama_(p, fechaPorEstado, pasoPorRechazada) {
+        const esRechazadaActual = p.estado === 'rechazada';
+        const indiceActual = esRechazadaActual ? ESTADOS_ORDEN_.indexOf('en_revision') : ESTADOS_ORDEN_.indexOf(p.estado);
+        return ESTADOS_ORDEN_.map(function (valor, i) {
+            const clase = esRechazadaActual
+                ? (i <= indiceActual ? 'hecho' : 'pendiente')
+                : (i < indiceActual ? 'hecho' : (i === indiceActual ? 'actual' : 'pendiente'));
+            const rama = (valor === 'en_revision' && pasoPorRechazada)
+                ? { valor: 'rechazada', etiqueta: 'Rechazada', clase: esRechazadaActual ? 'actual' : 'hecho', fecha: fechaPorEstado.rechazada }
+                : null;
+            return { valor: valor, etiqueta: ESTADOS_LABEL_[valor], clase: clase, fecha: fechaPorEstado[valor], rama: rama };
+        });
+    }
+
+    function construirPasoHtml_(valor, etiqueta, clase, fecha, conRama) {
+        const colores = COLORES_ESTADO_[valor];
+        return '<div class="paso paso--' + clase + '" style="--estado-color:' + colores.color + '; --estado-soft:' + colores.soft + ';">' +
+            '<div class="paso__linea"></div>' +
+            '<div class="paso__circulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONOS_ESTADO_[valor] + '</svg></div>' +
+            '<div class="paso__etiqueta">' + etiqueta + '</div>' +
+            (clase === 'hecho' && fecha ? '<div class="paso__fecha">' + formatearFechaCorta_(fecha) + '</div>' : '') +
+            (conRama || '') +
+        '</div>';
+    }
+
+    function construirRamaHtml_(valor, etiqueta, clase, fecha) {
+        const colores = COLORES_ESTADO_[valor];
+        return '<div class="rama-rechazada rama-rechazada--' + clase + '"></div>' +
+            '<div class="paso paso--rama paso--' + clase + '" style="--estado-color:' + colores.color + '; --estado-soft:' + colores.soft + ';">' +
+                '<div class="paso__circulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONOS_ESTADO_[valor] + '</svg></div>' +
+                '<div class="paso__etiqueta">' + etiqueta + '</div>' +
+                (clase === 'hecho' && fecha ? '<div class="paso__fecha">' + formatearFechaCorta_(fecha) + '</div>' : '') +
+            '</div>';
+    }
+
+    function construirPasoMiniHtml_(valor, etiqueta, clase, fecha) {
+        const colores = COLORES_ESTADO_[valor];
+        return '<div class="paso-mini paso-mini--' + clase + '" style="--estado-color:' + colores.color + '; --estado-soft:' + colores.soft + ';" title="' + etiqueta + (fecha ? ' — ' + formatearFechaCorta_(fecha) : '') + '">' +
+            '<div class="paso-mini__circulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONOS_ESTADO_[valor] + '</svg></div>' +
+        '</div>';
+    }
+
+    function construirDiagramaEstadosHtml_(p, filasHistorial, compacto) {
+        const pasoPorRechazada = filasHistorial.some(function (f) { return f.estado_nuevo === 'rechazada'; });
+        const fechaPorEstado = { recibida: p.creado_en };
+        filasHistorial.forEach(function (f) {
+            if (!fechaPorEstado[f.estado_nuevo]) fechaPorEstado[f.estado_nuevo] = f.cambiado_en;
+        });
+        const nodos = construirNodosDiagrama_(p, fechaPorEstado, pasoPorRechazada);
+
+        const deskHtml = nodos.map(function (n) {
+            const rama = n.rama ? construirRamaHtml_(n.rama.valor, n.rama.etiqueta, n.rama.clase, n.rama.fecha) : '';
+            return construirPasoHtml_(n.valor, n.etiqueta, n.clase, n.fecha, rama);
+        }).join('');
+
+        const movilHtml = nodos.map(function (n, i) {
+            let html = (i > 0 ? '<div class="paso-mini__linea" style="background:' + (nodos[i - 1].clase === 'hecho' ? COLORES_ESTADO_[nodos[i - 1].valor].color : 'var(--border)') + ';"></div>' : '') +
+                construirPasoMiniHtml_(n.valor, n.etiqueta, n.clase, n.fecha);
+            if (n.rama) {
+                html += '<div class="paso-mini__linea" style="background:var(--border);"></div>' +
+                    construirPasoMiniHtml_(n.rama.valor, n.rama.etiqueta, n.rama.clase, n.rama.fecha);
+            }
+            return html;
+        }).join('');
+
+        return '<div class="diagrama-estados' + (compacto ? ' diagrama-estados--compacto' : '') + '">' +
+            '<div class="stepper-desk">' + deskHtml + '</div>' +
+            '<div class="stepper-movil">' + movilHtml + '</div>' +
+        '</div>';
+    }
+
+    async function pintarDiagramaEstadosPedido_(p, idContenedor, compacto) {
+        const contenedor = document.getElementById(idContenedor);
+        if (!contenedor) return;
+        const resultado = await obtenerHistorialEstadosAsc_(p.id);
+        if (!resultado.ok) { contenedor.textContent = 'No se ha podido cargar el diagrama: ' + resultado.error; return; }
+        contenedor.innerHTML = construirDiagramaEstadosHtml_(p, resultado.filas, compacto);
     }
 
     // ── Buscador de producto (para sustituir o añadir productos a un
@@ -472,27 +780,42 @@
             return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
         }, 0);
     }
-    // Recuerda, de un pedido al siguiente dentro del mismo navegador, el
-    // último nombre escrito — para no tener que volver a teclearlo en
-    // cada cambio si es la misma persona quien sigue gestionando.
-    const CLAVE_NOMBRE_EDITOR_ = 'om_pedidos_nombre_editor_manual';
-    async function marcarEditadoPorMi_(p) {
+    // "Editado por" a mano — la cuenta usada para entrar (arriba) suele
+    // ser la misma para varias personas distintas del equipo; este
+    // campo de texto libre deja constancia de quién hizo ESTE cambio en
+    // concreto. A petición de Eloy (30/11/2026) pasa de opcional (y
+    // recordado de un pedido al siguiente) a OBLIGATORIO en cada
+    // cambio — "exigirNombreEditor_" se llama siempre ANTES de tocar
+    // nada, y el campo se deja vacío después de cada cambio para que
+    // haya que volver a escribirlo en el siguiente (nunca se reutiliza
+    // sin querer el nombre de otra persona).
+    function exigirNombreEditor_() {
+        const input = document.getElementById('inputEditorManual');
+        const nombre = input ? input.value.trim() : '';
+        if (!nombre) {
+            modalAvisoError.textContent = 'Indica quién hace este cambio (campo «Editado por») antes de continuar.';
+            modalAvisoError.classList.add('activo');
+            if (input) input.focus();
+            return null;
+        }
+        return nombre;
+    }
+
+    // "nombreManual" ya viene validado por "exigirNombreEditor_" — esta
+    // función solo registra el cambio con el nombre que se le pasa
+    // (nunca vuelve a leer el input, que para entonces puede que ya se
+    // haya vaciado si el cambio de estado también guardó antes el
+    // seguimiento pendiente). Se llama siempre DESPUÉS de que la acción
+    // principal haya tenido éxito.
+    async function marcarEditadoPorMi_(p, nombreManual) {
         p.editorNombre = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : p.editorNombre;
         p.actualizado_en = new Date().toISOString();
-
-        // "Editado por" a mano — la cuenta usada para entrar (arriba)
-        // suele ser la misma para varias personas distintas del equipo;
-        // este campo de texto libre deja constancia de quién hizo ESTE
-        // cambio en concreto. Si se deja en blanco no se toca lo que ya
-        // hubiera guardado antes.
+        if (!nombreManual) return;
+        p.editadoPorNombre = nombreManual;
+        const { error: errorEditor } = await cliente.from('propuestas_pedido').update({ editado_por_nombre: nombreManual }).eq('id', p.id);
+        if (errorEditor) console.warn('No se ha podido guardar el nombre de quien edita:', errorEditor.message);
         const inputEditor = document.getElementById('inputEditorManual');
-        const nombreManual = inputEditor ? inputEditor.value.trim() : '';
-        if (nombreManual) {
-            localStorage.setItem(CLAVE_NOMBRE_EDITOR_, nombreManual);
-            p.editadoPorNombre = nombreManual;
-            const { error: errorEditor } = await cliente.from('propuestas_pedido').update({ editado_por_nombre: nombreManual }).eq('id', p.id);
-            if (errorEditor) console.warn('No se ha podido guardar el nombre de quien edita:', errorEditor.message);
-        }
+        if (inputEditor) inputEditor.value = '';
     }
 
     // Compartido entre el botón "Pasar a «...»" de la modal de detalle
@@ -501,24 +824,14 @@
     // dos sitios. Nunca decide por su cuenta a qué estado se puede
     // pasar (eso ya lo filtra TRANSICION_POR_ROL_ en cada sitio que la
     // llama): solo ejecuta la transición ya elegida.
-    async function avanzarEstadoPedido_(p, nuevoEstado) {
+    async function avanzarEstadoPedido_(p, nuevoEstado, nombreManual) {
         const { error: errorEstado } = await cliente.from('propuestas_pedido').update({ estado: nuevoEstado }).eq('id', p.id);
         if (errorEstado) return { ok: false, error: errorEstado.message };
 
-        const estadoAnterior = p.estado;
         p.estado = nuevoEstado;
         if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
         p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
-        // Refleja también, igual que hace el trigger en la BBDD, quién
-        // hizo ESTA transición concreta (no solo "última edición").
-        const miNombre_ = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : null;
-        if (miNombre_) {
-            if (estadoAnterior === 'recibida' && nuevoEstado === 'en_preparacion') p.confirmadoPorNombre = miNombre_;
-            else if (estadoAnterior === 'en_preparacion' && nuevoEstado === 'lista_para_enviar') p.preparadoPorNombre = miNombre_;
-            else if (estadoAnterior === 'lista_para_enviar' && nuevoEstado === 'en_reparto') p.cerradoPorNombre = miNombre_;
-            else if (estadoAnterior === 'en_reparto' && nuevoEstado === 'entregada') p.entregadoPorNombre = miNombre_;
-        }
-        await marcarEditadoPorMi_(p);
+        await marcarEditadoPorMi_(p, nombreManual);
         repintar_();
 
         // Aviso por correo (Fase 6) — al cliente en en_reparto/entregada,
@@ -581,10 +894,6 @@
                 'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, ' +
                 'clientes(empresa, crm_id, comercial_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
                 'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
-                'confirmador:profiles!propuestas_pedido_confirmado_por_fkey(nombre, apellidos), ' +
-                'preparador:profiles!propuestas_pedido_preparado_por_fkey(nombre, apellidos), ' +
-                'cerrador:profiles!propuestas_pedido_cerrado_por_fkey(nombre, apellidos), ' +
-                'entregador:profiles!propuestas_pedido_entregado_por_fkey(nombre, apellidos), ' +
                 'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
             )
             .neq('estado', 'borrador')
@@ -597,10 +906,6 @@
             const perfilCliente = desenvolver_(clienteInfo.profiles) || {};
             const perfilComercial = desenvolver_(clienteInfo.comercial) || {};
             const perfilEditor = desenvolver_(p.editor) || {};
-            const perfilConfirmador = desenvolver_(p.confirmador) || {};
-            const perfilPreparador = desenvolver_(p.preparador) || {};
-            const perfilCerrador = desenvolver_(p.cerrador) || {};
-            const perfilEntregador = desenvolver_(p.entregador) || {};
             const lineas = p.propuesta_pedido_lineas || [];
             const totalImporte = lineas.reduce(function (acc, l) {
                 return acc + (l.precio_unitario !== null ? Number(l.cantidad) * Number(l.precio_unitario) : 0);
@@ -624,10 +929,6 @@
                 comercialId: clienteInfo.comercial_id || '',
                 comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
                 editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
-                confirmadoPorNombre: [perfilConfirmador.nombre, perfilConfirmador.apellidos].filter(Boolean).join(' ') || '—',
-                preparadoPorNombre: [perfilPreparador.nombre, perfilPreparador.apellidos].filter(Boolean).join(' ') || '—',
-                cerradoPorNombre: [perfilCerrador.nombre, perfilCerrador.apellidos].filter(Boolean).join(' ') || '—',
-                entregadoPorNombre: [perfilEntregador.nombre, perfilEntregador.apellidos].filter(Boolean).join(' ') || '—',
                 dias: diasEntre_(fechaInicio, p.entregado_en || new Date()),
                 textoBusqueda: [perfilCliente.nombre, perfilCliente.apellidos, perfilCliente.email, clienteInfo.empresa, perfilComercial.nombre, perfilComercial.apellidos]
                     .concat(lineas.map(function (l) { return l.ref + ' ' + l.nombre; }))
@@ -677,7 +978,7 @@
     }
 
     let filtroTexto_ = '';
-    let filtroEstado_ = '';
+    const filtrosEstado_ = new Set();
     let filtroComercialId_ = '';
     let filtroFechaDesde_ = '';
     let filtroFechaHasta_ = '';
@@ -693,7 +994,6 @@
         }
     });
     const filtroInput = document.getElementById('filtroPedidos');
-    const estadoSelect = document.getElementById('filtroEstado');
     const tamanoSelect = document.getElementById('tamanoPagina');
     const paginacionResumen = document.getElementById('paginacionResumen');
     const paginacionTexto = document.getElementById('paginacionTexto');
@@ -722,7 +1022,7 @@
     function listaFiltrada_() {
         return pedidos_.filter(function (p) {
             if (filtroClienteId_ && p.clienteId !== filtroClienteId_) return false;
-            if (filtroEstado_ && p.estado !== filtroEstado_) return false;
+            if (filtrosEstado_.size && !filtrosEstado_.has(p.estado)) return false;
             if (filtroComercialId_ && p.comercialId !== filtroComercialId_) return false;
             if (filtroFechaDesde_ || filtroFechaHasta_) {
                 const fechaPedido = p.fechaInicio ? p.fechaInicio.slice(0, 10) : '';
@@ -797,6 +1097,7 @@
                 '<button type="button" class="menu-fila-boton" data-panel-id="menu-panel-' + p.id + '" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
                 '<div class="menu-fila-panel" id="menu-panel-' + p.id + '">' +
                     '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">Ver detalle</button>' +
+                    '<button type="button" class="boton-fila boton-ver-diagrama-estados" data-id="' + p.id + '">' + ICONOS_ACCION_.diagrama + 'Ver diagrama de estados</button>' +
                     '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">Descargar PDF</button>' +
                     '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">Imprimir etiquetas</button>' +
                     (window.navigator && typeof window.navigator.share === 'function'
@@ -818,12 +1119,6 @@
             '<td>' + (p.albaran ? escapar_(p.albaran) : '—') + '</td>' +
             '<td>' + (p.factura ? escapar_(p.factura) : '—') + '</td>' +
             '<td>' + (p.bultos ? p.bultos : '—') + '</td>' +
-            '<td style="font-size:0.78rem; line-height:1.5;">' +
-                'Confirmado: ' + escapar_(p.confirmadoPorNombre) + '<br>' +
-                'Preparado: ' + escapar_(p.preparadoPorNombre) + '<br>' +
-                'Cerrado: ' + escapar_(p.cerradoPorNombre) + '<br>' +
-                'Entregado: ' + escapar_(p.entregadoPorNombre) +
-            '</td>' +
             '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>';
         return fila;
     }
@@ -860,9 +1155,6 @@
     pintarChipCliente_();
     repintar_();
     notificaciones.onCambio(function () { repintar_(); });
-    if (pedidoIdDestacado && pedidos_.some(function (p) { return p.id === pedidoIdDestacado; })) {
-        abrirModal_(pedidoIdDestacado);
-    }
 
     document.querySelectorAll('#tablaPedidos th[data-campo]').forEach(function (th) {
         th.addEventListener('click', function () {
@@ -886,8 +1178,71 @@
             repintar_();
         }, 150);
     });
-    estadoSelect.addEventListener('change', function () {
-        filtroEstado_ = estadoSelect.value;
+    // Selector múltiple de estados — mismo widget que Familia/
+    // Subfamilia en el catálogo del cliente, adaptado aquí a opciones
+    // {valor, etiqueta} (el valor que se guarda en BBDD no es el mismo
+    // texto que se muestra). Sin buscador: solo son 8 opciones fijas.
+    function construirMultiSelectEstado_(idContenedor, opciones, seleccionSet, etiqueta, alCambiar) {
+        const contenedor = document.getElementById(idContenedor);
+        const estabaAbierto = contenedor.classList.contains('abierto');
+        // El contador solo se muestra cuando hay una selección PARCIAL
+        // — todo marcado (el valor por defecto) o nada marcado se ven
+        // igual de "sin filtro específico" que un simple recuento.
+        function esSeleccionParcial_() { return seleccionSet.size > 0 && seleccionSet.size < opciones.length; }
+        contenedor.innerHTML =
+            '<button type="button" class="multi-select__boton">' +
+                '<span>' + etiqueta + '</span>' +
+                (esSeleccionParcial_() ? '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>' : '') +
+            '</button>' +
+            '<div class="multi-select__panel"><div class="multi-select__lista"></div></div>';
+
+        const boton = contenedor.querySelector('.multi-select__boton');
+        const lista = contenedor.querySelector('.multi-select__lista');
+        lista.innerHTML = opciones.map(function (o) {
+            return '<label class="multi-select__opcion"><input type="checkbox" data-valor="' + o.valor + '"' +
+                (seleccionSet.has(o.valor) ? ' checked' : '') + '>' + o.etiqueta + '</label>';
+        }).join('');
+        lista.querySelectorAll('input[type="checkbox"]').forEach(function (chk) {
+            chk.addEventListener('change', function () {
+                if (this.checked) seleccionSet.add(this.dataset.valor); else seleccionSet.delete(this.dataset.valor);
+                const contador = boton.querySelector('.multi-select__boton-contador');
+                if (esSeleccionParcial_()) {
+                    if (contador) contador.textContent = seleccionSet.size;
+                    else boton.insertAdjacentHTML('beforeend', '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>');
+                } else if (contador) {
+                    contador.remove();
+                }
+                alCambiar();
+            });
+        });
+
+        boton.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            document.querySelectorAll('.multi-select.abierto').forEach(function (el) { if (el !== contenedor) el.classList.remove('abierto'); });
+            contenedor.classList.toggle('abierto');
+        });
+        contenedor.querySelector('.multi-select__panel').addEventListener('click', function (ev) { ev.stopPropagation(); });
+        if (estabaAbierto) contenedor.classList.add('abierto');
+    }
+    document.addEventListener('click', function () {
+        document.querySelectorAll('.multi-select.abierto').forEach(function (el) { el.classList.remove('abierto'); });
+    });
+
+    const ESTADOS_FILTRO_OPCIONES_ = [
+        { valor: 'recibida', etiqueta: 'Recibida' },
+        { valor: 'en_revision', etiqueta: 'En revisión' },
+        { valor: 'confirmada', etiqueta: 'Confirmada' },
+        { valor: 'rechazada', etiqueta: 'Rechazada' },
+        { valor: 'en_preparacion', etiqueta: 'En preparación' },
+        { valor: 'lista_para_enviar', etiqueta: 'Lista para enviar' },
+        { valor: 'en_reparto', etiqueta: 'En reparto' },
+        { valor: 'entregada', etiqueta: 'Entregada' },
+    ];
+    // Por defecto, todos marcados — equivale a "sin filtro", pero a
+    // petición de Eloy (30/11/2026) deben verse ya marcados al abrir
+    // el panel, en vez de vacío.
+    ESTADOS_FILTRO_OPCIONES_.forEach(function (o) { filtrosEstado_.add(o.valor); });
+    construirMultiSelectEstado_('filtroEstado', ESTADOS_FILTRO_OPCIONES_, filtrosEstado_, 'Estado', function () {
         paginaActual_ = 1;
         repintar_();
     });
@@ -984,6 +1339,9 @@
         const botonVerDetalle = ev.target.closest('button.boton-ver-detalle');
         if (botonVerDetalle) { abrirModal_(botonVerDetalle.dataset.id); return; }
 
+        const botonVerDiagrama = ev.target.closest('button.boton-ver-diagrama-estados');
+        if (botonVerDiagrama) { abrirModalDiagrama_(botonVerDiagrama.dataset.id); return; }
+
         const botonDescargar = ev.target.closest('button.boton-descargar-pdf');
         if (botonDescargar) {
             botonDescargar.disabled = true;
@@ -1035,6 +1393,36 @@
     overlayEtiquetas.addEventListener('click', function (ev) { if (ev.target === overlayEtiquetas) cerrarModalEtiquetas_(); });
     function cerrarModalEtiquetas_() { overlayEtiquetas.classList.remove('activo'); }
 
+    // Vista previa aproximada de la etiqueta (no es el PDF real, pero
+    // sigue el mismo contenido y orden que dibujarEtiquetaPedido_ en
+    // etiquetas-pedido-pdf.js) — se repinta al cambiar el tamaño o
+    // "Destacar nombre y dirección", para ver el efecto antes de
+    // generar el PDF.
+    function pintarVistaPreviaEtiqueta_(p) {
+        const contenedor = document.getElementById('vistaPreviaEtiqueta');
+        if (!contenedor) return;
+        const anchoMm = parseInt(document.getElementById('inputAnchoEtiqueta').value, 10) || 90;
+        const altoMm = parseInt(document.getElementById('inputAltoEtiqueta').value, 10) || 50;
+        const destacar = document.getElementById('checkDestacarNombreDireccion').checked;
+        contenedor.style.aspectRatio = anchoMm + ' / ' + altoMm;
+        contenedor.innerHTML =
+            '<div class="etiqueta-preview__marca"><img src="../assets/logo-orencio.png" alt="">Orencio Matas y Hnos, S.L.</div>' +
+            '<hr class="etiqueta-preview__separador">' +
+            '<div class="etiqueta-preview__pedido">Pedido ' + p.id.slice(0, 8) + (p.albaran ? '<br>Albarán ' + escapar_(p.albaran) : '') + '</div>' +
+            '<div class="etiqueta-preview__nombre' + (destacar ? ' etiqueta-preview__nombre--destacado' : '') + '">' +
+                escapar_(p.clienteNombre) + (p.clienteEmpresa ? ' — ' + escapar_(p.clienteEmpresa) : '') +
+            '</div>' +
+            (p.clienteDireccion
+                ? '<div class="etiqueta-preview__direccion' + (destacar ? ' etiqueta-preview__direccion--destacado' : '') + '">' + escapar_(p.clienteDireccion) + '</div>'
+                : '') +
+            '<div class="etiqueta-preview__pie">' +
+                (p.fecha_estimada_entrega
+                    ? '<div class="etiqueta-preview__envio">Env. previsto: ' + formatearSoloFecha_(p.fecha_estimada_entrega) + '</div>'
+                    : '') +
+                '<div class="etiqueta-preview__bulto">Bulto 1 de ' + ((p.bultos && p.bultos > 0) ? p.bultos : 1) + '</div>' +
+            '</div>';
+    }
+
     function abrirModalEtiquetas_(p) {
         const contenidoEtiquetas = document.getElementById('modalEtiquetasContenido');
         const valorInicial = p.bultos && p.bultos > 0 ? p.bultos : 1;
@@ -1042,6 +1430,8 @@
             '<button type="button" class="modal-etiquetas__cerrar-x" id="botonCerrarEtiquetasX" aria-label="Cerrar">✕</button>' +
             '<div class="modal-etiquetas__titulo">Imprimir etiquetas de bulto</div>' +
             '<div class="modal-etiquetas__subtitulo">Pedido ' + p.id.slice(0, 8) + ' — ' + escapar_(p.clienteNombre) + '</div>' +
+            '<div class="modal-etiquetas__preview-titulo">Vista previa (aproximada)</div>' +
+            '<div class="etiqueta-preview" id="vistaPreviaEtiqueta"></div>' +
             '<div class="modal-etiquetas__campo">' +
                 '<label for="inputNumEtiquetas">Número de etiquetas a imprimir</label>' +
                 '<input type="number" id="inputNumEtiquetas" min="1" step="1" value="' + valorInicial + '">' +
@@ -1063,6 +1453,10 @@
                     '<input type="number" id="inputAltoEtiqueta" min="20" step="1" value="50">' +
                 '</div>' +
             '</div>' +
+            '<label class="modal-etiquetas__check">' +
+                '<input type="checkbox" id="checkDestacarNombreDireccion">' +
+                'Destacar nombre y dirección (letra más grande — lo que más debe verse)' +
+            '</label>' +
             '<div class="aviso aviso--error" id="etiquetasAvisoError"></div>' +
             '<div class="modal-etiquetas__acciones">' +
                 '<button type="button" class="boton-secundario" id="botonCancelarEtiquetas">Cancelar</button>' +
@@ -1071,6 +1465,11 @@
 
         document.getElementById('botonCerrarEtiquetasX').addEventListener('click', cerrarModalEtiquetas_);
         document.getElementById('botonCancelarEtiquetas').addEventListener('click', cerrarModalEtiquetas_);
+        ['inputAnchoEtiqueta', 'inputAltoEtiqueta'].forEach(function (id) {
+            document.getElementById(id).addEventListener('input', function () { pintarVistaPreviaEtiqueta_(p); });
+        });
+        document.getElementById('checkDestacarNombreDireccion').addEventListener('change', function () { pintarVistaPreviaEtiqueta_(p); });
+        pintarVistaPreviaEtiqueta_(p);
         document.getElementById('botonGenerarEtiquetas').addEventListener('click', async function () {
             const boton = this;
             const avisoEtiquetasError = document.getElementById('etiquetasAvisoError');
@@ -1084,9 +1483,12 @@
             const anchoMm = parseInt(document.getElementById('inputAnchoEtiqueta').value, 10) || 90;
             const altoMm = parseInt(document.getElementById('inputAltoEtiqueta').value, 10) || 50;
             const formato = document.getElementById('selectFormatoEtiqueta').value;
+            const destacarNombreDireccion = document.getElementById('checkDestacarNombreDireccion').checked;
             boton.disabled = true;
             try {
-                const doc = await window.generarEtiquetasPedidoPdf_(p, numEtiquetas, { formato: formato, anchoMm: anchoMm, altoMm: altoMm });
+                const doc = await window.generarEtiquetasPedidoPdf_(p, numEtiquetas, {
+                    formato: formato, anchoMm: anchoMm, altoMm: altoMm, destacarNombreDireccion: destacarNombreDireccion,
+                });
                 doc.save('etiquetas-pedido-' + p.id.slice(0, 8) + '.pdf');
                 cerrarModalEtiquetas_();
             } catch (e) {
@@ -1118,9 +1520,45 @@
         overlay.classList.add('activo');
     }
 
-    const ESTADOS_CON_SEGUIMIENTO_ = ['confirmada', 'lista_para_enviar', 'en_reparto', 'entregada'];
+    // ── Modal "Ver diagrama de estados" (menú ⋮ de la fila) ──────────
+    const overlayDiagrama = document.getElementById('modalDiagramaOverlay');
+    const contenidoDiagrama = document.getElementById('modalDiagramaContenido');
+    overlayDiagrama.addEventListener('click', function (ev) { if (ev.target === overlayDiagrama) cerrarModalDiagrama_(); });
+    function cerrarModalDiagrama_() { overlayDiagrama.classList.remove('activo'); }
 
-    const ESTADOS_EDITABLES_LINEAS_ = ['recibida', 'en_revision', 'confirmada', 'en_preparacion'];
+    function abrirModalDiagrama_(idPedido) {
+        const p = pedidos_.find(function (x) { return x.id === idPedido; });
+        if (!p) return;
+        contenidoDiagrama.innerHTML =
+            '<button type="button" class="modal-diagrama__cerrar-x" id="botonCerrarModalDiagramaX" aria-label="Cerrar">✕</button>' +
+            '<div class="modal-pedido-gestion__cabecera">' +
+                '<div>' +
+                    '<div class="modal-pedido-gestion__cliente">Diagrama de estados</div>' +
+                    '<div class="modal-pedido-gestion__meta">' +
+                        '<span>Pedido ' + p.id.slice(0, 8) + '</span>' +
+                        '<span>' + escapar_(p.clienteNombre) + (p.clienteEmpresa ? ' — ' + escapar_(p.clienteEmpresa) : '') + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
+            '</div>' +
+            '<div id="contenedorDiagramaEstadosModal">Cargando diagrama de estados…</div>' +
+            '<div class="bloque-historial-estados">' +
+                '<div class="bloque-historial-estados__titulo">Histórico de cambios de estado</div>' +
+                '<div id="contenedorHistorialEstadosModal" class="bloque-historial-estados__lista">Cargando…</div>' +
+            '</div>';
+        document.getElementById('botonCerrarModalDiagramaX').addEventListener('click', cerrarModalDiagrama_);
+        overlayDiagrama.classList.add('activo');
+        pintarDiagramaEstadosPedido_(p, 'contenedorDiagramaEstadosModal', false);
+        pintarHistorialEstadosPedido_(p.id, 'contenedorHistorialEstadosModal');
+    }
+
+    // Entrada directa a un pedido por "?pedido=<id>" en la URL (enlace
+    // "Ver pedido" del calendario, o una notificación) — tiene que
+    // disparase aquí, no antes, porque "abrirModal_" ya necesita
+    // "overlay"/"contenido" (justo arriba) y "pintarModal_" (abajo).
+    if (pedidoIdDestacado && pedidos_.some(function (p) { return p.id === pedidoIdDestacado; })) {
+        abrirModal_(pedidoIdDestacado);
+    }
 
     function pintarModal_(p) {
         const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && p.estado === 'en_preparacion';
@@ -1171,8 +1609,8 @@
                         : '') +
                     (puedeEditarLineas
                         ? '<div class="linea-gestion__acciones-gestion">' +
-                            '<button type="button" class="boton-fila boton-sustituir-linea" data-linea-id="' + l.id + '">Sustituir producto</button>' +
-                            '<button type="button" class="boton-fila boton-peligro boton-quitar-linea" data-linea-id="' + l.id + '">Quitar del pedido</button>' +
+                            '<button type="button" class="boton-fila boton-sustituir-linea" data-linea-id="' + l.id + '">' + ICONOS_ACCION_.sustituir + 'Sustituir producto</button>' +
+                            '<button type="button" class="boton-fila boton-peligro boton-quitar-linea" data-linea-id="' + l.id + '">' + ICONOS_ACCION_.quitar + 'Quitar del pedido</button>' +
                           '</div>' +
                           '<div class="linea-gestion__sustituir-contenedor" data-linea-id="' + l.id + '" style="display:none;"></div>'
                         : '') +
@@ -1194,32 +1632,32 @@
 
         let accionesHtml = '';
         if (puedeRectificar) {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarRectificacion">Guardar rectificación</button>';
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarRectificacion">' + ICONOS_ACCION_.guardar + 'Guardar rectificación</button>';
         }
         if (puedeEditarSeguimiento) {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">Guardar seguimiento</button>';
-        }
-        accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">Descargar PDF</button>';
-        accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">Imprimir etiquetas</button>';
-        if (window.navigator && typeof window.navigator.share === 'function') {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">Compartir</button>';
-        }
-        if (estadosAnteriores.length) {
-            accionesHtml += '<span style="display:inline-flex; gap:6px; margin:0;">' +
-                '<select id="selectRetrocederEstado" style="width:auto; margin:0;">' +
-                    estadosAnteriores.map(function (e) { return '<option value="' + e + '">' + ESTADOS_LABEL_[e] + '</option>'; }).join('') +
-                '</select>' +
-                '<button type="button" class="boton-secundario" id="botonRetrocederEstado">Retroceder a…</button>' +
-            '</span>';
-        }
-        if (puedeRechazar) {
-            accionesHtml += '<button type="button" class="boton-secundario boton-peligro" id="botonRechazarPedido">Rechazar pedido</button>';
-        }
-        if (puedeReactivar) {
-            accionesHtml += '<button type="button" class="boton-secundario" id="botonReactivarPedido">Reactivar (volver a revisión)</button>';
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonGuardarSeguimiento">' + ICONOS_ACCION_.guardar + 'Guardar</button>';
         }
         if (siguienteEstado) {
-            accionesHtml += '<button type="button" class="boton-principal" id="botonAvanzarEstado" data-siguiente="' + siguienteEstado + '">Pasar a «' + ESTADOS_LABEL_[siguienteEstado] + '»</button>';
+            accionesHtml += '<button type="button" class="boton-principal" id="botonAvanzarEstado" data-siguiente="' + siguienteEstado + '">' + ICONOS_ACCION_.avanzar + 'Pasar a «' + ESTADOS_LABEL_[siguienteEstado] + '»</button>';
+        }
+        if (estadosAnteriores.length) {
+            accionesHtml += '<span class="acciones-retroceder">' +
+                '<select id="selectRetrocederEstado">' +
+                    estadosAnteriores.map(function (e) { return '<option value="' + e + '">' + ESTADOS_LABEL_[e] + '</option>'; }).join('') +
+                '</select>' +
+                '<button type="button" class="boton-secundario" id="botonRetrocederEstado">' + ICONOS_ACCION_.retroceder + 'Retroceder a…</button>' +
+            '</span>';
+        }
+        if (puedeReactivar) {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonReactivarPedido">' + ICONOS_ACCION_.reactivar + 'Reactivar (volver a revisión)</button>';
+        }
+        if (puedeRechazar) {
+            accionesHtml += '<button type="button" class="boton-secundario boton-peligro" id="botonRechazarPedido">' + ICONOS_ACCION_.rechazar + 'Rechazar pedido</button>';
+        }
+        accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>';
+        accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
+        if (window.navigator && typeof window.navigator.share === 'function') {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">' + ICONOS_ACCION_.compartir + 'Compartir</button>';
         }
 
         const seguimientoHtml = !mostrarSeguimiento ? '' : (
@@ -1283,6 +1721,7 @@
                 '</div>' +
                 '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
             '</div>' +
+            '<div id="contenedorDiagramaEstados">Cargando diagrama de estados…</div>' +
             (p.notas ? '<div class="modal-pedido-gestion__notas-generales"><strong>Instrucciones generales:</strong> ' + escapar_(p.notas) + '</div>' : '') +
             lineasHtml +
             anadirProductoHtml +
@@ -1290,13 +1729,13 @@
             '<div class="bloque-nota-interna">' +
                 '<label for="inputNotaInterna" style="margin:0;">Notas internas (el cliente nunca las ve)</label>' +
                 '<textarea id="inputNotaInterna" rows="2" placeholder="Para el equipo — negociaciones, incidencias, lo que sea…">' + escapar_(p.comentarioInterno) + '</textarea>' +
-                '<button type="button" class="boton-secundario" id="botonGuardarNotaInterna">Guardar nota interna</button>' +
+                '<button type="button" class="boton-secundario" id="botonGuardarNotaInterna">' + ICONOS_ACCION_.guardar + 'Guardar nota interna</button>' +
             '</div>' +
             seguimientoHtml +
             avisoAyudaHtml +
             '<div class="campo-editor-manual">' +
-                '<label for="inputEditorManual" style="margin:0;">Editado por (nombre de quien hace este cambio)</label>' +
-                '<input type="text" id="inputEditorManual" placeholder="Nombre y apellidos" value="' + escapar_(localStorage.getItem(CLAVE_NOMBRE_EDITOR_) || p.editadoPorNombre || '') + '">' +
+                '<label for="inputEditorManual" style="margin:0;">Editado por (obligatorio — nombre de quien hace ESTE cambio)</label>' +
+                '<input type="text" id="inputEditorManual" placeholder="Nombre y apellidos" value="">' +
             '</div>' +
             '<div class="aviso aviso--error" id="modalAvisoError"></div>' +
             '<div class="aviso aviso--ok" id="modalAvisoOk"></div>' +
@@ -1310,6 +1749,7 @@
 
         document.getElementById('botonCerrarModalX').addEventListener('click', cerrarModal_);
         pintarHistorialEstadosPedido_(p.id);
+        pintarDiagramaEstadosPedido_(p, 'contenedorDiagramaEstados', true);
 
         const modalAvisoError = document.getElementById('modalAvisoError');
         const modalAvisoOk = document.getElementById('modalAvisoOk');
@@ -1328,6 +1768,8 @@
                     pintarBuscadorProducto_(contenedor, async function (nuevoProducto) {
                         const lineaActual = p.lineas.find(function (l) { return l.id === lineaId; });
                         if (!lineaActual) return;
+                        const nombreManual = exigirNombreEditor_();
+                        if (!nombreManual) return;
                         const precioNuevo = parsearPrecio_(nuevoProducto.precio_con);
                         const confirmado1 = await window.confirmarModal_(
                             'Sustituir producto',
@@ -1363,7 +1805,7 @@
                             cantidad_confirmada: null, motivo_rectificacion: null,
                         });
                         recomputarTotal_(p);
-                        await marcarEditadoPorMi_(p);
+                        await marcarEditadoPorMi_(p, nombreManual);
                         modalAvisoOk.textContent = 'Producto sustituido.';
                         modalAvisoOk.classList.add('activo');
                         repintar_();
@@ -1377,6 +1819,8 @@
                     const lineaId = boton.dataset.lineaId;
                     const lineaActual = p.lineas.find(function (l) { return l.id === lineaId; });
                     if (!lineaActual) return;
+                    const nombreManual = exigirNombreEditor_();
+                    if (!nombreManual) return;
                     const confirmado1 = await window.confirmarModal_(
                         'Quitar producto del pedido',
                         '¿Seguro que quieres quitar "' + lineaActual.nombre + '" (Ref. ' + lineaActual.ref + ') de este pedido?',
@@ -1402,7 +1846,7 @@
                     }
                     p.lineas = p.lineas.filter(function (l) { return l.id !== lineaId; });
                     recomputarTotal_(p);
-                    await marcarEditadoPorMi_(p);
+                    await marcarEditadoPorMi_(p, nombreManual);
                     modalAvisoOk.textContent = 'Producto quitado del pedido.';
                     modalAvisoOk.classList.add('activo');
                     repintar_();
@@ -1430,6 +1874,8 @@
                 document.getElementById('botonConfirmarAnadirProducto').addEventListener('click', async function () {
                     const boton = this;
                     const cantidad = Math.max(1, parseInt(document.getElementById('inputCantidadNuevoProducto').value, 10) || 1);
+                    const nombreManual = exigirNombreEditor_();
+                    if (!nombreManual) return;
                     const confirmado1 = await window.confirmarModal_(
                         'Añadir producto',
                         '¿Añadir ' + cantidad + ' unidad(es) de "' + productoElegido.nombre + '" (Ref. ' + productoElegido.ref + ') a este pedido?',
@@ -1462,7 +1908,7 @@
                     }
                     p.lineas.push(insertada);
                     recomputarTotal_(p);
-                    await marcarEditadoPorMi_(p);
+                    await marcarEditadoPorMi_(p, nombreManual);
                     modalAvisoOk.textContent = 'Producto añadido al pedido.';
                     modalAvisoOk.classList.add('activo');
                     repintar_();
@@ -1505,6 +1951,8 @@
 
         if (puedeRectificar) {
             document.getElementById('botonGuardarRectificacion').addEventListener('click', async function () {
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const boton = this;
                 boton.disabled = true;
                 modalAvisoError.classList.remove('activo');
@@ -1533,7 +1981,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                await marcarEditadoPorMi_(p);
+                await marcarEditadoPorMi_(p, nombreManual);
                 modalAvisoOk.textContent = 'Rectificación guardada.';
                 modalAvisoOk.classList.add('activo');
                 pintarModal_(p);
@@ -1544,6 +1992,8 @@
         // esta página (todos son gestión; el cliente nunca entra aquí),
         // sea cual sea el estado del pedido.
         document.getElementById('botonGuardarNotaInterna').addEventListener('click', async function () {
+            const nombreManual = exigirNombreEditor_();
+            if (!nombreManual) return;
             const boton = this;
             boton.disabled = true;
             modalAvisoError.classList.remove('activo');
@@ -1559,43 +2009,113 @@
                 return;
             }
             p.comentarioInterno = nuevaNota || '';
-            await marcarEditadoPorMi_(p);
+            await marcarEditadoPorMi_(p, nombreManual);
             modalAvisoOk.textContent = 'Nota interna guardada.';
             modalAvisoOk.classList.add('activo');
         });
 
+        // Lee los inputs de seguimiento tal como están AHORA en la
+        // modal, normalizados igual que al guardar — para compararlos
+        // con lo último guardado en "p" (ver "haySeguimientoSinGuardar_"
+        // más abajo) y para el guardado en sí, desde dos sitios
+        // distintos: el propio botón y el aviso de cambiar de estado
+        // con cambios pendientes.
+        function leerSeguimientoFormulario_() {
+            const valorBultos = (document.getElementById('inputBultos').value || '').trim();
+            return {
+                transportista: (document.getElementById('inputTransportista').value || '').trim() || 'Reparto propio',
+                numero_seguimiento: (document.getElementById('inputSeguimiento').value || '').trim() || null,
+                albaran: (document.getElementById('inputAlbaran').value || '').trim() || null,
+                factura: (document.getElementById('inputFactura').value || '').trim() || null,
+                bultos: valorBultos ? parseInt(valorBultos, 10) : null,
+                fecha_estimada_entrega: document.getElementById('inputFechaEstimadaEntrega').value || null,
+            };
+        }
+
+        // "p.bultos"/"p.fecha_estimada_entrega" pueden ser null/''
+        // indistintamente según de dónde vinieran — comparar tal cual
+        // marcaría cambio donde no lo hay; aquí se comparan ya
+        // normalizados como los deja "leerSeguimientoFormulario_".
+        function haySeguimientoSinGuardar_() {
+            if (!puedeEditarSeguimiento) return false;
+            const actual = leerSeguimientoFormulario_();
+            return (
+                actual.transportista !== (p.transportista || 'Reparto propio') ||
+                actual.numero_seguimiento !== (p.numero_seguimiento || null) ||
+                actual.albaran !== (p.albaran || null) ||
+                actual.factura !== (p.factura || null) ||
+                actual.bultos !== (p.bultos || null) ||
+                actual.fecha_estimada_entrega !== (p.fecha_estimada_entrega || null)
+            );
+        }
+
+        async function guardarSeguimiento_(nombreManual) {
+            const nuevo = leerSeguimientoFormulario_();
+            const { error: errorSeguimiento } = await cliente.from('propuestas_pedido').update(nuevo).eq('id', p.id);
+            if (errorSeguimiento) return { ok: false, error: errorSeguimiento.message };
+            p.transportista = nuevo.transportista;
+            p.numero_seguimiento = nuevo.numero_seguimiento || '';
+            p.albaran = nuevo.albaran || '';
+            p.factura = nuevo.factura || '';
+            p.bultos = nuevo.bultos;
+            p.fecha_estimada_entrega = nuevo.fecha_estimada_entrega || '';
+            await marcarEditadoPorMi_(p, nombreManual);
+            actualizarEstiloBotonGuardar_();
+            return { ok: true };
+        }
+
+        // Antes de cambiar de estado (avanzar, retroceder, rechazar o
+        // reactivar) con cambios de seguimiento sin guardar: la modal
+        // se vuelve a pintar desde "p", que todavía no los tiene, así
+        // que se perderían en silencio. Avisa y obliga a guardarlos
+        // (o a cancelar) — nunca deja continuar sin guardar. Reutiliza
+        // el mismo nombre ya validado por "exigirNombreEditor_" al
+        // principio del gesto (avanzar/retroceder/…), antes de que este
+        // guardado intermedio vacíe el campo.
+        async function confirmarCambioEstadoConSeguimientoPendiente_(nombreManual) {
+            if (!haySeguimientoSinGuardar_()) return true;
+            const confirmado = await window.confirmarModal_(
+                'Cambios sin guardar',
+                'Has cambiado datos de envío (transportista, albarán, bultos, fecha estimada…) sin guardarlos. Hay que guardarlos antes de cambiar el estado del pedido, o se perderían.',
+                'Guardar y continuar'
+            );
+            if (!confirmado) return false;
+            const resultadoGuardado = await guardarSeguimiento_(nombreManual);
+            if (!resultadoGuardado.ok) {
+                modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + resultadoGuardado.error;
+                modalAvisoError.classList.add('activo');
+                return false;
+            }
+            return true;
+        }
+
+        // Resalta el botón "Guardar" en cuanto hay algo sin guardar en
+        // el bloque de seguimiento — para que se note de un vistazo que
+        // hace falta guardar antes de cambiar de estado o de cerrar.
+        function actualizarEstiloBotonGuardar_() {
+            const boton = document.getElementById('botonGuardarSeguimiento');
+            if (!boton) return;
+            boton.classList.toggle('boton-guardar--pendiente', haySeguimientoSinGuardar_());
+        }
+        if (puedeEditarSeguimiento) {
+            ['inputTransportista', 'inputSeguimiento', 'inputAlbaran', 'inputFactura', 'inputBultos', 'inputFechaEstimadaEntrega']
+                .forEach(function (id) { document.getElementById(id).addEventListener('input', actualizarEstiloBotonGuardar_); });
+        }
+
         if (puedeEditarSeguimiento) {
             document.getElementById('botonGuardarSeguimiento').addEventListener('click', async function () {
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const boton = this;
                 boton.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const nuevoTransportista = (document.getElementById('inputTransportista').value || '').trim() || 'Reparto propio';
-                const nuevoSeguimiento = (document.getElementById('inputSeguimiento').value || '').trim() || null;
-                const nuevoAlbaran = (document.getElementById('inputAlbaran').value || '').trim() || null;
-                const nuevaFactura = (document.getElementById('inputFactura').value || '').trim() || null;
-                const valorBultos = (document.getElementById('inputBultos').value || '').trim();
-                const nuevosBultos = valorBultos ? parseInt(valorBultos, 10) : null;
-                const nuevaFechaEstimada = document.getElementById('inputFechaEstimadaEntrega').value || null;
-                const { error: errorSeguimiento } = await cliente
-                    .from('propuestas_pedido')
-                    .update({
-                        transportista: nuevoTransportista, numero_seguimiento: nuevoSeguimiento, albaran: nuevoAlbaran,
-                        factura: nuevaFactura, bultos: nuevosBultos, fecha_estimada_entrega: nuevaFechaEstimada,
-                    })
-                    .eq('id', p.id);
+                const resultadoGuardado = await guardarSeguimiento_(nombreManual);
                 boton.disabled = false;
-                if (errorSeguimiento) {
-                    modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + errorSeguimiento.message;
+                if (!resultadoGuardado.ok) {
+                    modalAvisoError.textContent = 'No se ha podido guardar el seguimiento: ' + resultadoGuardado.error;
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                p.transportista = nuevoTransportista;
-                p.numero_seguimiento = nuevoSeguimiento || '';
-                p.albaran = nuevoAlbaran || '';
-                p.factura = nuevaFactura || '';
-                p.bultos = nuevosBultos;
-                p.fecha_estimada_entrega = nuevaFechaEstimada || '';
-                await marcarEditadoPorMi_(p);
                 modalAvisoOk.textContent = 'Seguimiento guardado.';
                 modalAvisoOk.classList.add('activo');
                 repintar_();
@@ -1606,10 +2126,19 @@
         const botonAvanzar = document.getElementById('botonAvanzarEstado');
         if (botonAvanzar) {
             botonAvanzar.addEventListener('click', async function () {
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const nuevoEstado = botonAvanzar.dataset.siguiente;
+                const confirmado = await window.confirmarModal_(
+                    'Cambiar estado',
+                    '¿Seguro que quieres pasar este pedido a «' + ESTADOS_LABEL_[nuevoEstado] + '»?',
+                    'Continuar'
+                );
+                if (!confirmado) return;
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonAvanzar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado);
+                const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado, nombreManual);
                 botonAvanzar.disabled = false;
                 if (!resultadoAvance.ok) {
                     modalAvisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
@@ -1623,6 +2152,8 @@
         const botonRetroceder = document.getElementById('botonRetrocederEstado');
         if (botonRetroceder) {
             botonRetroceder.addEventListener('click', async function () {
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const nuevoEstadoAnterior = document.getElementById('selectRetrocederEstado').value;
                 const confirmado = await window.confirmarModal_(
                     'Retroceder pedido',
@@ -1630,9 +2161,10 @@
                     'Retroceder'
                 );
                 if (!confirmado) return;
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonRetroceder.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoRetroceso = await avanzarEstadoPedido_(p, nuevoEstadoAnterior);
+                const resultadoRetroceso = await avanzarEstadoPedido_(p, nuevoEstadoAnterior, nombreManual);
                 botonRetroceder.disabled = false;
                 if (!resultadoRetroceso.ok) {
                     modalAvisoError.textContent = 'No se ha podido retroceder el estado: ' + resultadoRetroceso.error;
@@ -1646,6 +2178,8 @@
         const botonRechazar = document.getElementById('botonRechazarPedido');
         if (botonRechazar) {
             botonRechazar.addEventListener('click', async function () {
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
                 const confirmado = await window.confirmarModal_(
                     'Rechazar pedido',
                     '¿Seguro que quieres rechazar este pedido? El cliente lo verá como rechazado y podrá hablar con su comercial.',
@@ -1653,9 +2187,10 @@
                     true
                 );
                 if (!confirmado) return;
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonRechazar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoRechazo = await avanzarEstadoPedido_(p, 'rechazada');
+                const resultadoRechazo = await avanzarEstadoPedido_(p, 'rechazada', nombreManual);
                 botonRechazar.disabled = false;
                 if (!resultadoRechazo.ok) {
                     modalAvisoError.textContent = 'No se ha podido rechazar el pedido: ' + resultadoRechazo.error;
@@ -1669,9 +2204,18 @@
         const botonReactivar = document.getElementById('botonReactivarPedido');
         if (botonReactivar) {
             botonReactivar.addEventListener('click', async function () {
+                const nombreManual = exigirNombreEditor_();
+                if (!nombreManual) return;
+                const confirmado = await window.confirmarModal_(
+                    'Reactivar pedido',
+                    '¿Seguro que quieres reactivar este pedido y devolverlo a «En revisión»?',
+                    'Continuar'
+                );
+                if (!confirmado) return;
+                if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonReactivar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoReactivacion = await avanzarEstadoPedido_(p, 'en_revision');
+                const resultadoReactivacion = await avanzarEstadoPedido_(p, 'en_revision', nombreManual);
                 botonReactivar.disabled = false;
                 if (!resultadoReactivacion.ok) {
                     modalAvisoError.textContent = 'No se ha podido reactivar el pedido: ' + resultadoReactivacion.error;

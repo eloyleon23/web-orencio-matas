@@ -21,6 +21,7 @@ window.generarEtiquetasPedidoPdf_ = async function (pedido, numEtiquetas, opcion
     const formato = opciones.formato === 'individual' ? 'individual' : 'a4';
     const anchoMm = Number(opciones.anchoMm) || 90;
     const altoMm = Number(opciones.altoMm) || 50;
+    const destacarNombreDireccion = !!opciones.destacarNombreDireccion;
 
     const { jsPDF } = window.jspdf;
     const logo = await obtenerLogoEtiqueta_();
@@ -30,7 +31,7 @@ window.generarEtiquetasPedidoPdf_ = async function (pedido, numEtiquetas, opcion
         doc = new jsPDF({ unit: 'mm', format: [anchoMm, altoMm] });
         for (let i = 0; i < numEtiquetas; i++) {
             if (i > 0) doc.addPage([anchoMm, altoMm]);
-            dibujarEtiquetaPedido_(doc, pedido, logo, 0, 0, anchoMm, altoMm, i + 1, numEtiquetas);
+            dibujarEtiquetaPedido_(doc, pedido, logo, 0, 0, anchoMm, altoMm, i + 1, numEtiquetas, destacarNombreDireccion);
         }
         return doc;
     }
@@ -51,10 +52,18 @@ window.generarEtiquetasPedidoPdf_ = async function (pedido, numEtiquetas, opcion
         const fila = Math.floor(posEnHoja / columnas);
         const x = margenHoja + col * (anchoMm + separacion);
         const y = margenHoja + fila * (altoMm + separacion);
-        dibujarEtiquetaPedido_(doc, pedido, logo, x, y, anchoMm, altoMm, i + 1, numEtiquetas);
+        dibujarEtiquetaPedido_(doc, pedido, logo, x, y, anchoMm, altoMm, i + 1, numEtiquetas, destacarNombreDireccion);
     }
     return doc;
 };
+
+// "YYYY-MM-DD" (sin hora) -> "DD/MM/AAAA" en local, igual que el resto
+// del área de clientes — nunca toISOString/Date directo sin mediodía,
+// que correría el día en husos horarios negativos.
+function formatearFechaEtiqueta_(valorFecha) {
+    const f = new Date(valorFecha + 'T12:00:00');
+    return String(f.getDate()).padStart(2, '0') + '/' + String(f.getMonth() + 1).padStart(2, '0') + '/' + f.getFullYear();
+}
 
 // Carga una sola vez el logo de la barra de navegación (mismo origen
 // que la página, nunca choca con CORS) — si falla, las etiquetas se
@@ -79,10 +88,32 @@ async function obtenerLogoEtiqueta_() {
     }
 }
 
+// Prueba cada tamaño de letra de mayor a menor y se queda con el
+// primero que quepa en "alturaMaxima" (en mm, aprox. fontSize*0.42 por
+// línea) — si ninguno cabe, usa el más pequeño de la lista igualmente
+// (nunca deja de imprimir el texto). Evita que "Destacar nombre y
+// dirección" desborde etiquetas pequeñas o nombres largos que
+// envuelven a varias líneas.
+function elegirTamanoQueQuepa_(doc, texto, anchoUtil, candidatos, alturaMaxima) {
+    let elegido = null;
+    for (let i = 0; i < candidatos.length; i++) {
+        doc.setFontSize(candidatos[i]);
+        const lineas = doc.splitTextToSize(texto, anchoUtil);
+        const altura = lineas.length * (candidatos[i] * 0.42);
+        elegido = { fontSize: candidatos[i], lineas: lineas, altura: altura };
+        if (altura <= alturaMaxima) break;
+    }
+    return elegido;
+}
+
 // Dibuja una sola etiqueta compacta en la posición (x, y) — genérica
 // para cualquier tamaño de caja: solo lo imprescindible para el
-// reparto (pedido, albarán, cliente, dirección y qué bulto es).
-function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, total) {
+// reparto (pedido, albarán, cliente, dirección, fecha prevista de
+// envío si está informada, y qué bulto es). "destacarNombreDireccion"
+// (a petición de Eloy, 30/11/2026) agranda el nombre del cliente y la
+// dirección, que es lo que más debe reconocerse de un vistazo durante
+// la carga/reparto.
+function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, total, destacarNombreDireccion) {
     doc.setDrawColor(190, 190, 190);
     doc.rect(x, y, ancho, alto);
 
@@ -113,25 +144,47 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
         doc.text('Albarán ' + pedido.albaran, x + margenInterior, cursorY);
         cursorY += 4.5;
     }
+    cursorY += 1;
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    const nombreCliente = doc.splitTextToSize(
-        pedido.clienteNombre + (pedido.clienteEmpresa ? ' — ' + pedido.clienteEmpresa : ''),
-        anchoUtil
+    // "Bulto X de N" y "Env. previsto" se anclan al borde inferior
+    // (más abajo); lo que queda entre el cursor actual y ese bloque
+    // reservado es el hueco real disponible para nombre + dirección.
+    const fuenteBulto = Math.min(13, alto * 0.22);
+    const yBulto = y + alto - margenInterior;
+    const alturaReservaInferior = fuenteBulto * 0.42 + (pedido.fecha_estimada_entrega ? 7.5 * 0.42 + 1.5 : 0) + 1.5;
+    const alturaDisponible = Math.max(6, (yBulto - alturaReservaInferior) - cursorY);
+
+    // Línea en blanco ("—") para que splitTextToSize no cuente una
+    // línea de más al medir un texto vacío.
+    const textoNombre = pedido.clienteNombre + (pedido.clienteEmpresa ? ' — ' + pedido.clienteEmpresa : '');
+    const nombre = elegirTamanoQueQuepa_(
+        doc, textoNombre, anchoUtil,
+        destacarNombreDireccion ? [15, 13, 11, 9] : [9],
+        alturaDisponible * (pedido.clienteDireccion ? 0.62 : 1)
     );
-    doc.text(nombreCliente, x + margenInterior, cursorY);
-    cursorY += nombreCliente.length * 4 + 1;
+    doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
+    doc.setFontSize(nombre.fontSize);
+    doc.text(nombre.lineas, x + margenInterior, cursorY);
+    cursorY += nombre.altura + 1.5;
 
     if (pedido.clienteDireccion) {
-        doc.setFontSize(7.5);
-        const direccionLineas = doc.splitTextToSize(pedido.clienteDireccion, anchoUtil);
-        doc.text(direccionLineas, x + margenInterior, cursorY);
+        const direccion = elegirTamanoQueQuepa_(
+            doc, pedido.clienteDireccion, anchoUtil,
+            destacarNombreDireccion ? [11, 10, 9, 8, 7.5] : [7.5],
+            Math.max(3.5, alturaDisponible - (nombre.altura + 1.5))
+        );
+        doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
+        doc.setFontSize(direccion.fontSize);
+        doc.text(direccion.lineas, x + margenInterior, cursorY);
     }
 
-    // "Bulto X de N" bien grande, pegado abajo, para identificar cada
-    // caja de un vistazo durante la carga/reparto.
+    if (pedido.fecha_estimada_entrega) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.text('Env. previsto: ' + formatearFechaEtiqueta_(pedido.fecha_estimada_entrega), x + margenInterior, yBulto - fuenteBulto * 0.42 - 1.5);
+    }
+
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(Math.min(13, alto * 0.22));
-    doc.text('Bulto ' + indice + ' de ' + total, x + margenInterior, y + alto - margenInterior);
+    doc.setFontSize(fuenteBulto);
+    doc.text('Bulto ' + indice + ' de ' + total, x + margenInterior, yBulto);
 }

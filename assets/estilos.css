@@ -563,6 +563,121 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     align-items: flex-start; justify-content: center; z-index: 300; padding: 60px 16px 16px;
 }
 .modal-notificaciones-overlay.activo { display: flex; }
+
+/* ── Ayuda (botón + modal en acordeón) ───────────────────────────────
+   Inyectadas por assets/ayuda-cliente.js (área de clientes) y
+   assets/ayuda-gestion.js (panel de gestión) en cualquier página con
+   ".navbar-om__usuario" — Fase A/B del desarrollo de ayuda
+   (30/11/2026). Mismo patrón visual que la campana de notificaciones,
+   en contorno para no competir con ella. */
+.boton-ayuda-navbar {
+    position: relative; width: auto; margin: 0; padding: 6px;
+    background: none; border: none; cursor: pointer; color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.boton-ayuda-navbar svg { width: 21px; height: 21px; }
+.boton-ayuda-navbar:hover,
+.boton-ayuda-navbar:focus-visible { color: var(--dark); }
+.boton-ayuda-navbar:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 50%; }
+/* En escritorio solo se ve el icono (como la campana) — el texto solo
+   se muestra dentro del menú de hamburguesa en móvil, ver más abajo. */
+.boton-ayuda-navbar__texto { display: none; }
+
+/* Dentro del desplegable de móvil (".navbar-om__menu-panel--abierto",
+   ver arriba) el botón de ayuda debe verse como un botón más de la
+   lista (icono + texto, borde, resalte al pasar el ratón), igual que
+   "Catálogo"/"Mis pedidos"/"Cerrar sesión" — en vez de quedarse como
+   un icono suelto sin marco, a petición de Eloy (30/11/2026). */
+.navbar-om__menu-panel--abierto .boton-ayuda-navbar {
+    border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 0.9rem;
+}
+.navbar-om__menu-panel--abierto .boton-ayuda-navbar:hover { background: var(--light); border-color: #cbd5e1; color: var(--dark); }
+.navbar-om__menu-panel--abierto .boton-ayuda-navbar svg { width: 15px; height: 15px; margin-right: 5px; }
+.navbar-om__menu-panel--abierto .boton-ayuda-navbar__texto { display: inline; }
+
+.modal-ayuda-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+    align-items: flex-start; justify-content: center; z-index: 300; padding: 60px 16px 16px;
+}
+.modal-ayuda-overlay.activo { display: flex; }
+.modal-ayuda {
+    background: var(--white); border-radius: var(--radius); max-width: 640px; width: 100%;
+    max-height: 80vh; overflow-y: auto; box-shadow: var(--sombra);
+}
+.modal-ayuda__cabecera {
+    position: sticky; top: 0; background: var(--white); display: flex; align-items: center;
+    justify-content: space-between; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--border);
+}
+.modal-ayuda__cabecera h2 { margin: 0; font-size: 1.05rem; }
+.modal-ayuda__cerrar {
+    width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--light);
+    color: var(--muted); cursor: pointer; margin: 0; padding: 0; flex: none;
+    font-size: 1.15rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.modal-ayuda__cerrar:hover { background: var(--danger-soft); color: var(--danger); }
+.modal-ayuda__cerrar:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.modal-ayuda__cuerpo { padding: 8px 18px 18px; }
+.modal-ayuda__tour { padding: 14px 18px 0; }
+
+.ayuda-acordeon__item { border-bottom: 1px dashed var(--border); }
+.ayuda-acordeon__item:last-child { border-bottom: none; }
+.ayuda-acordeon__item summary {
+    padding: 14px 4px; font-weight: 700; color: var(--dark); cursor: pointer;
+    list-style: none; display: flex; align-items: center; gap: 8px;
+}
+.ayuda-acordeon__item summary::-webkit-details-marker { display: none; }
+.ayuda-acordeon__item summary::before {
+    content: ''; width: 8px; height: 8px; flex: none; border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s ease;
+}
+.ayuda-acordeon__item[open] summary::before { transform: rotate(45deg); }
+.ayuda-acordeon__item summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+.ayuda-acordeon__contenido { padding: 0 4px 16px 20px; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+.ayuda-acordeon__contenido p { margin: 0 0 10px; }
+.ayuda-acordeon__contenido p:last-child { margin-bottom: 0; }
+.ayuda-acordeon__contenido strong { color: var(--dark); }
+
+/* ── Tour interactivo (Fases C/D) ─────────────────────────────────
+   Inyectado por assets/tour.js — halo sobre el elemento real de la
+   interfaz + burbuja con su explicación. "position:fixed" sobre todo
+   lo demás; el halo usa un box-shadow enorme para oscurecer el resto
+   de la página sin necesidad de un overlay adicional por encima
+   (así el elemento resaltado se ve nítido, sin ninguna capa delante). */
+.tour-overlay { position: fixed; inset: 0; z-index: 400; }
+.tour-halo {
+    position: fixed; border-radius: 10px; border: 3px solid var(--blue);
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.6); transition: all 0.2s ease; pointer-events: none;
+}
+.tour-burbuja {
+    position: fixed; width: 320px; max-width: calc(100vw - 32px);
+    background: var(--white); border-radius: var(--radius); box-shadow: var(--sombra);
+    padding: 18px; transition: top 0.2s ease, left 0.2s ease;
+}
+.tour-burbuja__cerrar {
+    position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%;
+    border: none; background: var(--light); color: var(--muted); cursor: pointer;
+    font-size: 1rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+}
+.tour-burbuja__cerrar:hover { background: var(--danger-soft); color: var(--danger); }
+.tour-burbuja__cerrar:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.tour-burbuja__contador { margin: 0 0 4px; font-size: 0.78rem; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: 0.5px; }
+.tour-burbuja__titulo { margin: 0 0 6px; font-size: 1.05rem; padding-right: 26px; }
+.tour-burbuja__titulo:focus-visible { outline: none; }
+.tour-burbuja__texto { margin: 0; font-size: 0.9rem; color: var(--muted); line-height: 1.5; }
+.tour-burbuja__acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.tour-burbuja__acciones button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Quien pide menos movimiento en el sistema (Fase E, 30/11/2026): el
+   halo y la burbuja se mueven a cada paso para seguir al elemento
+   resaltado — sin esto sería la única animación nueva de todo el
+   desarrollo de ayuda que no la respeta. El giro de la flecha del
+   acordeón es tan pequeño y tan ligado a la propia acción de abrir/
+   cerrar que se deja igual en los dos casos. */
+@media (prefers-reduced-motion: reduce) {
+    .tour-halo, .tour-burbuja { transition: none; }
+}
+
 .modal-notificaciones {
     background: var(--white); border-radius: var(--radius); max-width: 560px; width: 100%;
     max-height: 80vh; overflow-y: auto; box-shadow: var(--sombra);

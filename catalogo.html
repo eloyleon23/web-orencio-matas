@@ -741,6 +741,8 @@
 <script src="assets/supabase-client.js?v=20261130a"></script>
 <script src="assets/chat.js?v=20261130a"></script>
 <script src="assets/notificaciones.js?v=20261130a"></script>
+<script src="assets/tour.js?v=20261130a"></script>
+<script src="assets/ayuda-cliente.js?v=20261130a"></script>
 <script src="assets/propuesta-cliente.js?v=20261130a"></script>
 <script>
 // URL del mismo Apps Script que usa el sitio público — ver index.html
@@ -1530,6 +1532,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         // nombre del cliente).
         window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
     }
+
+    // Ayuda (Fase A, 30/11/2026) — información estática, sin riesgo de
+    // "actuar en nombre del cliente": visible también en simulación.
+    window.iniciarAyudaCliente_();
 
     const { data: datosCliente, error: errorCliente } = await cliente
         .from('clientes')
