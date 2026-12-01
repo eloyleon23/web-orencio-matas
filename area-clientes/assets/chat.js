@@ -407,7 +407,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
             if (msg.tipo === 'producto') {
                 try { const d = JSON.parse(msg.texto); return '🏷️ ' + (d.nombre || d.ref || 'Producto'); } catch (e) { return '🏷️ Producto'; }
             }
-            if (msg.tipo === 'pedido') return '📦 Pedido compartido' + (msg.texto && msg.texto.trim() ? ' — ' + msg.texto : '');
+            if (msg.tipo === 'pedido') return '📦 Pedido ' + (msg.pedido_id ? msg.pedido_id.slice(0, 8) : '') + (msg.texto && msg.texto.trim() ? ' — ' + msg.texto : '');
             return msg.texto;
         }
 
@@ -533,7 +533,7 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
                         (pedidoCompartido
                             ? '<a class="mensaje-chat__pedido" href="' + enlacePedido + '">' + ICONO_CAJA_ +
                                 '<div><span class="insignia-estado-pedido insignia-estado-pedido--' + pedidoCompartido.estado + '">' + (ESTADOS_PEDIDO_LABEL_[pedidoCompartido.estado] || pedidoCompartido.estado) + '</span>' +
-                                '<div class="mensaje-chat__pedido-fecha">Pedido del ' + formatearFecha_(pedidoCompartido.enviado_en || pedidoCompartido.creado_en) + '</div></div></a>'
+                                '<div class="mensaje-chat__pedido-fecha">Pedido ' + m.pedido_id.slice(0, 8) + ' — ' + formatearFecha_(pedidoCompartido.enviado_en || pedidoCompartido.creado_en) + '</div></div></a>'
                             : '<div class="mensaje-chat__imagen-error">Pedido no disponible.</div>') +
                         (m.texto.trim() ? '<div class="mensaje-chat__texto">' + escapar_(m.texto) + '</div>' : '');
                 } else {
@@ -909,7 +909,12 @@ window.abrirChatCliente_ = async function (cliente, miId, miRol, miToken, idClie
         panelPedido.innerHTML =
             '<div class="modal-chat__panel-lista-pedidos">' +
                 pedidosParaCompartir.map(function (p) {
+                    // El id corto delante — sin él, dos pedidos del
+                    // mismo día y mismo estado se ven idénticos en
+                    // esta lista y no hay forma de saber cuál es cuál
+                    // antes de compartirlo.
                     return '<button type="button" class="modal-chat__panel-pedido-opcion" data-id="' + p.id + '">' +
+                        '<span style="font-family:monospace; color:var(--muted); font-size:0.78rem;">' + p.id.slice(0, 8) + '</span>' +
                         '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + (ESTADOS_PEDIDO_LABEL_[p.estado] || p.estado) + '</span>' +
                         '<span>' + formatearFecha_(p.enviado_en || p.creado_en) + '</span>' +
                     '</button>';
