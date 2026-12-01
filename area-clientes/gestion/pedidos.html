@@ -84,18 +84,6 @@
         display: flex; justify-content: space-between; font-weight: 700; margin-top: 10px; padding-top: 10px;
         border-top: 1px solid var(--border);
     }
-    .campo-editor-manual {
-        margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);
-        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    }
-    /* Sin "white-space: nowrap": con el texto largo que lleva ahora
-       ("Editado por (obligatorio — nombre de quien hace ESTE
-       cambio)") forzaba su propio ancho por encima del de la modal
-       en móvil, y eso arrastraba TODO el contenido de la modal hacia
-       los lados al deslizar el dedo — a petición de Eloy
-       (30/11/2026). */
-    .campo-editor-manual label { font-size: 0.82rem; color: var(--muted); font-weight: 700; min-width: 0; }
-    .campo-editor-manual input { width: auto; flex: 1; min-width: 200px; margin: 0; }
     /* Resalta el botón "Guardar" en cuanto hay cambios de seguimiento
        sin guardar — a petición de Eloy (30/11/2026), para que no pase
        desapercibido que hace falta guardar antes de cambiar de estado
@@ -699,6 +687,96 @@
         });
     }
 
+    // Confirmación de nivel superior (cambiar de estado, sustituir,
+    // quitar, añadir, guardar) — a petición de Eloy (1/12/2026), el
+    // nombre de quien hace el cambio deja de ser un campo fijo y
+    // siempre visible en el detalle del pedido (fácil de olvidar
+    // rellenar, o de dejar puesto de la persona anterior) y pasa a
+    // pedirse DENTRO de la propia modal de confirmación, como campo
+    // obligatorio — un solo paso, igual que ya se hizo con el motivo
+    // de sustituir/quitar/rectificar. "opciones.incluirMotivo" añade
+    // el mismo selector de motivo que "pedirMotivoCambio_"; sin él,
+    // solo pide el nombre. Devuelve {nombreEditor, motivo} (motivo
+    // null si no se pidió) o null si se cancela.
+    function pedirConfirmacionConEditor_(titulo, texto, opciones) {
+        opciones = opciones || {};
+        const incluirMotivo = !!opciones.incluirMotivo;
+        return new Promise(function (resolve) {
+            let overlay = document.getElementById('modalConfirmarEditorOverlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'modalConfirmarEditorOverlay';
+                overlay.className = 'modal-confirmar-overlay';
+                document.body.appendChild(overlay);
+            }
+            overlay.innerHTML =
+                '<div class="modal-confirmar" style="max-width:440px;">' +
+                    '<h3 class="modal-confirmar__titulo" id="modalConfEditorTitulo"></h3>' +
+                    '<p class="modal-confirmar__texto" id="modalConfEditorTexto"></p>' +
+                    (incluirMotivo
+                        ? '<div class="modal-etiquetas__campo">' +
+                            '<label for="selectMotivoCambioEditor">Motivo del cambio</label>' +
+                            '<select id="selectMotivoCambioEditor">' +
+                                MOTIVOS_CAMBIO_LINEA_.map(function (m) { return '<option value="' + m.codigo + '">' + escapar_(m.etiqueta) + '</option>'; }).join('') +
+                            '</select>' +
+                        '</div>' +
+                        '<div class="modal-etiquetas__campo">' +
+                            '<label for="textareaMotivoCambioEditor">Detalle (opcional — lo verá el cliente)</label>' +
+                            '<textarea id="textareaMotivoCambioEditor" rows="2"></textarea>' +
+                        '</div>'
+                        : '') +
+                    '<div class="modal-etiquetas__campo">' +
+                        '<label for="inputEditorManual">¿Quién hace este cambio? (obligatorio)</label>' +
+                        '<input type="text" id="inputEditorManual" placeholder="Nombre y apellidos">' +
+                    '</div>' +
+                    '<div class="aviso aviso--error" id="modalConfEditorError" style="margin-top:4px;"></div>' +
+                    '<div class="modal-confirmar__botones">' +
+                        '<button type="button" class="boton-secundario" id="modalConfEditorCancelar">Cancelar</button>' +
+                        '<button type="button" class="boton-principal" id="modalConfEditorAceptar"></button>' +
+                    '</div>' +
+                '</div>';
+            document.getElementById('modalConfEditorTitulo').textContent = titulo;
+            document.getElementById('modalConfEditorTexto').textContent = texto;
+            const botonAceptar = document.getElementById('modalConfEditorAceptar');
+            botonAceptar.textContent = opciones.textoBotonConfirmar || 'Confirmar';
+            botonAceptar.style.background = opciones.peligroso ? 'var(--danger)' : '';
+            overlay.classList.add('activo');
+
+            const botonCancelar = document.getElementById('modalConfEditorCancelar');
+            const inputEditor = document.getElementById('inputEditorManual');
+            const errorEl = document.getElementById('modalConfEditorError');
+            function cerrar_(resultado) {
+                overlay.classList.remove('activo');
+                botonAceptar.removeEventListener('click', onAceptar_);
+                botonCancelar.removeEventListener('click', onCancelar_);
+                overlay.removeEventListener('click', onFondo_);
+                resolve(resultado);
+            }
+            function onAceptar_() {
+                const nombreEditor = inputEditor.value.trim();
+                if (!nombreEditor) {
+                    errorEl.textContent = 'Indica quién hace este cambio antes de continuar.';
+                    errorEl.classList.add('activo');
+                    inputEditor.focus();
+                    return;
+                }
+                let motivo = null;
+                if (incluirMotivo) {
+                    const codigo = document.getElementById('selectMotivoCambioEditor').value;
+                    const etiqueta = (MOTIVOS_CAMBIO_LINEA_.find(function (m) { return m.codigo === codigo; }) || {}).etiqueta || codigo;
+                    const texto2 = document.getElementById('textareaMotivoCambioEditor').value.trim();
+                    motivo = { codigo: codigo, etiqueta: etiqueta, texto: texto2 };
+                }
+                cerrar_({ nombreEditor: nombreEditor, motivo: motivo });
+            }
+            function onCancelar_() { cerrar_(null); }
+            function onFondo_(ev) { if (ev.target === overlay) cerrar_(null); }
+            botonAceptar.addEventListener('click', onAceptar_);
+            botonCancelar.addEventListener('click', onCancelar_);
+            overlay.addEventListener('click', onFondo_);
+        });
+    }
+
     async function registrarHistorialLinea_(p, tipoCambio, descripcion, motivo) {
         try {
             await cliente.from('pedido_historial_lineas').insert({
@@ -940,31 +1018,13 @@
     }
     // "Editado por" a mano — la cuenta usada para entrar (arriba) suele
     // ser la misma para varias personas distintas del equipo; este
-    // campo de texto libre deja constancia de quién hizo ESTE cambio en
-    // concreto. A petición de Eloy (30/11/2026) pasa de opcional (y
-    // recordado de un pedido al siguiente) a OBLIGATORIO en cada
-    // cambio — "exigirNombreEditor_" se llama siempre ANTES de tocar
-    // nada, y el campo se deja vacío después de cada cambio para que
-    // haya que volver a escribirlo en el siguiente (nunca se reutiliza
-    // sin querer el nombre de otra persona).
-    function exigirNombreEditor_() {
-        const input = document.getElementById('inputEditorManual');
-        const nombre = input ? input.value.trim() : '';
-        if (!nombre) {
-            modalAvisoError.textContent = 'Indica quién hace este cambio (campo «Editado por») antes de continuar.';
-            modalAvisoError.classList.add('activo');
-            if (input) input.focus();
-            return null;
-        }
-        return nombre;
-    }
-
-    // "nombreManual" ya viene validado por "exigirNombreEditor_" — esta
-    // función solo registra el cambio con el nombre que se le pasa
-    // (nunca vuelve a leer el input, que para entonces puede que ya se
-    // haya vaciado si el cambio de estado también guardó antes el
-    // seguimiento pendiente). Se llama siempre DESPUÉS de que la acción
-    // principal haya tenido éxito.
+    // nombre deja constancia de quién hizo ESTE cambio en concreto.
+    // Obligatorio en cada cambio, pero ya no es un campo fijo siempre
+    // visible en el detalle (a petición de Eloy, 1/12/2026): se pide
+    // dentro de la propia modal de confirmación de cada acción (ver
+    // "pedirConfirmacionConEditor_" más arriba) y se recibe aquí ya
+    // resuelto como "nombreManual". Se llama siempre DESPUÉS de que la
+    // acción principal haya tenido éxito.
     async function marcarEditadoPorMi_(p, nombreManual) {
         p.editorNombre = resultado.perfil.nombre ? [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ') : p.editorNombre;
         p.actualizado_en = new Date().toISOString();
@@ -972,8 +1032,6 @@
         p.editadoPorNombre = nombreManual;
         const { error: errorEditor } = await cliente.from('propuestas_pedido').update({ editado_por_nombre: nombreManual }).eq('id', p.id);
         if (errorEditor) console.warn('No se ha podido guardar el nombre de quien edita:', errorEditor.message);
-        const inputEditor = document.getElementById('inputEditorManual');
-        if (inputEditor) inputEditor.value = '';
     }
 
     // Compartido entre el botón "Pasar a «...»" de la modal de detalle
@@ -1534,9 +1592,15 @@
 
         const botonCambiarEstado = ev.target.closest('button.boton-cambiar-estado');
         if (botonCambiarEstado) {
-            botonCambiarEstado.disabled = true;
             const p = pedidos_.find(function (x) { return x.id === botonCambiarEstado.dataset.id; });
-            const resultadoAvance = await avanzarEstadoPedido_(p, botonCambiarEstado.dataset.siguiente);
+            const nuevoEstado = botonCambiarEstado.dataset.siguiente;
+            const resultadoConfirm = await pedirConfirmacionConEditor_(
+                'Cambiar estado', '¿Seguro que quieres pasar este pedido a «' + ESTADOS_LABEL_[nuevoEstado] + '»?',
+                { incluirMotivo: false, textoBotonConfirmar: 'Continuar' }
+            );
+            if (!resultadoConfirm) return;
+            botonCambiarEstado.disabled = true;
+            const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado, resultadoConfirm.nombreEditor);
             if (!resultadoAvance.ok) {
                 botonCambiarEstado.disabled = false;
                 avisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
@@ -1705,6 +1769,19 @@
     function cerrarModal_() { overlay.classList.remove('activo'); }
 
     function textoCantidad_(l) {
+        // Si se rectificó la cantidad a servir, el texto tiene que
+        // reflejar esa cantidad real (no la pedida) — si no, parece
+        // que "no se ha aplicado nada" aunque el subtotal (que ya usa
+        // cantidadAFacturar_) sí haya cambiado por detrás, porque la
+        // cifra que más se mira (las unidades, junto al nombre) se
+        // queda congelada en la cantidad original. Se simplifica a
+        // unidades sueltas en ese caso — no hay una equivalencia en
+        // cajas/envases fiable para una cantidad rectificada a mano.
+        const rectificada = l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined && Number(l.cantidad_confirmada) !== Number(l.cantidad);
+        if (rectificada) {
+            const cantidadServir = Number(l.cantidad_confirmada);
+            return cantidadServir + ' unidad' + (cantidadServir === 1 ? '' : 'es');
+        }
         if (window.textoCantidadLinea_) return window.textoCantidadLinea_(l);
         return l.cantidad + ' ud.';
     }
@@ -1919,7 +1996,7 @@
                     '<div class="modal-pedido-gestion__meta">' +
                         '<span>Enviado el ' + formatearFecha_(p.enviado_en || p.creado_en) + '</span>' +
                         '<span>' + textoDias_(p) + '</span>' +
-                        '<span>Última edición: ' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span>' +
+                        '<span>Última edición realizada por: ' + escapar_(p.editadoPorNombre || p.editorNombre || '—') + '</span>' +
                     '</div>' +
                 '</div>' +
                 '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
@@ -1936,10 +2013,6 @@
             '</div>' +
             seguimientoHtml +
             avisoAyudaHtml +
-            '<div class="campo-editor-manual">' +
-                '<label for="inputEditorManual" style="margin:0;">Editado por (obligatorio — nombre de quien hace ESTE cambio)</label>' +
-                '<input type="text" id="inputEditorManual" placeholder="Nombre y apellidos" value="">' +
-            '</div>' +
             '<div class="aviso aviso--error" id="modalAvisoError"></div>' +
             '<div class="aviso aviso--ok" id="modalAvisoOk"></div>' +
             '<div class="modal-pedido-gestion__acciones">' +
@@ -1976,13 +2049,16 @@
                     pintarBuscadorProducto_(contenedor, async function (nuevoProducto) {
                         const lineaActual = p.lineas.find(function (l) { return l.id === lineaId; });
                         if (!lineaActual) return;
-                        const nombreManual = exigirNombreEditor_();
-                        if (!nombreManual) return;
                         const precioNuevo = parsearPrecio_(nuevoProducto.precio_con);
                         const refAnterior = lineaActual.ref, nombreAnterior = lineaActual.nombre;
                         const descripcionCambio = '"' + nombreAnterior + '" (Ref. ' + refAnterior + ') → "' + nuevoProducto.nombre + '" (Ref. ' + nuevoProducto.ref + '), se mantiene la cantidad (' + lineaActual.cantidad + ')';
-                        const motivo = await pedirMotivoCambio_('Sustituir producto', 'Vas a sustituir ' + descripcionCambio + '. Esta acción no se puede deshacer.');
-                        if (!motivo) return;
+                        const resultadoConfirm = await pedirConfirmacionConEditor_(
+                            'Sustituir producto', 'Vas a sustituir ' + descripcionCambio + '. Esta acción no se puede deshacer.',
+                            { incluirMotivo: true, textoBotonConfirmar: 'Sustituir' }
+                        );
+                        if (!resultadoConfirm) return;
+                        const nombreManual = resultadoConfirm.nombreEditor;
+                        const motivo = resultadoConfirm.motivo;
 
                         const { error: errorSustituir } = await cliente
                             .from('propuesta_pedido_lineas')
@@ -2019,11 +2095,14 @@
                     const lineaId = boton.dataset.lineaId;
                     const lineaActual = p.lineas.find(function (l) { return l.id === lineaId; });
                     if (!lineaActual) return;
-                    const nombreManual = exigirNombreEditor_();
-                    if (!nombreManual) return;
                     const descripcionQuitado = '"' + lineaActual.nombre + '" (Ref. ' + lineaActual.ref + ', cantidad ' + lineaActual.cantidad + ')';
-                    const motivo = await pedirMotivoCambio_('Quitar producto del pedido', '¿Seguro que quieres quitar ' + descripcionQuitado + ' de este pedido? Esta acción no se puede deshacer.');
-                    if (!motivo) return;
+                    const resultadoConfirm = await pedirConfirmacionConEditor_(
+                        'Quitar producto del pedido', '¿Seguro que quieres quitar ' + descripcionQuitado + ' de este pedido? Esta acción no se puede deshacer.',
+                        { incluirMotivo: true, textoBotonConfirmar: 'Quitar', peligroso: true }
+                    );
+                    if (!resultadoConfirm) return;
+                    const nombreManual = resultadoConfirm.nombreEditor;
+                    const motivo = resultadoConfirm.motivo;
 
                     boton.disabled = true;
                     const { error: errorQuitar } = await cliente.from('propuesta_pedido_lineas').delete().eq('id', lineaId);
@@ -2065,22 +2144,13 @@
                 document.getElementById('botonConfirmarAnadirProducto').addEventListener('click', async function () {
                     const boton = this;
                     const cantidad = Math.max(1, parseInt(document.getElementById('inputCantidadNuevoProducto').value, 10) || 1);
-                    const nombreManual = exigirNombreEditor_();
-                    if (!nombreManual) return;
-                    const confirmado1 = await window.confirmarModal_(
+                    const resultadoConfirm = await pedirConfirmacionConEditor_(
                         'Añadir producto',
-                        '¿Añadir ' + cantidad + ' unidad(es) de "' + productoElegido.nombre + '" (Ref. ' + productoElegido.ref + ') a este pedido?',
-                        'Continuar',
-                        false
+                        '¿Añadir ' + cantidad + ' unidad(es) de "' + productoElegido.nombre + '" (Ref. ' + productoElegido.ref + ') a este pedido? Esta acción no se puede deshacer fácilmente (habría que volver a quitarlo a mano).',
+                        { incluirMotivo: false, textoBotonConfirmar: 'Añadir' }
                     );
-                    if (!confirmado1) return;
-                    const confirmado2 = await window.confirmarModal_(
-                        'Confirma que quieres añadirlo',
-                        'Esta acción no se puede deshacer fácilmente (habría que volver a quitarlo a mano). ¿Confirmas definitivamente?',
-                        'Añadir definitivamente',
-                        false
-                    );
-                    if (!confirmado2) return;
+                    if (!resultadoConfirm) return;
+                    const nombreManual = resultadoConfirm.nombreEditor;
 
                     boton.disabled = true;
                     const { data: insertada, error: errorInsertar } = await cliente
@@ -2176,8 +2246,12 @@
         // esta página (todos son gestión; el cliente nunca entra aquí),
         // sea cual sea el estado del pedido.
         document.getElementById('botonGuardarNotaInterna').addEventListener('click', async function () {
-            const nombreManual = exigirNombreEditor_();
-            if (!nombreManual) return;
+            const resultadoConfirm = await pedirConfirmacionConEditor_(
+                'Guardar nota interna', 'Vas a guardar la nota interna de este pedido (el cliente nunca la ve).',
+                { incluirMotivo: false, textoBotonConfirmar: 'Guardar' }
+            );
+            if (!resultadoConfirm) return;
+            const nombreManual = resultadoConfirm.nombreEditor;
             const boton = this;
             boton.disabled = true;
             modalAvisoError.classList.remove('activo');
@@ -2346,9 +2420,10 @@
         // pintar desde "p", que todavía no los tiene, así que se
         // perderían en silencio. Avisa y obliga a guardarlos (o a
         // cancelar) — nunca deja continuar sin guardar. Reutiliza el
-        // mismo nombre ya validado por "exigirNombreEditor_" al
-        // principio del gesto (avanzar/retroceder/…), antes de que este
-        // guardado intermedio vacíe el campo.
+        // nombre de quien edita ya dado en la modal de confirmación del
+        // cambio de estado (ver "pedirConfirmacionConEditor_" en cada
+        // gesto que llama a esta función) — no hace falta volver a
+        // pedirlo para este paso intermedio.
         async function confirmarCambioEstadoConSeguimientoPendiente_(nombreManual) {
             if (!hayCambiosSinGuardar_()) return true;
             const resumen = construirResumenCambios_();
@@ -2392,22 +2467,19 @@
 
         if (puedeRectificar || puedeEditarSeguimiento) {
             document.getElementById('botonGuardarSeguimiento').addEventListener('click', async function () {
-                const nombreManual = exigirNombreEditor_();
-                if (!nombreManual) return;
                 if (!hayCambiosSinGuardar_()) {
                     modalAvisoOk.textContent = 'No hay cambios nuevos que guardar.';
                     modalAvisoOk.classList.add('activo');
                     return;
                 }
                 const resumen = construirResumenCambios_();
-                let motivo = null;
-                if (hayRectificacionSinGuardar_()) {
-                    motivo = await pedirMotivoCambio_('Guardar cambios', 'Vas a guardar estos cambios:\n\n' + resumen);
-                    if (!motivo) return;
-                } else {
-                    const confirmado = await window.confirmarModal_('Guardar cambios', 'Vas a guardar estos cambios:\n\n' + resumen, 'Guardar');
-                    if (!confirmado) return;
-                }
+                const resultadoConfirm = await pedirConfirmacionConEditor_(
+                    'Guardar cambios', 'Vas a guardar estos cambios:\n\n' + resumen,
+                    { incluirMotivo: hayRectificacionSinGuardar_(), textoBotonConfirmar: 'Guardar' }
+                );
+                if (!resultadoConfirm) return;
+                const nombreManual = resultadoConfirm.nombreEditor;
+                const motivo = resultadoConfirm.motivo;
                 const boton = this;
                 boton.disabled = true;
                 modalAvisoError.classList.remove('activo');
@@ -2428,15 +2500,13 @@
         const botonAvanzar = document.getElementById('botonAvanzarEstado');
         if (botonAvanzar) {
             botonAvanzar.addEventListener('click', async function () {
-                const nombreManual = exigirNombreEditor_();
-                if (!nombreManual) return;
                 const nuevoEstado = botonAvanzar.dataset.siguiente;
-                const confirmado = await window.confirmarModal_(
-                    'Cambiar estado',
-                    '¿Seguro que quieres pasar este pedido a «' + ESTADOS_LABEL_[nuevoEstado] + '»?',
-                    'Continuar'
+                const resultadoConfirm = await pedirConfirmacionConEditor_(
+                    'Cambiar estado', '¿Seguro que quieres pasar este pedido a «' + ESTADOS_LABEL_[nuevoEstado] + '»?',
+                    { incluirMotivo: false, textoBotonConfirmar: 'Continuar' }
                 );
-                if (!confirmado) return;
+                if (!resultadoConfirm) return;
+                const nombreManual = resultadoConfirm.nombreEditor;
                 if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonAvanzar.disabled = true;
                 modalAvisoError.classList.remove('activo');
@@ -2454,15 +2524,14 @@
         const botonRetroceder = document.getElementById('botonRetrocederEstado');
         if (botonRetroceder) {
             botonRetroceder.addEventListener('click', async function () {
-                const nombreManual = exigirNombreEditor_();
-                if (!nombreManual) return;
                 const nuevoEstadoAnterior = document.getElementById('selectRetrocederEstado').value;
-                const confirmado = await window.confirmarModal_(
+                const resultadoConfirm = await pedirConfirmacionConEditor_(
                     'Retroceder pedido',
                     '¿Seguro que quieres devolver este pedido a «' + ESTADOS_LABEL_[nuevoEstadoAnterior] + '»? Podrás editarlo de nuevo, pero el cliente podría ver este cambio de estado.',
-                    'Retroceder'
+                    { incluirMotivo: false, textoBotonConfirmar: 'Retroceder' }
                 );
-                if (!confirmado) return;
+                if (!resultadoConfirm) return;
+                const nombreManual = resultadoConfirm.nombreEditor;
                 if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonRetroceder.disabled = true;
                 modalAvisoError.classList.remove('activo');
@@ -2480,15 +2549,13 @@
         const botonRechazar = document.getElementById('botonRechazarPedido');
         if (botonRechazar) {
             botonRechazar.addEventListener('click', async function () {
-                const nombreManual = exigirNombreEditor_();
-                if (!nombreManual) return;
-                const confirmado = await window.confirmarModal_(
+                const resultadoConfirm = await pedirConfirmacionConEditor_(
                     'Rechazar pedido',
                     '¿Seguro que quieres rechazar este pedido? El cliente lo verá como rechazado y podrá hablar con su comercial.',
-                    'Rechazar',
-                    true
+                    { incluirMotivo: false, textoBotonConfirmar: 'Rechazar', peligroso: true }
                 );
-                if (!confirmado) return;
+                if (!resultadoConfirm) return;
+                const nombreManual = resultadoConfirm.nombreEditor;
                 if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonRechazar.disabled = true;
                 modalAvisoError.classList.remove('activo');
@@ -2506,14 +2573,12 @@
         const botonReactivar = document.getElementById('botonReactivarPedido');
         if (botonReactivar) {
             botonReactivar.addEventListener('click', async function () {
-                const nombreManual = exigirNombreEditor_();
-                if (!nombreManual) return;
-                const confirmado = await window.confirmarModal_(
-                    'Reactivar pedido',
-                    '¿Seguro que quieres reactivar este pedido y devolverlo a «En revisión»?',
-                    'Continuar'
+                const resultadoConfirm = await pedirConfirmacionConEditor_(
+                    'Reactivar pedido', '¿Seguro que quieres reactivar este pedido y devolverlo a «En revisión»?',
+                    { incluirMotivo: false, textoBotonConfirmar: 'Continuar' }
                 );
-                if (!confirmado) return;
+                if (!resultadoConfirm) return;
+                const nombreManual = resultadoConfirm.nombreEditor;
                 if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
                 botonReactivar.disabled = true;
                 modalAvisoError.classList.remove('activo');
