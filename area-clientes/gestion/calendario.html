@@ -16,6 +16,37 @@
     }
     .insignia-estado-pedido svg { width: 11px; height: 11px; flex: none; }
     .calendario-dia__chip svg { width: 9px; height: 9px; flex: none; vertical-align: -1px; margin-right: 2px; }
+
+    /* Selector de cliente con buscador interno — mismo patrón que
+       familia/subfamilia en el catálogo del cliente (catalogo.html),
+       adaptado a selección única (clicar una opción la selecciona y
+       cierra el panel, en vez de checkboxes) porque aquí solo tiene
+       sentido filtrar por UN cliente a la vez. */
+    .selector-buscable { position: relative; }
+    .selector-buscable__boton {
+        display: flex; align-items: center; gap: 6px; width: auto; margin: 0;
+        min-width: 170px; max-width: 240px; padding: 10px 12px;
+        border: 1px solid var(--border); border-radius: 8px; background: var(--white);
+        color: var(--dark); font-size: 0.85rem; font-family: inherit; cursor: pointer;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .selector-buscable__panel {
+        display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 10;
+        background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+        box-shadow: var(--sombra); width: 260px; max-width: 80vw; padding: 10px;
+    }
+    .selector-buscable.abierto .selector-buscable__panel { display: block; }
+    .selector-buscable__buscador {
+        width: 100%; margin: 0 0 8px; padding: 8px 10px; font-size: 0.85rem;
+        border: 1px solid var(--border); border-radius: 6px; font-family: inherit;
+    }
+    .selector-buscable__lista { max-height: 220px; overflow-y: auto; }
+    .selector-buscable__opcion {
+        padding: 7px 8px; font-size: 0.85rem; cursor: pointer; border-radius: 6px;
+    }
+    .selector-buscable__opcion:hover { background: var(--light); }
+    .selector-buscable__opcion--activa { background: var(--blue-soft); color: var(--blue); font-weight: 700; }
+    .selector-buscable__sin-resultados { font-size: 0.8rem; color: var(--muted); padding: 6px 4px; }
     .insignia-estado-pedido--recibida { color: var(--blue); background: rgba(25, 118, 210, 0.12); }
     .insignia-estado-pedido--en_revision { color: #a16207; background: rgba(161, 98, 7, 0.12); }
     .insignia-estado-pedido--confirmada { color: #0369a1; background: rgba(3, 105, 161, 0.12); }
@@ -145,9 +176,7 @@
                     <select id="filtroComercial" style="width:auto; display:none;">
                         <option value="">Todos los comerciales</option>
                     </select>
-                    <select id="filtroCliente" style="width:auto; display:none;">
-                        <option value="">Todos los clientes</option>
-                    </select>
+                    <div class="selector-buscable" id="filtroCliente" style="display:none;"></div>
                 </div>
 
                 <div class="calendario-cabecera">
@@ -335,20 +364,67 @@
         });
         clientesEnLista_.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
         if (clientesEnLista_.length) {
-            const clienteSelectEl = document.getElementById('filtroCliente');
-            clienteSelectEl.style.display = '';
-            clientesEnLista_.forEach(function (c) {
-                const opcion = document.createElement('option');
-                opcion.value = c.id;
-                opcion.textContent = c.nombre;
-                clienteSelectEl.appendChild(opcion);
-            });
-            clienteSelectEl.addEventListener('change', function () {
-                filtroClienteId_ = clienteSelectEl.value;
+            document.getElementById('filtroCliente').style.display = '';
+            construirSelectorBuscable_('filtroCliente', clientesEnLista_, filtroClienteId_, 'Todos los clientes', function (nuevoId) {
+                filtroClienteId_ = nuevoId;
                 pintarMes_();
             });
         }
     }
+
+    // Selector de una sola opción con buscador interno — mismo
+    // esqueleto que construirMultiSelect_ en catalogo.html, pero de
+    // selección única: clicar una opción la selecciona y cierra el
+    // panel (no hay checkboxes ni acumulación).
+    function construirSelectorBuscable_(idContenedor, opciones, valorSeleccionado, etiquetaTodos, alCambiar) {
+        const contenedor = document.getElementById(idContenedor);
+        const seleccionada = opciones.find(function (o) { return o.id === valorSeleccionado; });
+        contenedor.innerHTML =
+            '<button type="button" class="selector-buscable__boton"><span>' + escapar_(seleccionada ? seleccionada.nombre : etiquetaTodos) + '</span></button>' +
+            '<div class="selector-buscable__panel">' +
+                '<input type="search" class="selector-buscable__buscador" placeholder="Buscar cliente…">' +
+                '<div class="selector-buscable__lista"></div>' +
+            '</div>';
+
+        const boton = contenedor.querySelector('.selector-buscable__boton');
+        const buscadorPanel = contenedor.querySelector('.selector-buscable__buscador');
+        const lista = contenedor.querySelector('.selector-buscable__lista');
+
+        function pintarLista_() {
+            const termino = buscadorPanel.value.trim().toLowerCase();
+            const filtradas = termino ? opciones.filter(function (o) { return o.nombre.toLowerCase().includes(termino); }) : opciones;
+            const todasLasFilas = [{ id: '', nombre: etiquetaTodos }].concat(filtradas);
+            const filasVisibles = termino ? filtradas : todasLasFilas;
+            if (!filasVisibles.length) {
+                lista.innerHTML = '<div class="selector-buscable__sin-resultados">Sin resultados</div>';
+                return;
+            }
+            lista.innerHTML = filasVisibles.map(function (o) {
+                return '<div class="selector-buscable__opcion' + (o.id === valorSeleccionado ? ' selector-buscable__opcion--activa' : '') + '" data-valor="' + escapar_(o.id) + '">' + escapar_(o.nombre) + '</div>';
+            }).join('');
+            lista.querySelectorAll('.selector-buscable__opcion').forEach(function (fila) {
+                fila.addEventListener('click', function () {
+                    valorSeleccionado = this.dataset.valor;
+                    contenedor.classList.remove('abierto');
+                    boton.querySelector('span').textContent = this.textContent;
+                    alCambiar(valorSeleccionado);
+                });
+            });
+        }
+        pintarLista_();
+        buscadorPanel.addEventListener('input', pintarLista_);
+
+        boton.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            document.querySelectorAll('.selector-buscable.abierto').forEach(function (el) { if (el !== contenedor) el.classList.remove('abierto'); });
+            contenedor.classList.toggle('abierto');
+            if (contenedor.classList.contains('abierto')) { buscadorPanel.value = ''; pintarLista_(); buscadorPanel.focus(); }
+        });
+        contenedor.querySelector('.selector-buscable__panel').addEventListener('click', function (ev) { ev.stopPropagation(); });
+    }
+    document.addEventListener('click', function () {
+        document.querySelectorAll('.selector-buscable.abierto').forEach(function (el) { el.classList.remove('abierto'); });
+    });
 
     function pedidosFiltrados_() {
         return pedidos_.filter(function (p) {
