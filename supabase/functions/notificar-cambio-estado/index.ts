@@ -191,7 +191,7 @@ Deno.serve(async (req) => {
   // chequeo de rol de arriba ya decide si puede avisar o no.
   let consultaPropuesta = admin
     .from('propuestas_pedido')
-    .select('id, cliente_id, estado, transportista, numero_seguimiento, albaran, factura, clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos, email))')
+    .select('id, cliente_id, estado, transportista, numero_seguimiento, albaran, factura, clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email))')
     .eq('id', propuestaId);
   if (esCliente) consultaPropuesta = consultaPropuesta.eq('cliente_id', llamanteId);
   const { data: propuesta, error: errorPropuesta } = await consultaPropuesta.maybeSingle();
@@ -237,6 +237,7 @@ Deno.serve(async (req) => {
       .select('email, nombre')
       .in('rol', rolesDestino)
       .eq('activo', true)
+      .eq('notificaciones_email', true)
       .not('email', 'is', null);
     const destinatarios = (destinatariosInternos || [])
       .map((u) => ({ email: (u.email || '').trim(), name: u.nombre || undefined }))
@@ -300,11 +301,17 @@ Deno.serve(async (req) => {
   const { asunto, html: contenido } = CONTENIDO_POR_TIPO[tipo];
 
   const html = construirEmailProfesional_(contenido, botonCliente);
-  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? emailCliente : (EMAIL_PRUEBA_CLIENTE || '')).trim();
+  const clienteQuiereAvisos = profileAnidado?.notificaciones_email !== false;
+  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (clienteQuiereAvisos ? emailCliente : '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
   if (!destinoCliente) {
     return responder({
       success: true,
-      resultado: { ok: false, detalle: ACTIVAR_CLIENTES_REALES ? 'El cliente no tiene email en su perfil' : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado' },
+      resultado: {
+        ok: false,
+        detalle: ACTIVAR_CLIENTES_REALES
+          ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado las notificaciones por correo')
+          : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
+      },
     });
   }
   const resultado = await enviarCorreoBrevo_(

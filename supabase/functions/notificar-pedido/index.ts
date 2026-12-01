@@ -256,7 +256,7 @@ Deno.serve(async (req) => {
   // borrador ajeno ni uno que todavía no se ha enviado de verdad.
   const { data: propuesta, error: errorPropuesta } = await admin
     .from('propuestas_pedido')
-    .select('id, cliente_id, estado, notas, clientes(empresa, comercial_id, profiles!clientes_id_fkey(nombre, apellidos, email))')
+    .select('id, cliente_id, estado, notas, clientes(empresa, comercial_id, profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email))')
     .eq('id', propuestaId)
     .eq('cliente_id', clienteId)
     .eq('estado', 'recibida')
@@ -317,8 +317,8 @@ Deno.serve(async (req) => {
   // cliente recibe su propia copia — es quien de verdad tiene que
   // confirmarlo, no solo el buzón general.
   if (comercialId) {
-    const { data: perfilComercial } = await admin.from('profiles').select('email, nombre, activo').eq('id', comercialId).maybeSingle();
-    const emailComercial = (perfilComercial?.activo && perfilComercial?.email) ? perfilComercial.email.trim() : '';
+    const { data: perfilComercial } = await admin.from('profiles').select('email, nombre, activo, notificaciones_email').eq('id', comercialId).maybeSingle();
+    const emailComercial = (perfilComercial?.activo && perfilComercial?.email && perfilComercial?.notificaciones_email !== false) ? perfilComercial.email.trim() : '';
     if (emailComercial) {
       resultados.comercial = await enviarCorreoBrevo_(
         BREVO_API_KEY, remitente, [{ email: emailComercial, name: perfilComercial?.nombre || undefined }], asuntoInterno, htmlInterno
@@ -334,7 +334,8 @@ Deno.serve(async (req) => {
   // único que decide PEDIDOS_ACTIVAR_CLIENTES_REALES es a quién: al
   // cliente real, o (mientras se prueba) a un correo de pruebas que
   // simula exactamente lo mismo sin arriesgarse a avisar a uno real.
-  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? emailCliente : (EMAIL_PRUEBA_CLIENTE || '')).trim();
+  const clienteQuiereAvisos = profileAnidado?.notificaciones_email !== false;
+  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (clienteQuiereAvisos ? emailCliente : '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
   if (destinoCliente) {
     const htmlCliente = construirEmailProfesional_(
       construirHtmlPedido_(nombreCliente, emailCliente, empresaAnidada || null, notasGenerales, lineas || [], total, true),
@@ -347,7 +348,9 @@ Deno.serve(async (req) => {
   } else {
     resultados.cliente = {
       ok: false,
-      detalle: ACTIVAR_CLIENTES_REALES ? 'El cliente no tiene email en su perfil' : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
+      detalle: ACTIVAR_CLIENTES_REALES
+        ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado las notificaciones por correo')
+        : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
     };
   }
 

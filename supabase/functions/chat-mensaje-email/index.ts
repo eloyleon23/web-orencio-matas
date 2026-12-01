@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
 
   const { data: clienteInfo } = await admin
     .from('clientes')
-    .select('empresa, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos, email), profiles!clientes_id_fkey(nombre, apellidos, email)')
+    .select('empresa, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos, email, notificaciones_email), profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email)')
     .eq('id', mensaje.cliente_id)
     .maybeSingle();
 
@@ -223,10 +223,11 @@ Deno.serve(async (req) => {
     // Al comercial asignado, con copia al correo general de la
     // empresa. Si no hay comercial asignado, el aviso no se pierde —
     // va directo al correo general como destinatario principal.
-    const destinoPrincipal = comercial?.email
+    const avisarComercial = Boolean(comercial?.email) && comercial?.notificaciones_email !== false;
+    const destinoPrincipal = avisarComercial
       ? [{ email: comercial.email, name: [comercial.nombre, comercial.apellidos].filter(Boolean).join(' ') || undefined }]
       : listaDestinatarios_(EMAIL_DESTINO);
-    const cc = comercial?.email ? listaDestinatarios_(EMAIL_DESTINO) : [];
+    const cc = avisarComercial ? listaDestinatarios_(EMAIL_DESTINO) : [];
 
     if (!destinoPrincipal.length) {
       return responder({ success: true, resultado: { ok: false, detalle: 'Sin comercial asignado ni PEDIDOS_EMAIL_DESTINO configurado — no hay a quién avisar' } });
@@ -250,11 +251,17 @@ Deno.serve(async (req) => {
   // pruebas según el interruptor (mismo criterio que notificar-pedido/
   // notificar-cambio-estado: nunca se escribe a un cliente real
   // mientras ese interruptor siga sin activar).
-  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (perfilCliente?.email || '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
+  const clienteQuiereAvisos = perfilCliente?.notificaciones_email !== false;
+  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (clienteQuiereAvisos ? (perfilCliente?.email || '') : '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
   if (!destinoCliente) {
     return responder({
       success: true,
-      resultado: { ok: false, detalle: ACTIVAR_CLIENTES_REALES ? 'El cliente no tiene email en su perfil' : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado' },
+      resultado: {
+        ok: false,
+        detalle: ACTIVAR_CLIENTES_REALES
+          ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado las notificaciones por correo')
+          : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
+      },
     });
   }
   const boton = AREA_CLIENTES_URL ? { texto: 'Ver chat', url: AREA_CLIENTES_URL + '/catalogo.html' } : null;

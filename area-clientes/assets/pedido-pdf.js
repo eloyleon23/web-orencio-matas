@@ -124,7 +124,17 @@ window.generarPedidoPdf_ = async function (pedido, estadoLabel) {
         // sirve.
         const cantidadAFacturar = (l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined) ? Number(l.cantidad_confirmada) : Number(l.cantidad);
         const subtotal = haySubtotal ? Number(l.precio_unitario) * cantidadAFacturar : null;
-        const textoCantidad = window.textoCantidadLinea_ ? window.textoCantidadLinea_(l) : (l.cantidad + ' ud.');
+        // Si se rectificó, el texto de cantidad tiene que reflejar la
+        // cantidad a servir (no la pedida) — igual que el subtotal de
+        // arriba, o el PDF se ve inconsistente (unidades antiguas con
+        // un importe ya calculado con las nuevas). Se simplifica a
+        // unidades sueltas en ese caso, sin equivalencia en cajas/
+        // envases fiable para una cantidad rectificada a mano — mismo
+        // criterio que "textoCantidad_" en gestion/pedidos.html.
+        const rectificadaParaTexto = l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined && Number(l.cantidad_confirmada) !== Number(l.cantidad);
+        const textoCantidad = rectificadaParaTexto
+            ? (cantidadAFacturar + ' unidad' + (cantidadAFacturar === 1 ? '' : 'es'))
+            : (window.textoCantidadLinea_ ? window.textoCantidadLinea_(l) : (l.cantidad + ' ud.'));
         const nombreLineas = doc.splitTextToSize(l.nombre + ' (Ref. ' + l.ref + ')', 300);
         doc.text(nombreLineas, margen, y);
         doc.text(textoCantidad, margen + 320, y);
