@@ -41,6 +41,17 @@
     .interruptor input:checked + .interruptor__pista { background: var(--blue); }
     .interruptor input:checked + .interruptor__pista::before { transform: translateX(18px); }
     .interruptor input:disabled + .interruptor__pista { opacity: 0.55; cursor: default; }
+    .lista-acciones-notif {
+        margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 2px;
+    }
+    .lista-acciones-notif.deshabilitada { opacity: 0.45; }
+    .fila-accion-notif {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 0;
+    }
+    .fila-accion-notif__titulo { font-size: 0.88rem; }
+    .fila-accion-notif .interruptor { width: 38px; height: 22px; }
+    .fila-accion-notif .interruptor__pista::before { width: 16px; height: 16px; }
+    .fila-accion-notif .interruptor input:checked + .interruptor__pista::before { transform: translateX(16px); }
 </style>
 </head>
 <body>
@@ -64,6 +75,7 @@
         <a href="actividad.html">Actividad</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
         <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
+        <a href="configuracion.html" id="enlaceConfiguracion" style="display:none;">Configuración</a>
         <a href="perfil.html" class="activo">Perfil</a>
     </aside>
     <main class="panel-contenido">
@@ -85,16 +97,18 @@
                     <h2>Notificaciones</h2>
                     <div class="interruptor-fila">
                         <div class="interruptor-fila__texto">
-                            <div class="interruptor-fila__titulo">Avisos por correo</div>
-                            <div class="interruptor-fila__ayuda">Pedidos nuevos o que avanzan de estado, y mensajes nuevos del chat. Habilitado por defecto.</div>
+                            <div class="interruptor-fila__titulo">Avisos por correo (general)</div>
+                            <div class="interruptor-fila__ayuda">El interruptor más restrictivo: en desactivado, no llega ningún aviso aunque esté habilitado abajo. Habilitado por defecto.</div>
                         </div>
                         <label class="interruptor">
                             <input type="checkbox" id="switchNotificacionesEmail" checked>
                             <span class="interruptor__pista"></span>
                         </label>
                     </div>
+                    <div id="listaAccionesNotif" class="lista-acciones-notif"></div>
                     <p class="aviso aviso--ok" id="avisoGuardado" style="margin-top:12px;">Preferencia guardada.</p>
                     <p class="aviso aviso--error" id="avisoErrorGuardar" style="margin-top:12px;"></p>
+                    <p class="ayuda" id="ultimaModificacionNotif" style="margin-top:10px; font-size:0.8rem;"></p>
                 </div>
             </div>
 
@@ -123,9 +137,9 @@
         document.getElementById('enlaceClientes').remove();
     }
     if (rol === 'administrador') {
-        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos, #enlaceConfiguracion').forEach(function (el) { el.style.display = 'block'; });
     } else {
-        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'none'; });
+        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos, #enlaceConfiguracion').forEach(function (el) { el.style.display = 'none'; });
     }
 
     const cliente = window.obtenerClienteSupabase_();
@@ -148,10 +162,11 @@
         return new Date(valor).toLocaleDateString('es-ES');
     }
     const ETIQUETAS_ROL_ = { comercial: 'Comercial', almacen: 'Almacén', oficina: 'Oficina', administrador: 'Administrador' };
+    function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
 
     const { data: perfil, error } = await cliente
         .from('profiles')
-        .select('nombre, apellidos, email, ultimo_acceso_en, created_at, notificaciones_email')
+        .select('nombre, apellidos, email, ultimo_acceso_en, created_at, notificaciones_email, notificaciones_email_detalle, notificaciones_email_actualizado_en, notificaciones_email_actualizado_por, editor:profiles!notificaciones_email_actualizado_por(nombre, apellidos)')
         .eq('id', resultado.sesion.user.id)
         .single();
 
@@ -170,27 +185,101 @@
     document.getElementById('datoUltimoAcceso').textContent = formatearFechaHora_(perfil.ultimo_acceso_en);
     document.getElementById('datoAlta').textContent = formatearFecha_(perfil.created_at);
 
+    // Acciones concretas por rol — a petición de Eloy (1/12/2026),
+    // además del interruptor general (el más restrictivo) se puede
+    // habilitar/deshabilitar cada una. Las claves tienen que coincidir
+    // EXACTAMENTE con las que miran las Edge Functions
+    // (notificar-pedido, notificar-cambio-estado, chat-mensaje-email).
+    // Administrador ve todas — por el código de esas funciones, puede
+    // recibir cualquiera de ellas (p. ej. si es él quien figura como
+    // comercial asignado de un cliente, o por estar incluido en los
+    // destinatarios internos de ambos estados).
+    const ACCIONES_NOTIF_POR_ROL_ = {
+        comercial: [
+            { clave: 'pedido_nuevo', etiqueta: 'Pedido nuevo de un cliente asignado' },
+            { clave: 'chat_mensaje', etiqueta: 'Mensajes nuevos del chat' },
+        ],
+        almacen: [
+            { clave: 'estado_en_preparacion', etiqueta: 'Pedido confirmado, listo para preparar' },
+        ],
+        oficina: [
+            { clave: 'estado_lista_para_enviar', etiqueta: 'Pedido listo para albarán/factura' },
+        ],
+        administrador: [
+            { clave: 'pedido_nuevo', etiqueta: 'Pedido nuevo (como comercial asignado)' },
+            { clave: 'chat_mensaje', etiqueta: 'Mensajes nuevos del chat (como comercial asignado)' },
+            { clave: 'estado_en_preparacion', etiqueta: 'Pedido confirmado, listo para preparar' },
+            { clave: 'estado_lista_para_enviar', etiqueta: 'Pedido listo para albarán/factura' },
+        ],
+    };
+    const accionesNotif = ACCIONES_NOTIF_POR_ROL_[rol] || [];
+
     const switchNotif = document.getElementById('switchNotificacionesEmail');
     const avisoGuardado = document.getElementById('avisoGuardado');
     const avisoErrorGuardar = document.getElementById('avisoErrorGuardar');
-    switchNotif.checked = perfil.notificaciones_email !== false;
+    const contenedorAcciones = document.getElementById('listaAccionesNotif');
+    const ultimaModificacion = document.getElementById('ultimaModificacionNotif');
+    let detalleActual = perfil.notificaciones_email_detalle || {};
 
-    switchNotif.addEventListener('change', async function () {
+    function pintarUltimaModificacion_() {
+        if (!perfil.notificaciones_email_actualizado_en) { ultimaModificacion.textContent = ''; return; }
+        const editorAnidado = Array.isArray(perfil.editor) ? perfil.editor[0] : perfil.editor;
+        const nombreEditor = editorAnidado ? [editorAnidado.nombre, editorAnidado.apellidos].filter(Boolean).join(' ') : 'ti mismo';
+        ultimaModificacion.textContent = 'Última modificación: ' + formatearFechaHora_(perfil.notificaciones_email_actualizado_en) + ' — ' + nombreEditor;
+    }
+
+    function pintarAccionesNotif_() {
+        if (!accionesNotif.length) { contenedorAcciones.innerHTML = ''; return; }
+        contenedorAcciones.classList.toggle('deshabilitada', !switchNotif.checked);
+        contenedorAcciones.innerHTML = accionesNotif.map(function (a) {
+            const activo = detalleActual[a.clave] !== false;
+            return '<div class="fila-accion-notif">' +
+                '<span class="fila-accion-notif__titulo">' + escapar_(a.etiqueta) + '</span>' +
+                '<label class="interruptor">' +
+                    '<input type="checkbox" data-clave="' + a.clave + '"' + (activo ? ' checked' : '') + (!switchNotif.checked ? ' disabled' : '') + '>' +
+                    '<span class="interruptor__pista"></span>' +
+                '</label>' +
+            '</div>';
+        }).join('');
+        contenedorAcciones.querySelectorAll('input[type="checkbox"]').forEach(function (chk) {
+            chk.addEventListener('change', function () { guardarPreferencias_(null, chk.dataset.clave, chk.checked); });
+        });
+    }
+
+    switchNotif.checked = perfil.notificaciones_email !== false;
+    pintarAccionesNotif_();
+    pintarUltimaModificacion_();
+
+    async function guardarPreferencias_(nuevoGeneral, claveAccion, nuevoValorAccion) {
         switchNotif.disabled = true;
         avisoGuardado.classList.remove('activo');
         avisoErrorGuardar.classList.remove('activo');
-        const nuevoValor = switchNotif.checked;
-        const { error: errorGuardar } = await cliente.from('profiles').update({ notificaciones_email: nuevoValor }).eq('id', resultado.sesion.user.id);
+        const cuerpo = { notificaciones_email_actualizado_en: new Date().toISOString(), notificaciones_email_actualizado_por: resultado.sesion.user.id };
+        if (nuevoGeneral !== null) cuerpo.notificaciones_email = nuevoGeneral;
+        if (claveAccion) {
+            const nuevoDetalle = Object.assign({}, detalleActual);
+            nuevoDetalle[claveAccion] = nuevoValorAccion;
+            cuerpo.notificaciones_email_detalle = nuevoDetalle;
+        }
+        const { error: errorGuardar } = await cliente.from('profiles').update(cuerpo).eq('id', resultado.sesion.user.id);
         switchNotif.disabled = false;
         if (errorGuardar) {
-            switchNotif.checked = !nuevoValor;
+            if (nuevoGeneral !== null) switchNotif.checked = !nuevoGeneral;
             avisoErrorGuardar.textContent = 'No se ha podido guardar: ' + errorGuardar.message;
             avisoErrorGuardar.classList.add('activo');
+            pintarAccionesNotif_();
             return;
         }
+        if (claveAccion) detalleActual[claveAccion] = nuevoValorAccion;
+        perfil.notificaciones_email_actualizado_en = cuerpo.notificaciones_email_actualizado_en;
+        perfil.editor = { nombre: perfil.nombre, apellidos: perfil.apellidos };
+        pintarUltimaModificacion_();
+        pintarAccionesNotif_();
         avisoGuardado.classList.add('activo');
         setTimeout(function () { avisoGuardado.classList.remove('activo'); }, 2500);
-    });
+    }
+
+    switchNotif.addEventListener('change', function () { guardarPreferencias_(switchNotif.checked, null, null); });
 })();
 </script>
 </body>

@@ -28,6 +28,66 @@ function responder(cuerpo: unknown, status = 200) {
   });
 }
 
+// Aviso al correo general de la empresa con el alta de un cliente
+// nuevo (Fase 21, 1/12/2026 — antes esto no avisaba a nadie, solo
+// mandaba el correo de invitación de Supabase al propio cliente).
+// Reutiliza los MISMOS secretos que notificar-pedido (BREVO_API_KEY,
+// PEDIDOS_EMAIL_REMITENTE, PEDIDOS_EMAIL_DESTINO) y respeta la
+// configuración de notificaciones a nivel de empresa — nunca bloquea
+// el alta si el correo falla o está desactivado.
+function escapeHtml_(valor: unknown): string {
+  return String(valor ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+async function avisarAltaCliente_(
+  admin: ReturnType<typeof createClient>,
+  datos: { email: string; nombre: string; apellidos: string; empresa: string | null; telefono: string | null; crmId: string | null; comercialId: string }
+): Promise<void> {
+  try {
+    const BREVO_API_KEY = Deno.env.get('BREVO_API_KEY');
+    const EMAIL_REMITENTE = Deno.env.get('PEDIDOS_EMAIL_REMITENTE');
+    const EMAIL_DESTINO = Deno.env.get('PEDIDOS_EMAIL_DESTINO');
+    if (!BREVO_API_KEY || !EMAIL_REMITENTE || !EMAIL_DESTINO) return;
+
+    const { data: config } = await admin
+      .from('configuracion_notificaciones')
+      .select('notificaciones_email, notificaciones_email_detalle')
+      .eq('id', 1)
+      .maybeSingle();
+    const notifEmail = config?.notificaciones_email !== false;
+    const detalle = (config?.notificaciones_email_detalle || {}) as Record<string, boolean>;
+    if (!notifEmail || detalle.alta_cliente === false) return;
+
+    const { data: perfilComercial } = await admin.from('profiles').select('nombre, apellidos').eq('id', datos.comercialId).maybeSingle();
+    const nombreComercial = perfilComercial ? [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') : '—';
+
+    const html =
+      '<div style="background:#f1f5f9; padding:28px 12px; font-family:Arial,sans-serif;">' +
+      '<div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 2px 10px rgba(15,23,42,0.08);">' +
+      '<div style="padding:28px; color:#1e293b; font-size:15px; line-height:1.6;">' +
+      '<h2 style="margin:0 0 14px; font-size:19px;">Nuevo cliente dado de alta</h2>' +
+      '<p style="margin:0;"><strong>Nombre:</strong> ' + escapeHtml_(datos.nombre + ' ' + datos.apellidos) + '</p>' +
+      '<p style="margin:0;"><strong>Email:</strong> ' + escapeHtml_(datos.email) + '</p>' +
+      (datos.empresa ? '<p style="margin:0;"><strong>Empresa:</strong> ' + escapeHtml_(datos.empresa) + '</p>' : '') +
+      (datos.telefono ? '<p style="margin:0;"><strong>Teléfono:</strong> ' + escapeHtml_(datos.telefono) + '</p>' : '') +
+      (datos.crmId ? '<p style="margin:0;"><strong>ID CRM/Sage:</strong> ' + escapeHtml_(datos.crmId) + '</p>' : '') +
+      '<p style="margin:0;"><strong>Comercial asignado:</strong> ' + escapeHtml_(nombreComercial) + '</p>' +
+      '</div></div></div>';
+
+    await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'api-key': BREVO_API_KEY },
+      body: JSON.stringify({
+        sender: { name: 'Orencio Matas y Hnos — Área de Clientes', email: EMAIL_REMITENTE },
+        to: EMAIL_DESTINO.split(',').map((e) => e.trim()).filter(Boolean).map((email) => ({ email })),
+        subject: 'Nuevo cliente dado de alta — ' + datos.nombre + ' ' + datos.apellidos,
+        htmlContent: html,
+      }),
+    });
+  } catch (e) {
+    console.warn('No se ha podido avisar del alta del cliente:', e);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CABECERAS_CORS });
   if (req.method !== 'POST') return responder({ error: 'Método no permitido' }, 405);
@@ -144,6 +204,8 @@ Deno.serve(async (req) => {
       id: nuevoId,
     }, 500);
   }
+
+  await avisarAltaCliente_(admin, { email, nombre, apellidos, empresa, telefono, crmId, comercialId });
 
   return responder({ ok: true, id: nuevoId });
 });

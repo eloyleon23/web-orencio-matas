@@ -105,6 +105,38 @@ function construirEmailProfesional_(contenidoHtml: string, boton: { texto: strin
   );
 }
 
+// Preferencias finas de notificaciones (Fase 21) — ver el mismo bloque
+// en notificar-pedido/index.ts, duplicado aquí a propósito.
+type PerfilConPreferencias_ = {
+  notificaciones_email?: boolean | null;
+  notificaciones_email_detalle?: Record<string, boolean> | null;
+} | null | undefined;
+function permiteAviso_(perfil: PerfilConPreferencias_, accion: string): boolean {
+  if (!perfil) return false;
+  if (perfil.notificaciones_email === false) return false;
+  return (perfil.notificaciones_email_detalle || {})[accion] !== false;
+}
+type ConfigNotificaciones_ = {
+  notificaciones_email: boolean;
+  notificaciones_email_detalle: Record<string, boolean>;
+  notificaciones_clientes_habilitadas: boolean;
+};
+const CONFIG_NOTIFICACIONES_POR_DEFECTO_: ConfigNotificaciones_ = {
+  notificaciones_email: true, notificaciones_email_detalle: {}, notificaciones_clientes_habilitadas: true,
+};
+async function obtenerConfigNotificaciones_(admin: ReturnType<typeof createClient>): Promise<ConfigNotificaciones_> {
+  const { data } = await admin
+    .from('configuracion_notificaciones')
+    .select('notificaciones_email, notificaciones_email_detalle, notificaciones_clientes_habilitadas')
+    .eq('id', 1)
+    .maybeSingle();
+  return (data as ConfigNotificaciones_) || CONFIG_NOTIFICACIONES_POR_DEFECTO_;
+}
+function permiteAvisoEmpresa_(config: ConfigNotificaciones_, accion: string): boolean {
+  if (config.notificaciones_email === false) return false;
+  return (config.notificaciones_email_detalle || {})[accion] !== false;
+}
+
 const TIPOS_VALIDOS = [
   'en_revision', 'confirmada', 'rechazada',
   'en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada', 'solicitud_factura',
@@ -191,7 +223,7 @@ Deno.serve(async (req) => {
   // chequeo de rol de arriba ya decide si puede avisar o no.
   let consultaPropuesta = admin
     .from('propuestas_pedido')
-    .select('id, cliente_id, estado, transportista, numero_seguimiento, albaran, factura, clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email))')
+    .select('id, cliente_id, estado, transportista, numero_seguimiento, albaran, factura, clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email, notificaciones_email_detalle))')
     .eq('id', propuestaId);
   if (esCliente) consultaPropuesta = consultaPropuesta.eq('cliente_id', llamanteId);
   const { data: propuesta, error: errorPropuesta } = await consultaPropuesta.maybeSingle();
@@ -212,8 +244,12 @@ Deno.serve(async (req) => {
   const remitente = { name: 'Orencio Matas y Hnos — Área de Clientes', email: EMAIL_REMITENTE };
   const botonCliente = AREA_CLIENTES_URL ? { texto: 'Ir a mi pedido', url: AREA_CLIENTES_URL + '/mis-pedidos.html' } : null;
   const botonInterno = AREA_CLIENTES_URL ? { texto: 'Ver pedidos', url: AREA_CLIENTES_URL + '/gestion/pedidos.html' } : null;
+  const configNotif = await obtenerConfigNotificaciones_(admin);
 
   if (tipo === 'solicitud_factura') {
+    if (!permiteAvisoEmpresa_(configNotif, 'solicitud_factura')) {
+      return responder({ success: true, resultado: { ok: false, detalle: 'El aviso de "solicitud de factura" al correo general está desactivado en Configuración' } });
+    }
     if (!EMAIL_DESTINO) return responder({ error: 'PEDIDOS_EMAIL_DESTINO no configurado — no hay a quién avisar' }, 500);
     const html = construirEmailProfesional_(
       '<h2 style="margin:0 0 8px; font-size:19px;">Solicitud de copia de factura</h2>' +
@@ -232,14 +268,15 @@ Deno.serve(async (req) => {
   // sigue con el pedido en la fase siguiente (no al cliente).
   if (tipo === 'en_preparacion' || tipo === 'lista_para_enviar') {
     const rolesDestino = tipo === 'en_preparacion' ? ['almacen', 'administrador'] : ['oficina', 'administrador'];
+    const claveAviso = 'estado_' + tipo;
     const { data: destinatariosInternos } = await admin
       .from('profiles')
-      .select('email, nombre')
+      .select('email, nombre, notificaciones_email, notificaciones_email_detalle')
       .in('rol', rolesDestino)
       .eq('activo', true)
-      .eq('notificaciones_email', true)
       .not('email', 'is', null);
     const destinatarios = (destinatariosInternos || [])
+      .filter((u) => permiteAviso_(u, claveAviso))
       .map((u) => ({ email: (u.email || '').trim(), name: u.nombre || undefined }))
       .filter((d) => d.email);
     if (!destinatarios.length) {
@@ -301,7 +338,7 @@ Deno.serve(async (req) => {
   const { asunto, html: contenido } = CONTENIDO_POR_TIPO[tipo];
 
   const html = construirEmailProfesional_(contenido, botonCliente);
-  const clienteQuiereAvisos = profileAnidado?.notificaciones_email !== false;
+  const clienteQuiereAvisos = configNotif.notificaciones_clientes_habilitadas !== false && permiteAviso_(profileAnidado, 'estado_' + tipo);
   const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (clienteQuiereAvisos ? emailCliente : '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
   if (!destinoCliente) {
     return responder({
@@ -309,7 +346,7 @@ Deno.serve(async (req) => {
       resultado: {
         ok: false,
         detalle: ACTIVAR_CLIENTES_REALES
-          ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado las notificaciones por correo')
+          ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado este aviso, o está desactivado para todos los clientes en Configuración')
           : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
       },
     });
