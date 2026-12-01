@@ -7,52 +7,82 @@
 // clienteNombre/clienteEmpresa/clienteDireccion/albaran/bultos ya
 // calculados), no la fila cruda de Supabase.
 //
-// Dos formatos, pensados para no atarse a un único tamaño de caja ni
-// a una única impresora:
-//  - "a4": varias etiquetas pequeñas por hoja DIN A4 (para imprimir en
-//    cualquier impresora normal y recortar).
-//  - "individual": una etiqueta por página, del tamaño exacto pedido
-//    (pensado para una futura impresora de etiquetas dedicada).
-// En ambos casos el tamaño de cada etiqueta (ancho/alto en mm) lo
-// decide quien imprime, vía "opciones".
+// "opciones" (a petición de Eloy, 1/12/2026 — sustituye al antiguo
+// ancho/alto en mm, que con un tamaño de página "individual" hecho a
+// medida desbordaba el texto por el borde en algunos jsPDF):
+//  - tamanoPapel: 'a4' | 'a5' | 'a6' | 'a7' — tamaño DE LA HOJA. jsPDF
+//    conoce estos formatos de nombre, así que combinados con
+//    "orientation" nunca dan el problema de desbordamiento que daba
+//    el formato [ancho, alto] a medida.
+//  - orientacion: 'vertical' | 'horizontal'.
+//  - disposicion: 'agrupadas' (varias etiquetas de tamaño fijo
+//    ETIQUETA_AGRUPADA_*, tantas como quepan por hoja — igual que el
+//    antiguo formato "a4") | 'individual' (una sola etiqueta grande
+//    por página, ocupando casi toda la hoja).
+//  - destacarNombreDireccion / tamanoDestacado: igual que antes, pero
+//    con tres niveles de tamaño en vez de uno solo.
+
+const TAMANOS_PAPEL_VALIDOS_ = ['a4', 'a5', 'a6', 'a7'];
+const MARGEN_HOJA_ETIQUETAS_ = 8;
+const SEPARACION_ETIQUETAS_ = 3;
+// Tamaño fijo de cada etiqueta cuando van "agrupadas en la misma
+// hoja" — mismo tamaño de etiqueta de envío estándar que se usaba
+// antes por defecto (90×50 mm), tantas como quepan en la hoja elegida.
+const ETIQUETA_AGRUPADA_ANCHO_MM_ = 90;
+const ETIQUETA_AGRUPADA_ALTO_MM_ = 50;
+
+// Tres niveles de "Destacar nombre y dirección" — candidatos de mayor
+// a menor tamaño de letra (pt); elegirTamanoQueQuepa_ se queda con el
+// mayor que quepa de verdad en el hueco disponible de cada etiqueta.
+const CANDIDATOS_DESTACADO_ = {
+    grande: { nombre: [15, 13, 11, 9], direccion: [11, 10, 9, 8, 7.5] },
+    muy_grande: { nombre: [20, 17, 15, 13, 11, 9], direccion: [14, 12, 10, 9, 8, 7.5] },
+    extra_grande: { nombre: [28, 24, 20, 17, 15, 13, 11, 9], direccion: [18, 15, 13, 11, 10, 9, 8, 7.5] },
+};
 
 window.generarEtiquetasPedidoPdf_ = async function (pedido, numEtiquetas, opciones) {
     opciones = opciones || {};
-    const formato = opciones.formato === 'individual' ? 'individual' : 'a4';
-    const anchoMm = Number(opciones.anchoMm) || 90;
-    const altoMm = Number(opciones.altoMm) || 50;
+    const tamanoPapel = TAMANOS_PAPEL_VALIDOS_.includes(opciones.tamanoPapel) ? opciones.tamanoPapel : 'a4';
+    const horizontal = opciones.orientacion === 'horizontal';
+    const unaPorPagina = opciones.disposicion === 'individual';
     const destacarNombreDireccion = !!opciones.destacarNombreDireccion;
+    const nivelDestacado = CANDIDATOS_DESTACADO_[opciones.tamanoDestacado] ? opciones.tamanoDestacado : 'grande';
 
     const { jsPDF } = window.jspdf;
     const logo = await obtenerLogoEtiqueta_();
-    let doc;
+    const orientacionJsPdf = horizontal ? 'landscape' : 'portrait';
+    const doc = new jsPDF({ unit: 'mm', format: tamanoPapel, orientation: orientacionJsPdf });
+    const anchoHoja = doc.internal.pageSize.getWidth();
+    const altoHoja = doc.internal.pageSize.getHeight();
 
-    if (formato === 'individual') {
-        doc = new jsPDF({ unit: 'mm', format: [anchoMm, altoMm] });
+    if (unaPorPagina) {
+        const anchoEtiqueta = anchoHoja - MARGEN_HOJA_ETIQUETAS_ * 2;
+        const altoEtiqueta = altoHoja - MARGEN_HOJA_ETIQUETAS_ * 2;
         for (let i = 0; i < numEtiquetas; i++) {
-            if (i > 0) doc.addPage([anchoMm, altoMm]);
-            dibujarEtiquetaPedido_(doc, pedido, logo, 0, 0, anchoMm, altoMm, i + 1, numEtiquetas, destacarNombreDireccion);
+            if (i > 0) doc.addPage(tamanoPapel, orientacionJsPdf);
+            dibujarEtiquetaPedido_(
+                doc, pedido, logo, MARGEN_HOJA_ETIQUETAS_, MARGEN_HOJA_ETIQUETAS_, anchoEtiqueta, altoEtiqueta,
+                i + 1, numEtiquetas, destacarNombreDireccion, nivelDestacado
+            );
         }
         return doc;
     }
 
-    doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const margenHoja = 8;
-    const separacion = 3;
-    const anchoHoja = doc.internal.pageSize.getWidth();
-    const altoHoja = doc.internal.pageSize.getHeight();
-    const columnas = Math.max(1, Math.floor((anchoHoja - margenHoja * 2 + separacion) / (anchoMm + separacion)));
-    const filas = Math.max(1, Math.floor((altoHoja - margenHoja * 2 + separacion) / (altoMm + separacion)));
+    const columnas = Math.max(1, Math.floor((anchoHoja - MARGEN_HOJA_ETIQUETAS_ * 2 + SEPARACION_ETIQUETAS_) / (ETIQUETA_AGRUPADA_ANCHO_MM_ + SEPARACION_ETIQUETAS_)));
+    const filas = Math.max(1, Math.floor((altoHoja - MARGEN_HOJA_ETIQUETAS_ * 2 + SEPARACION_ETIQUETAS_) / (ETIQUETA_AGRUPADA_ALTO_MM_ + SEPARACION_ETIQUETAS_)));
     const porHoja = columnas * filas;
 
     for (let i = 0; i < numEtiquetas; i++) {
         const posEnHoja = i % porHoja;
-        if (i > 0 && posEnHoja === 0) doc.addPage();
+        if (i > 0 && posEnHoja === 0) doc.addPage(tamanoPapel, orientacionJsPdf);
         const col = posEnHoja % columnas;
         const fila = Math.floor(posEnHoja / columnas);
-        const x = margenHoja + col * (anchoMm + separacion);
-        const y = margenHoja + fila * (altoMm + separacion);
-        dibujarEtiquetaPedido_(doc, pedido, logo, x, y, anchoMm, altoMm, i + 1, numEtiquetas, destacarNombreDireccion);
+        const x = MARGEN_HOJA_ETIQUETAS_ + col * (ETIQUETA_AGRUPADA_ANCHO_MM_ + SEPARACION_ETIQUETAS_);
+        const y = MARGEN_HOJA_ETIQUETAS_ + fila * (ETIQUETA_AGRUPADA_ALTO_MM_ + SEPARACION_ETIQUETAS_);
+        dibujarEtiquetaPedido_(
+            doc, pedido, logo, x, y, ETIQUETA_AGRUPADA_ANCHO_MM_, ETIQUETA_AGRUPADA_ALTO_MM_,
+            i + 1, numEtiquetas, destacarNombreDireccion, nivelDestacado
+        );
     }
     return doc;
 };
@@ -108,12 +138,13 @@ function elegirTamanoQueQuepa_(doc, texto, anchoUtil, candidatos, alturaMaxima) 
 
 // Dibuja una sola etiqueta compacta en la posición (x, y) — genérica
 // para cualquier tamaño de caja: solo lo imprescindible para el
-// reparto (pedido, albarán, cliente, dirección, fecha prevista de
-// envío si está informada, y qué bulto es). "destacarNombreDireccion"
-// (a petición de Eloy, 30/11/2026) agranda el nombre del cliente y la
+// reparto (pedido, albarán, cliente, dirección, y al pie, en la misma
+// línea, "Bulto X de N" a la izquierda y la fecha prevista de envío
+// (si está informada) a la derecha). "destacarNombreDireccion" (a
+// petición de Eloy, 30/11/2026) agranda el nombre del cliente y la
 // dirección, que es lo que más debe reconocerse de un vistazo durante
-// la carga/reparto.
-function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, total, destacarNombreDireccion) {
+// la carga/reparto; "nivelDestacado" decide cuánto.
+function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, total, destacarNombreDireccion, nivelDestacado) {
     doc.setDrawColor(190, 190, 190);
     doc.rect(x, y, ancho, alto);
 
@@ -146,20 +177,19 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
     }
     cursorY += 1;
 
-    // "Bulto X de N" y "Env. previsto" se anclan al borde inferior
-    // (más abajo); lo que queda entre el cursor actual y ese bloque
-    // reservado es el hueco real disponible para nombre + dirección.
+    // "Bulto X de N" (y "Env. previsto" en la misma línea, a la
+    // derecha) se ancla al borde inferior; lo que queda entre el
+    // cursor actual y ese pie es el hueco real disponible para
+    // nombre + dirección.
     const fuenteBulto = Math.min(13, alto * 0.22);
     const yBulto = y + alto - margenInterior;
-    const alturaReservaInferior = fuenteBulto * 0.42 + (pedido.fecha_estimada_entrega ? 7.5 * 0.42 + 1.5 : 0) + 1.5;
-    const alturaDisponible = Math.max(6, (yBulto - alturaReservaInferior) - cursorY);
+    const alturaDisponible = Math.max(6, (yBulto - (fuenteBulto * 0.42 + 1.5)) - cursorY);
+    const candidatos = CANDIDATOS_DESTACADO_[nivelDestacado] || CANDIDATOS_DESTACADO_.grande;
 
-    // Línea en blanco ("—") para que splitTextToSize no cuente una
-    // línea de más al medir un texto vacío.
     const textoNombre = pedido.clienteNombre + (pedido.clienteEmpresa ? ' — ' + pedido.clienteEmpresa : '');
     const nombre = elegirTamanoQueQuepa_(
         doc, textoNombre, anchoUtil,
-        destacarNombreDireccion ? [15, 13, 11, 9] : [9],
+        destacarNombreDireccion ? candidatos.nombre : [9],
         alturaDisponible * (pedido.clienteDireccion ? 0.62 : 1)
     );
     doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
@@ -170,7 +200,7 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
     if (pedido.clienteDireccion) {
         const direccion = elegirTamanoQueQuepa_(
             doc, pedido.clienteDireccion, anchoUtil,
-            destacarNombreDireccion ? [11, 10, 9, 8, 7.5] : [7.5],
+            destacarNombreDireccion ? candidatos.direccion : [7.5],
             Math.max(3.5, alturaDisponible - (nombre.altura + 1.5))
         );
         doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
@@ -178,13 +208,13 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
         doc.text(direccion.lineas, x + margenInterior, cursorY);
     }
 
-    if (pedido.fecha_estimada_entrega) {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.text('Env. previsto: ' + formatearFechaEtiqueta_(pedido.fecha_estimada_entrega), x + margenInterior, yBulto - fuenteBulto * 0.42 - 1.5);
-    }
-
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(fuenteBulto);
     doc.text('Bulto ' + indice + ' de ' + total, x + margenInterior, yBulto);
+
+    if (pedido.fecha_estimada_entrega) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.text('Env. previsto: ' + formatearFechaEtiqueta_(pedido.fecha_estimada_entrega), x + ancho - margenInterior, yBulto, { align: 'right' });
+    }
 }

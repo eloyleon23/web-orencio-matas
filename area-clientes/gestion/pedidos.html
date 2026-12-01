@@ -249,9 +249,12 @@
     .etiqueta-preview__nombre--destacado { font-weight: 700; font-size: 1.05rem; }
     .etiqueta-preview__direccion { font-size: 0.6rem; color: var(--dark); margin-top: 1px; line-height: 1.25; word-break: break-word; }
     .etiqueta-preview__direccion--destacado { font-weight: 700; font-size: 0.8rem; }
-    .etiqueta-preview__pie { margin-top: auto; padding-top: 4px; }
-    .etiqueta-preview__envio { font-size: 0.58rem; color: var(--muted); }
-    .etiqueta-preview__bulto { font-weight: 800; font-size: 0.82rem; }
+    .etiqueta-preview__pie {
+        margin-top: auto; padding-top: 4px; display: flex; justify-content: space-between;
+        align-items: baseline; gap: 6px;
+    }
+    .etiqueta-preview__envio { font-size: 0.58rem; color: var(--muted); white-space: nowrap; }
+    .etiqueta-preview__bulto { font-weight: 800; font-size: 0.82rem; white-space: nowrap; }
 
     /* ── Diagrama de estados del pedido — a petición de Eloy
        (30/11/2026): icono + texto en escritorio, con los estados ya
@@ -1393,18 +1396,31 @@
     overlayEtiquetas.addEventListener('click', function (ev) { if (ev.target === overlayEtiquetas) cerrarModalEtiquetas_(); });
     function cerrarModalEtiquetas_() { overlayEtiquetas.classList.remove('activo'); }
 
+    // Mismos tamaños DIN que maneja etiquetas-pedido-pdf.js (en
+    // vertical: [ancho, alto] en mm), solo para calcular la relación
+    // de aspecto de la vista previa.
+    const TAMANOS_PAPEL_MM_ = { a4: [210, 297], a5: [148, 210], a6: [105, 148], a7: [74, 105] };
+    // Tamaño fijo de cada etiqueta cuando van "agrupadas en la misma
+    // hoja" (igual que ETIQUETA_AGRUPADA_ANCHO_MM_/ALTO_MM_ en
+    // etiquetas-pedido-pdf.js).
+    const ETIQUETA_AGRUPADA_RATIO_ = [90, 50];
+
     // Vista previa aproximada de la etiqueta (no es el PDF real, pero
     // sigue el mismo contenido y orden que dibujarEtiquetaPedido_ en
-    // etiquetas-pedido-pdf.js) — se repinta al cambiar el tamaño o
-    // "Destacar nombre y dirección", para ver el efecto antes de
-    // generar el PDF.
+    // etiquetas-pedido-pdf.js) — se repinta al cambiar cualquier
+    // opción, para ver el efecto antes de generar el PDF.
     function pintarVistaPreviaEtiqueta_(p) {
         const contenedor = document.getElementById('vistaPreviaEtiqueta');
         if (!contenedor) return;
-        const anchoMm = parseInt(document.getElementById('inputAnchoEtiqueta').value, 10) || 90;
-        const altoMm = parseInt(document.getElementById('inputAltoEtiqueta').value, 10) || 50;
+        const tamanoPapel = document.getElementById('selectTamanoPapelEtiqueta').value;
+        const horizontal = document.getElementById('selectOrientacionEtiqueta').value === 'horizontal';
+        const unaPorPagina = document.getElementById('selectDisposicionEtiqueta').value === 'individual';
         const destacar = document.getElementById('checkDestacarNombreDireccion').checked;
-        contenedor.style.aspectRatio = anchoMm + ' / ' + altoMm;
+
+        let ratio = unaPorPagina ? (TAMANOS_PAPEL_MM_[tamanoPapel] || TAMANOS_PAPEL_MM_.a4) : ETIQUETA_AGRUPADA_RATIO_;
+        const anchoRatio = (unaPorPagina && horizontal) ? ratio[1] : ratio[0];
+        const altoRatio = (unaPorPagina && horizontal) ? ratio[0] : ratio[1];
+        contenedor.style.aspectRatio = anchoRatio + ' / ' + altoRatio;
         contenedor.innerHTML =
             '<div class="etiqueta-preview__marca"><img src="../assets/logo-orencio.png" alt="">Orencio Matas y Hnos, S.L.</div>' +
             '<hr class="etiqueta-preview__separador">' +
@@ -1416,10 +1432,10 @@
                 ? '<div class="etiqueta-preview__direccion' + (destacar ? ' etiqueta-preview__direccion--destacado' : '') + '">' + escapar_(p.clienteDireccion) + '</div>'
                 : '') +
             '<div class="etiqueta-preview__pie">' +
+                '<div class="etiqueta-preview__bulto">Bulto 1 de ' + ((p.bultos && p.bultos > 0) ? p.bultos : 1) + '</div>' +
                 (p.fecha_estimada_entrega
                     ? '<div class="etiqueta-preview__envio">Env. previsto: ' + formatearSoloFecha_(p.fecha_estimada_entrega) + '</div>'
                     : '') +
-                '<div class="etiqueta-preview__bulto">Bulto 1 de ' + ((p.bultos && p.bultos > 0) ? p.bultos : 1) + '</div>' +
             '</div>';
     }
 
@@ -1437,26 +1453,42 @@
                 '<input type="number" id="inputNumEtiquetas" min="1" step="1" value="' + valorInicial + '">' +
             '</div>' +
             '<div class="modal-etiquetas__campo">' +
-                '<label for="selectFormatoEtiqueta">Formato</label>' +
-                '<select id="selectFormatoEtiqueta">' +
-                    '<option value="a4">Hoja DIN A4 (varias etiquetas por hoja)</option>' +
-                    '<option value="individual">Etiqueta individual (impresora de etiquetas)</option>' +
+                '<label for="selectTamanoPapelEtiqueta">Tamaño de papel</label>' +
+                '<select id="selectTamanoPapelEtiqueta">' +
+                    '<option value="a4">DIN A4</option>' +
+                    '<option value="a5">DIN A5</option>' +
+                    '<option value="a6">DIN A6</option>' +
+                    '<option value="a7">DIN A7</option>' +
                 '</select>' +
             '</div>' +
             '<div class="modal-etiquetas__fila">' +
                 '<div class="modal-etiquetas__campo">' +
-                    '<label for="inputAnchoEtiqueta">Ancho de etiqueta (mm)</label>' +
-                    '<input type="number" id="inputAnchoEtiqueta" min="20" step="1" value="90">' +
+                    '<label for="selectOrientacionEtiqueta">Orientación</label>' +
+                    '<select id="selectOrientacionEtiqueta">' +
+                        '<option value="vertical">Vertical</option>' +
+                        '<option value="horizontal">Horizontal</option>' +
+                    '</select>' +
                 '</div>' +
                 '<div class="modal-etiquetas__campo">' +
-                    '<label for="inputAltoEtiqueta">Alto de etiqueta (mm)</label>' +
-                    '<input type="number" id="inputAltoEtiqueta" min="20" step="1" value="50">' +
+                    '<label for="selectDisposicionEtiqueta">Disposición</label>' +
+                    '<select id="selectDisposicionEtiqueta">' +
+                        '<option value="agrupadas">Agrupadas en la misma hoja</option>' +
+                        '<option value="individual">Una etiqueta por página</option>' +
+                    '</select>' +
                 '</div>' +
             '</div>' +
             '<label class="modal-etiquetas__check">' +
-                '<input type="checkbox" id="checkDestacarNombreDireccion">' +
+                '<input type="checkbox" id="checkDestacarNombreDireccion" checked>' +
                 'Destacar nombre y dirección (letra más grande — lo que más debe verse)' +
             '</label>' +
+            '<div class="modal-etiquetas__campo" id="campoTamanoDestacado">' +
+                '<label for="selectTamanoDestacado">Tamaño de letra del nombre y la dirección</label>' +
+                '<select id="selectTamanoDestacado">' +
+                    '<option value="grande">Grande</option>' +
+                    '<option value="muy_grande">Más grande</option>' +
+                    '<option value="extra_grande">Muy grande</option>' +
+                '</select>' +
+            '</div>' +
             '<div class="aviso aviso--error" id="etiquetasAvisoError"></div>' +
             '<div class="modal-etiquetas__acciones">' +
                 '<button type="button" class="boton-secundario" id="botonCancelarEtiquetas">Cancelar</button>' +
@@ -1465,10 +1497,19 @@
 
         document.getElementById('botonCerrarEtiquetasX').addEventListener('click', cerrarModalEtiquetas_);
         document.getElementById('botonCancelarEtiquetas').addEventListener('click', cerrarModalEtiquetas_);
-        ['inputAnchoEtiqueta', 'inputAltoEtiqueta'].forEach(function (id) {
-            document.getElementById(id).addEventListener('input', function () { pintarVistaPreviaEtiqueta_(p); });
+
+        const checkDestacar = document.getElementById('checkDestacarNombreDireccion');
+        const selectTamanoDestacado = document.getElementById('selectTamanoDestacado');
+        function actualizarDisponibilidadTamanoDestacado_() { selectTamanoDestacado.disabled = !checkDestacar.checked; }
+        actualizarDisponibilidadTamanoDestacado_();
+
+        ['selectTamanoPapelEtiqueta', 'selectOrientacionEtiqueta', 'selectDisposicionEtiqueta', 'selectTamanoDestacado'].forEach(function (id) {
+            document.getElementById(id).addEventListener('change', function () { pintarVistaPreviaEtiqueta_(p); });
         });
-        document.getElementById('checkDestacarNombreDireccion').addEventListener('change', function () { pintarVistaPreviaEtiqueta_(p); });
+        checkDestacar.addEventListener('change', function () {
+            actualizarDisponibilidadTamanoDestacado_();
+            pintarVistaPreviaEtiqueta_(p);
+        });
         pintarVistaPreviaEtiqueta_(p);
         document.getElementById('botonGenerarEtiquetas').addEventListener('click', async function () {
             const boton = this;
@@ -1480,14 +1521,14 @@
                 avisoEtiquetasError.classList.add('activo');
                 return;
             }
-            const anchoMm = parseInt(document.getElementById('inputAnchoEtiqueta').value, 10) || 90;
-            const altoMm = parseInt(document.getElementById('inputAltoEtiqueta').value, 10) || 50;
-            const formato = document.getElementById('selectFormatoEtiqueta').value;
-            const destacarNombreDireccion = document.getElementById('checkDestacarNombreDireccion').checked;
             boton.disabled = true;
             try {
                 const doc = await window.generarEtiquetasPedidoPdf_(p, numEtiquetas, {
-                    formato: formato, anchoMm: anchoMm, altoMm: altoMm, destacarNombreDireccion: destacarNombreDireccion,
+                    tamanoPapel: document.getElementById('selectTamanoPapelEtiqueta').value,
+                    orientacion: document.getElementById('selectOrientacionEtiqueta').value,
+                    disposicion: document.getElementById('selectDisposicionEtiqueta').value,
+                    destacarNombreDireccion: checkDestacar.checked,
+                    tamanoDestacado: selectTamanoDestacado.value,
                 });
                 doc.save('etiquetas-pedido-' + p.id.slice(0, 8) + '.pdf');
                 cerrarModalEtiquetas_();
