@@ -47,33 +47,27 @@ pasa con los de demo en `area-clientes/assets/supabase-client.js`.
       fallado por faltarle el permiso de lectura de Edge Functions al
       primer token, ya corregido).
 
-## Pendiente antes de pasar a producción (añadido 30/11/2026, tras los Bloques 1-8 de endurecimiento)
+## Ronda del 30/11–1/12/2026 (Bloques 1-8 de endurecimiento + ayuda + diagrama de estados) — ✅ en producción
 
-Desde el volcado del 28/11/2026, en demo (`ptuwaqfrphmsmaadedta`, ya
-verificado y en uso real) se han aplicado 5 migraciones más que este
-proyecto de producción todavía no tiene, más 4 Edge Functions
-modificadas. Nada de esto se ha tocado aún aquí — lo hace Eloy cuando
-decida pasar esta ronda de cambios a producción, tras su propia batida
-de validaciones en demo.
+Desde el volcado del 28/11/2026 se habían acumulado en demo
+(`ptuwaqfrphmsmaadedta`) 5 migraciones más, 4 Edge Functions
+modificadas y toda la ronda de cambios de esta conversación (ayuda
+guiada, protección de cambios sin guardar en el flujo de estados,
+multi-select de estados, calendario con modal e iconos por estado,
+diagrama de estados del pedido, vista previa de etiquetas…). Tras la
+validación de Eloy en demo, pasado a producción el 1/12/2026:
 
-- [ ] **SQL pendiente** — pegar en el SQL Editor de este proyecto,
-      en este orden exacto (cada uno es idempotente, igual que los ya
-      aplicados):
-      1. `area_clientes_schema_fase14_notas_internas.sql`
-      2. `area_clientes_schema_fase15_multiusuario_cliente.sql`
-      3. `area_clientes_schema_fase16_personalizacion_comercial.sql`
-      4. `area_clientes_schema_fase17_chat_ampliado.sql`
-      5. `area_clientes_schema_fase18_seguridad_accesos.sql`
-- [ ] **Re-desplegar las Edge Functions** — lanzar de nuevo (a mano,
-      igual que la primera vez) el workflow "Desplegar Edge Functions
-      de Supabase (Área de Clientes) — PRODUCCIÓN": despliega TODAS las
-      funciones desde `feature/area-clientes`, así que basta con
-      relanzarlo entero (no hace falta ir función por función). Hay 4
-      con cambios desde el 28/11: `anadir-usuario-cliente`,
-      `editar-cliente`, `notificar-cambio-estado`, `simular-acceso`.
-- [ ] **Frontend a IONOS** — una vez lo anterior esté hecho y
-      verificado, seguir el checklist de la sección siguiente
-      ("Preparar release…" + "Desplegar release…").
+- [x] **SQL** — las 5 migraciones pendientes, aplicadas por Eloy a
+      mano en el SQL Editor de este proyecto (fase14 a fase18).
+- [x] **Edge Functions re-desplegadas** — workflow "Desplegar Edge
+      Functions de Supabase (Área de Clientes) — PRODUCCIÓN" relanzado
+      el 1/12/2026 desde `feature/area-clientes`, `conclusion: success`.
+- [x] **Frontend a IONOS** — "Preparar release del Área de Clientes
+      para IONOS" + "Desplegar release del Área de Clientes en IONOS
+      (SFTP)", ambos `conclusion: success` el 1/12/2026. Verificado
+      `https://clientes.orenciomatas.es/` (login visible, sin errores
+      de consola, `assets/entorno.js` apuntando al proyecto de
+      producción).
 
 No hace falta ningún secreto ni token nuevo para esto — los de este
 proyecto (SQL, Edge Functions, SFTP) ya están puestos desde el primer
