@@ -186,16 +186,23 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
     const alturaDisponible = Math.max(6, (yBulto - (fuenteBulto * 0.42 + 1.5)) - cursorY);
     const candidatos = CANDIDATOS_DESTACADO_[nivelDestacado] || CANDIDATOS_DESTACADO_.grande;
 
+    // doc.text(y) es la línea BASE del texto, no el borde superior del
+    // bloque: a tamaños de letra grandes el ascendente de la primera
+    // línea sube bastante por encima de esa "y" — si se dibuja justo
+    // en cursorY (pensado como borde superior), se monta con la línea
+    // de arriba ("Albarán ..."). Se reserva ese hueco explícitamente
+    // antes de cada bloque, proporcional al tamaño elegido.
     const textoNombre = pedido.clienteNombre + (pedido.clienteEmpresa ? ' — ' + pedido.clienteEmpresa : '');
     const nombre = elegirTamanoQueQuepa_(
         doc, textoNombre, anchoUtil,
         destacarNombreDireccion ? candidatos.nombre : [9],
         alturaDisponible * (pedido.clienteDireccion ? 0.62 : 1)
     );
+    const alturaLineaNombre = nombre.fontSize * 0.42;
     doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
     doc.setFontSize(nombre.fontSize);
-    doc.text(nombre.lineas, x + margenInterior, cursorY);
-    cursorY += nombre.altura + 1.5;
+    doc.text(nombre.lineas, x + margenInterior, cursorY + alturaLineaNombre * 0.75);
+    cursorY += nombre.altura + alturaLineaNombre * 0.25 + 1.5;
 
     if (pedido.clienteDireccion) {
         const direccion = elegirTamanoQueQuepa_(
@@ -203,9 +210,10 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
             destacarNombreDireccion ? candidatos.direccion : [7.5],
             Math.max(3.5, alturaDisponible - (nombre.altura + 1.5))
         );
+        const alturaLineaDireccion = direccion.fontSize * 0.42;
         doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
         doc.setFontSize(direccion.fontSize);
-        doc.text(direccion.lineas, x + margenInterior, cursorY);
+        doc.text(direccion.lineas, x + margenInterior, cursorY + alturaLineaDireccion * 0.75);
     }
 
     doc.setFont('helvetica', 'bold');
