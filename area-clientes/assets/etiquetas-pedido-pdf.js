@@ -88,6 +88,24 @@ async function obtenerLogoEtiqueta_() {
     }
 }
 
+// Prueba cada tamaño de letra de mayor a menor y se queda con el
+// primero que quepa en "alturaMaxima" (en mm, aprox. fontSize*0.42 por
+// línea) — si ninguno cabe, usa el más pequeño de la lista igualmente
+// (nunca deja de imprimir el texto). Evita que "Destacar nombre y
+// dirección" desborde etiquetas pequeñas o nombres largos que
+// envuelven a varias líneas.
+function elegirTamanoQueQuepa_(doc, texto, anchoUtil, candidatos, alturaMaxima) {
+    let elegido = null;
+    for (let i = 0; i < candidatos.length; i++) {
+        doc.setFontSize(candidatos[i]);
+        const lineas = doc.splitTextToSize(texto, anchoUtil);
+        const altura = lineas.length * (candidatos[i] * 0.42);
+        elegido = { fontSize: candidatos[i], lineas: lineas, altura: altura };
+        if (altura <= alturaMaxima) break;
+    }
+    return elegido;
+}
+
 // Dibuja una sola etiqueta compacta en la posición (x, y) — genérica
 // para cualquier tamaño de caja: solo lo imprescindible para el
 // reparto (pedido, albarán, cliente, dirección, fecha prevista de
@@ -128,33 +146,37 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
     }
     cursorY += 1;
 
-    const fuenteNombre = destacarNombreDireccion ? 15 : 9;
-    const fuenteDireccion = destacarNombreDireccion ? 11 : 7.5;
-
-    doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
-    doc.setFontSize(fuenteNombre);
-    const nombreCliente = doc.splitTextToSize(
-        pedido.clienteNombre + (pedido.clienteEmpresa ? ' — ' + pedido.clienteEmpresa : ''),
-        anchoUtil
-    );
-    doc.text(nombreCliente, x + margenInterior, cursorY);
-    cursorY += nombreCliente.length * (fuenteNombre * 0.42) + 1.5;
-
-    if (pedido.clienteDireccion) {
-        doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
-        doc.setFontSize(fuenteDireccion);
-        const direccionLineas = doc.splitTextToSize(pedido.clienteDireccion, anchoUtil);
-        doc.text(direccionLineas, x + margenInterior, cursorY);
-        cursorY += direccionLineas.length * (fuenteDireccion * 0.42) + 1.5;
-    }
-
-    // "Bulto X de N" bien grande, pegado abajo, para identificar cada
-    // caja de un vistazo durante la carga/reparto. Se ancla desde el
-    // borde inferior (no desde el cursor que viene bajando con el
-    // nombre/dirección) para que nunca se monte con "Env. previsto",
-    // que va justo encima suyo, también anclada desde abajo.
+    // "Bulto X de N" y "Env. previsto" se anclan al borde inferior
+    // (más abajo); lo que queda entre el cursor actual y ese bloque
+    // reservado es el hueco real disponible para nombre + dirección.
     const fuenteBulto = Math.min(13, alto * 0.22);
     const yBulto = y + alto - margenInterior;
+    const alturaReservaInferior = fuenteBulto * 0.42 + (pedido.fecha_estimada_entrega ? 7.5 * 0.42 + 1.5 : 0) + 1.5;
+    const alturaDisponible = Math.max(6, (yBulto - alturaReservaInferior) - cursorY);
+
+    // Línea en blanco ("—") para que splitTextToSize no cuente una
+    // línea de más al medir un texto vacío.
+    const textoNombre = pedido.clienteNombre + (pedido.clienteEmpresa ? ' — ' + pedido.clienteEmpresa : '');
+    const nombre = elegirTamanoQueQuepa_(
+        doc, textoNombre, anchoUtil,
+        destacarNombreDireccion ? [15, 13, 11, 9] : [9],
+        alturaDisponible * (pedido.clienteDireccion ? 0.62 : 1)
+    );
+    doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
+    doc.setFontSize(nombre.fontSize);
+    doc.text(nombre.lineas, x + margenInterior, cursorY);
+    cursorY += nombre.altura + 1.5;
+
+    if (pedido.clienteDireccion) {
+        const direccion = elegirTamanoQueQuepa_(
+            doc, pedido.clienteDireccion, anchoUtil,
+            destacarNombreDireccion ? [11, 10, 9, 8, 7.5] : [7.5],
+            Math.max(3.5, alturaDisponible - (nombre.altura + 1.5))
+        );
+        doc.setFont('helvetica', destacarNombreDireccion ? 'bold' : 'normal');
+        doc.setFontSize(direccion.fontSize);
+        doc.text(direccion.lineas, x + margenInterior, cursorY);
+    }
 
     if (pedido.fecha_estimada_entrega) {
         doc.setFont('helvetica', 'normal');
