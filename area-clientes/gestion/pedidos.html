@@ -348,7 +348,7 @@
 
             <div id="bloqueTabla" style="display:none;">
                 <div class="tabla-herramientas">
-                    <input type="search" id="filtroPedidos" placeholder="Buscar por cliente, empresa, referencia…" autocomplete="off">
+                    <input type="search" id="filtroPedidos" placeholder="Buscar por ID de pedido, cliente, empresa, referencia…" autocomplete="off">
                     <div class="multi-select" id="filtroEstado"></div>
                     <select id="filtroComercial" style="width:auto; display:none;">
                         <option value="">Todos los comerciales</option>
@@ -1147,7 +1147,7 @@
                 comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
                 editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
                 dias: diasEntre_(fechaInicio, p.entregado_en || new Date()),
-                textoBusqueda: [perfilCliente.nombre, perfilCliente.apellidos, perfilCliente.email, clienteInfo.empresa, perfilComercial.nombre, perfilComercial.apellidos]
+                textoBusqueda: [p.id, perfilCliente.nombre, perfilCliente.apellidos, perfilCliente.email, clienteInfo.empresa, perfilComercial.nombre, perfilComercial.apellidos]
                     .concat(lineas.map(function (l) { return l.ref + ' ' + l.nombre; }))
                     .join(' ').toLowerCase(),
             };
