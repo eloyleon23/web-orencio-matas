@@ -537,6 +537,7 @@
     <div class="navbar-om__usuario">
         <a href="catalogo.html" class="boton-secundario navbar-om__enlace navbar-om__enlace--activo" style="width:auto; margin:0; padding:8px 14px; text-decoration:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>Catálogo</a>
         <a href="mis-pedidos.html" class="boton-secundario navbar-om__enlace" id="enlaceMisPedidos" style="width:auto; margin:0; padding:8px 14px; text-decoration:none; display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11h6M9 15h6M9 7h6"></path><path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2Z"></path></svg>Mis pedidos</a>
+        <a href="perfil.html" class="boton-secundario navbar-om__enlace" style="width:auto; margin:0; padding:8px 14px; text-decoration:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Perfil</a>
         <span class="insignia-rol" id="insigniaRol">cliente</span>
         <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
     </div>
@@ -1064,13 +1065,21 @@ window.abrirModalAnadirPedido_ = function (p, precioFinalParaPedido) {
         const cantidadEnvases = modoActual === 'envase' ? cantidadIngresada : null;
         const cantidadTotal = modoActual === 'envase' ? cantidadIngresada * cantidadPorEnvase : cantidadIngresada;
 
+        // Hasta 2-3 llamadas de red seguidas (crear el borrador si no
+        // existía, guardar la línea, refrescar el contador) — con
+        // solo "disabled" no se nota que algo está pasando; el
+        // spinner (mismo patrón que el resto de la app) deja claro que
+        // hay que esperar, en vez de dar sensación de bloqueo.
+        const textoOriginalBoton = botonConfirmar.textContent;
         botonConfirmar.disabled = true;
+        botonConfirmar.innerHTML = '<span class="cargando-spinner"></span>' + textoOriginalBoton;
         const { error: errorLinea } = await window.establecerCantidadLinea_(
             window.propuestaBorradorId_,
             { ref: p.ref, nombre: p.nombre, precio_unitario: precioFinalParaPedido, envase_cantidad: p.envase_cantidad || null, envase_unidad: p.envase_unidad || null, envase_tipo: p.envase_tipo || null },
             cantidadTotal, modoActual, cantidadEnvases, notasTextarea.value.trim()
         );
         botonConfirmar.disabled = false;
+        botonConfirmar.textContent = textoOriginalBoton;
         if (errorLinea) {
             avisoError.textContent = 'No se ha podido guardar: ' + errorLinea;
             avisoError.classList.add('activo');
@@ -1153,12 +1162,16 @@ window.abrirModalPedido_ = async function () {
     // crear uno — si todavía no existe ningún borrador, no hay nada
     // que mostrar (nunca se crea uno de la nada "para el cliente").
     if (window.enSimulacionAreaClientes_ && !window.propuestaBorradorId_) return;
+    // Antes se llamaba a "obtenerOCrearBorradorPropuesta_()" dos veces
+    // seguidas (una para crear el borrador si no existía, y otra —
+    // siempre, aunque la de arriba ya lo hubiera hecho — solo para
+    // leer "notas") — una consulta a Supabase de más en cada apertura
+    // del carrito. Con una sola basta.
+    const { data: borradorActual, error } = await window.obtenerOCrearBorradorPropuesta_();
     if (!window.propuestaBorradorId_) {
-        const { data: borrador, error } = await window.obtenerOCrearBorradorPropuesta_();
-        if (error || !borrador) return;
-        window.propuestaBorradorId_ = borrador.id;
+        if (error || !borradorActual) return;
+        window.propuestaBorradorId_ = borradorActual.id;
     }
-    const { data: borradorActual } = await window.obtenerOCrearBorradorPropuesta_();
     document.getElementById('modalPedidoNotasGenerales').value = (borradorActual && borradorActual.notas) || '';
     document.getElementById('modalPedidoOverlay').classList.add('activo');
     await window.repintarModalPedido_();
@@ -1273,7 +1286,19 @@ window.repintarModalPedido_ = async function () {
     document.getElementById('modalPedidoTotal').textContent = formatearEurosPedido_(total);
 };
 
-document.getElementById('btnMiPedido').addEventListener('click', function () { window.abrirModalPedido_(); });
+document.getElementById('btnMiPedido').addEventListener('click', async function () {
+    const boton = this;
+    const iconoOriginal = boton.querySelector('i').outerHTML;
+    boton.disabled = true;
+    boton.querySelector('i').outerHTML = '<span class="cargando-spinner"></span>';
+    try {
+        await window.abrirModalPedido_();
+    } finally {
+        boton.disabled = false;
+        const spinner = boton.querySelector('.cargando-spinner');
+        if (spinner) spinner.outerHTML = iconoOriginal;
+    }
+});
 document.getElementById('modalPedidoCerrar').addEventListener('click', function () {
     document.getElementById('modalPedidoOverlay').classList.remove('activo');
 });
@@ -1504,6 +1529,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
 
     if (enSimulacion) {
         document.getElementById('enlaceMisPedidos').href = 'mis-pedidos.html?simulacion=1';
+        document.querySelector('a[href="perfil.html"]').href = 'perfil.html?simulacion=1';
         document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
         const { data: borradorExistente } = await cliente
             .from('propuestas_pedido')

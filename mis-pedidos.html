@@ -61,6 +61,39 @@
     .tarjeta-pedido__acciones button { width: auto; }
     .vacio-pedidos { text-align: center; padding: 50px 20px; color: var(--muted); }
     .vacio-pedidos a { color: var(--blue); font-weight: 700; text-decoration: none; }
+
+    /* ── Filtros (estado/fechas/orden) — mismo patrón que la tabla de
+       pedidos del panel de gestión, a petición de Eloy (1/12/2026). ── */
+    .pedidos-filtros {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .pedidos-filtros label { margin: 0; font-size: 0.78rem; color: var(--muted); }
+    .pedidos-filtros input[type="date"], .pedidos-filtros select { width: auto; margin: 0; }
+    .multi-select { position: relative; }
+    .multi-select__boton {
+        display: flex; align-items: center; gap: 6px; width: auto; margin: 0;
+        min-width: 140px; max-width: 200px; padding: 10px 12px;
+        border: 1px solid var(--border); border-radius: 8px; background: var(--white);
+        color: var(--dark); font-size: 0.85rem; font-family: inherit; cursor: pointer;
+        white-space: nowrap;
+    }
+    .multi-select__boton-contador {
+        background: var(--blue); color: white; border-radius: 999px;
+        font-size: 0.68rem; font-weight: 800; padding: 1px 7px; margin-left: auto;
+    }
+    .multi-select__panel {
+        display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 10;
+        background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+        box-shadow: var(--sombra); width: 230px; max-width: 80vw; padding: 10px;
+    }
+    .multi-select.abierto .multi-select__panel { display: block; }
+    .multi-select__lista { max-height: 260px; overflow-y: auto; }
+    .multi-select__opcion {
+        display: flex; align-items: center; gap: 8px; padding: 6px 4px;
+        font-size: 0.85rem; cursor: pointer; border-radius: 6px;
+    }
+    .multi-select__opcion:hover { background: var(--light); }
+    .multi-select__opcion input { margin: 0; width: auto; }
 </style>
 </head>
 <body>
@@ -72,6 +105,7 @@
     <div class="navbar-om__usuario">
         <a href="catalogo.html" class="boton-secundario navbar-om__enlace" style="width:auto; margin:0; padding:8px 14px; text-decoration:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>Catálogo</a>
         <a href="mis-pedidos.html" class="boton-secundario navbar-om__enlace navbar-om__enlace--activo" style="width:auto; margin:0; padding:8px 14px; text-decoration:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11h6M9 15h6M9 7h6"></path><path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2Z"></path></svg>Mis pedidos</a>
+        <a href="perfil.html" class="boton-secundario navbar-om__enlace" style="width:auto; margin:0; padding:8px 14px; text-decoration:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Perfil</a>
         <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
     </div>
 </nav>
@@ -80,7 +114,32 @@
     <h1>Mis pedidos</h1>
     <p class="ayuda" id="ayuda">Cargando…</p>
 
+    <div class="pedidos-filtros" id="bloqueFiltrosPedidos" style="display:none;">
+        <div class="multi-select" id="filtroEstadoCliente"></div>
+        <label for="filtroFechaDesdeCliente">Desde</label>
+        <input type="date" id="filtroFechaDesdeCliente">
+        <label for="filtroFechaHastaCliente">Hasta</label>
+        <input type="date" id="filtroFechaHastaCliente">
+        <select id="selectOrdenCliente">
+            <option value="creado_desc">Más recientes primero</option>
+            <option value="creado_asc">Más antiguos primero</option>
+            <option value="actualizado_desc">Última actualización</option>
+            <option value="estado">Por estado</option>
+            <option value="importe_asc">Importe: menor a mayor</option>
+            <option value="importe_desc">Importe: mayor a menor</option>
+        </select>
+    </div>
+
     <div id="listaPedidos"></div>
+
+    <div class="paginacion" id="paginacionPedidos" style="display:none;">
+        <span id="paginacionResumenPedidos" style="margin-right:auto;"></span>
+        <div class="paginacion__botones">
+            <button type="button" id="botonPaginaAnteriorPedidos" title="Página anterior" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+            <span id="paginacionTextoPedidos"></span>
+            <button type="button" id="botonPaginaSiguientePedidos" title="Página siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+        </div>
+    </div>
 
     <div class="vacio-pedidos" id="bloqueVacio" style="display:none;">
         Todavía no tienes ningún pedido.<br>
@@ -131,6 +190,7 @@
         }
         sesion = data.session;
         document.querySelector('a[href="catalogo.html"]').href = 'catalogo.html?simulacion=1';
+        document.querySelector('a[href="perfil.html"]').href = 'perfil.html?simulacion=1';
         document.getElementById('botonSalir').textContent = 'Salir de la simulación';
         document.getElementById('botonSalir').addEventListener('click', async function () {
             await cliente.auth.signOut();
@@ -183,10 +243,9 @@
         return;
     }
 
-    ayuda.textContent = pedidos.length + ' pedido(s).';
     const lista = document.getElementById('listaPedidos');
 
-    pedidos.forEach(function (p, indice) {
+    function construirTarjetaPedido_(p, indice) {
         const esBorrador = p.estado === 'borrador';
         const tarjeta = document.createElement('div');
         tarjeta.className = 'tarjeta-pedido';
@@ -215,10 +274,20 @@
                     (p.notas ? '<div class="tarjeta-pedido__notas-generales"><strong>Instrucciones generales:</strong> ' + p.notas.replace(/</g, '&lt;') + '</div>' : '') +
                     p.lineas.map(function (l) {
                         const precioConocido = l.precio_unitario !== null && l.precio_unitario !== undefined;
-                        const subtotal = precioConocido ? Number(l.precio_unitario) * Number(l.cantidad) : null;
+                        const cantidadAFacturar = (l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined) ? Number(l.cantidad_confirmada) : Number(l.cantidad);
+                        const subtotal = precioConocido ? Number(l.precio_unitario) * cantidadAFacturar : null;
                         const rectificada = l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined && Number(l.cantidad_confirmada) !== Number(l.cantidad);
+                        // Si se ajustó la cantidad, el texto tiene que
+                        // mostrar la cantidad que de verdad se sirve
+                        // (no la pedida) — si no, el aviso de abajo
+                        // ("Se ha ajustado a X") contradice al número
+                        // de aquí arriba, y el subtotal (ya correcto)
+                        // parece ir con un número que no cuadra.
+                        const textoCantidadLinea = rectificada
+                            ? (cantidadAFacturar + ' unidad' + (cantidadAFacturar === 1 ? '' : 'es'))
+                            : window.textoCantidadLinea_(l);
                         return '<div class="tarjeta-pedido__linea">' +
-                            '<span>' + window.textoCantidadLinea_(l) + ' × ' + l.nombre + ' <span style="color:var(--muted);">(Ref. ' + l.ref + ')</span></span>' +
+                            '<span>' + textoCantidadLinea + ' × ' + l.nombre + ' <span style="color:var(--muted);">(Ref. ' + l.ref + ')</span></span>' +
                             '<span>' + (subtotal !== null ? formatearEuros_(subtotal) : '—') + '</span>' +
                         '</div>' +
                         (l.notas ? '<div class="tarjeta-pedido__linea-notas">↳ ' + l.notas.replace(/</g, '&lt;') + '</div>' : '') +
@@ -305,13 +374,169 @@
             detalle.classList.toggle('abierto');
         });
 
-        lista.appendChild(tarjeta);
+        return tarjeta;
+    }
+
+    // ── Filtro por estado (selección múltiple, todos marcados por
+    // defecto), filtro por fechas y ordenación — a petición de Eloy
+    // (1/12/2026). Mismo widget de selección múltiple que la tabla de
+    // pedidos del panel de gestión (gestion/pedidos.html).
+    const ESTADOS_FILTRO_OPCIONES_ = [
+        { valor: 'borrador', etiqueta: 'Borrador' },
+        { valor: 'recibida', etiqueta: 'Recibida' },
+        { valor: 'en_revision', etiqueta: 'En revisión' },
+        { valor: 'confirmada', etiqueta: 'Confirmada' },
+        { valor: 'rechazada', etiqueta: 'Rechazada' },
+        { valor: 'en_preparacion', etiqueta: 'En preparación' },
+        { valor: 'lista_para_enviar', etiqueta: 'Lista para enviar' },
+        { valor: 'en_reparto', etiqueta: 'En reparto' },
+        { valor: 'entregada', etiqueta: 'Entregada' },
+    ];
+    const filtrosEstado_ = new Set();
+    ESTADOS_FILTRO_OPCIONES_.forEach(function (o) { filtrosEstado_.add(o.valor); });
+    let filtroFechaDesde_ = '';
+    let filtroFechaHasta_ = '';
+    let orden_ = 'creado_desc';
+    let paginaActual_ = 1;
+    const TAMANO_PAGINA_ = 10;
+
+    function construirMultiSelectEstado_(idContenedor, opciones, seleccionSet, etiqueta, alCambiar) {
+        const contenedor = document.getElementById(idContenedor);
+        const estabaAbierto = contenedor.classList.contains('abierto');
+        function esSeleccionParcial_() { return seleccionSet.size > 0 && seleccionSet.size < opciones.length; }
+        contenedor.innerHTML =
+            '<button type="button" class="multi-select__boton">' +
+                '<span>' + etiqueta + '</span>' +
+                (esSeleccionParcial_() ? '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>' : '') +
+            '</button>' +
+            '<div class="multi-select__panel"><div class="multi-select__lista"></div></div>';
+        const boton = contenedor.querySelector('.multi-select__boton');
+        const listaOpciones = contenedor.querySelector('.multi-select__lista');
+        listaOpciones.innerHTML = opciones.map(function (o) {
+            return '<label class="multi-select__opcion"><input type="checkbox" data-valor="' + o.valor + '"' +
+                (seleccionSet.has(o.valor) ? ' checked' : '') + '>' + o.etiqueta + '</label>';
+        }).join('');
+        listaOpciones.querySelectorAll('input[type="checkbox"]').forEach(function (chk) {
+            chk.addEventListener('change', function () {
+                if (this.checked) seleccionSet.add(this.dataset.valor); else seleccionSet.delete(this.dataset.valor);
+                const contador = boton.querySelector('.multi-select__boton-contador');
+                if (esSeleccionParcial_()) {
+                    if (contador) contador.textContent = seleccionSet.size;
+                    else boton.insertAdjacentHTML('beforeend', '<span class="multi-select__boton-contador">' + seleccionSet.size + '</span>');
+                } else if (contador) {
+                    contador.remove();
+                }
+                alCambiar();
+            });
+        });
+        boton.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            document.querySelectorAll('.multi-select.abierto').forEach(function (el) { if (el !== contenedor) el.classList.remove('abierto'); });
+            contenedor.classList.toggle('abierto');
+        });
+        contenedor.querySelector('.multi-select__panel').addEventListener('click', function (ev) { ev.stopPropagation(); });
+        if (estabaAbierto) contenedor.classList.add('abierto');
+    }
+    document.addEventListener('click', function () {
+        document.querySelectorAll('.multi-select.abierto').forEach(function (el) { el.classList.remove('abierto'); });
+    });
+
+    function pedidosFiltradosYOrdenados_() {
+        let filtrados = pedidos.filter(function (p) {
+            if (filtrosEstado_.size && !filtrosEstado_.has(p.estado)) return false;
+            if (filtroFechaDesde_ || filtroFechaHasta_) {
+                const fechaPedido = (p.enviado_en || p.creado_en || '').slice(0, 10);
+                if (!fechaPedido) return false;
+                if (filtroFechaDesde_ && fechaPedido < filtroFechaDesde_) return false;
+                if (filtroFechaHasta_ && fechaPedido > filtroFechaHasta_) return false;
+            }
+            return true;
+        });
+        const comparadores = {
+            creado_desc: function (a, b) { return new Date(b.creado_en) - new Date(a.creado_en); },
+            creado_asc: function (a, b) { return new Date(a.creado_en) - new Date(b.creado_en); },
+            actualizado_desc: function (a, b) { return new Date(b.actualizado_en) - new Date(a.actualizado_en); },
+            estado: function (a, b) { return (ESTADOS_LABEL_[a.estado] || a.estado).localeCompare(ESTADOS_LABEL_[b.estado] || b.estado, 'es'); },
+            importe_asc: function (a, b) { return a.totalImporte - b.totalImporte; },
+            importe_desc: function (a, b) { return b.totalImporte - a.totalImporte; },
+        };
+        filtrados.sort(comparadores[orden_] || comparadores.creado_desc);
+        return filtrados;
+    }
+
+    function pintarListaPedidos_() {
+        const filtrados = pedidosFiltradosYOrdenados_();
+        const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANO_PAGINA_));
+        if (paginaActual_ > totalPaginas) paginaActual_ = totalPaginas;
+        if (paginaActual_ < 1) paginaActual_ = 1;
+        const inicio = (paginaActual_ - 1) * TAMANO_PAGINA_;
+        const pagina = filtrados.slice(inicio, inicio + TAMANO_PAGINA_);
+
+        lista.innerHTML = '';
+        if (!pagina.length) {
+            lista.innerHTML = '<p class="ayuda">Ningún pedido coincide con estos filtros.</p>';
+        } else {
+            pagina.forEach(function (p, indice) { lista.appendChild(construirTarjetaPedido_(p, inicio + indice)); });
+        }
+
+        ayuda.textContent = filtrados.length + ' pedido(s)' + (filtrados.length !== pedidos.length ? ' (de ' + pedidos.length + ' en total)' : '') + '.';
+
+        const paginacion = document.getElementById('paginacionPedidos');
+        if (filtrados.length <= TAMANO_PAGINA_) {
+            paginacion.style.display = 'none';
+        } else {
+            paginacion.style.display = 'flex';
+            document.getElementById('paginacionResumenPedidos').textContent =
+                'Mostrando ' + (inicio + 1) + '–' + Math.min(inicio + TAMANO_PAGINA_, filtrados.length) + ' de ' + filtrados.length;
+            document.getElementById('paginacionTextoPedidos').textContent = 'Página ' + paginaActual_ + ' de ' + totalPaginas;
+            document.getElementById('botonPaginaAnteriorPedidos').disabled = paginaActual_ <= 1;
+            document.getElementById('botonPaginaSiguientePedidos').disabled = paginaActual_ >= totalPaginas;
+        }
+    }
+
+    document.getElementById('bloqueFiltrosPedidos').style.display = 'flex';
+    construirMultiSelectEstado_('filtroEstadoCliente', ESTADOS_FILTRO_OPCIONES_, filtrosEstado_, 'Estado', function () {
+        paginaActual_ = 1;
+        pintarListaPedidos_();
+    });
+    const fechaDesdeInput = document.getElementById('filtroFechaDesdeCliente');
+    const fechaHastaInput = document.getElementById('filtroFechaHastaCliente');
+    fechaDesdeInput.addEventListener('change', function () {
+        filtroFechaDesde_ = fechaDesdeInput.value;
+        paginaActual_ = 1;
+        pintarListaPedidos_();
+    });
+    fechaHastaInput.addEventListener('change', function () {
+        filtroFechaHasta_ = fechaHastaInput.value;
+        paginaActual_ = 1;
+        pintarListaPedidos_();
+    });
+    document.getElementById('selectOrdenCliente').addEventListener('change', function () {
+        orden_ = this.value;
+        paginaActual_ = 1;
+        pintarListaPedidos_();
+    });
+    document.getElementById('botonPaginaAnteriorPedidos').addEventListener('click', function () {
+        paginaActual_--;
+        pintarListaPedidos_();
+    });
+    document.getElementById('botonPaginaSiguientePedidos').addEventListener('click', function () {
+        paginaActual_++;
+        pintarListaPedidos_();
     });
 
     // Llegado desde un aviso de la campana de notificaciones
-    // (?pedido=<id>) — abre y resalta directamente ese pedido, en vez
-    // de dejar que lo busque a mano entre toda su lista.
+    // (?pedido=<id>) — salta a la página donde esté (con los filtros
+    // por defecto, que ya muestran todo) y abre/resalta esa tarjeta,
+    // en vez de dejar que lo busque a mano entre toda su lista.
     const pedidoDestacado = new URLSearchParams(window.location.search).get('pedido');
+    if (pedidoDestacado) {
+        const posicion = pedidosFiltradosYOrdenados_().findIndex(function (p) { return p.id === pedidoDestacado; });
+        if (posicion !== -1) paginaActual_ = Math.floor(posicion / TAMANO_PAGINA_) + 1;
+    }
+
+    pintarListaPedidos_();
+
     if (pedidoDestacado) {
         const tarjetaDestacada = lista.querySelector('.tarjeta-pedido[data-id="' + pedidoDestacado + '"]');
         if (tarjetaDestacada) {
