@@ -118,7 +118,12 @@ window.generarPedidoPdf_ = async function (pedido, estadoLabel) {
     (pedido.lineas || []).forEach(function (l) {
         saltoDePaginaSiHaceFalta_(40);
         const haySubtotal = l.precio_unitario !== null && l.precio_unitario !== undefined;
-        const subtotal = haySubtotal ? Number(l.precio_unitario) * Number(l.cantidad) : null;
+        // Cantidad a facturar: la rectificada si la hay, si no la
+        // pedida — mismo criterio que el total del pedido (gestión,
+        // 1/12/2026), para que el PDF cuadre con lo que de verdad se
+        // sirve.
+        const cantidadAFacturar = (l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined) ? Number(l.cantidad_confirmada) : Number(l.cantidad);
+        const subtotal = haySubtotal ? Number(l.precio_unitario) * cantidadAFacturar : null;
         const textoCantidad = window.textoCantidadLinea_ ? window.textoCantidadLinea_(l) : (l.cantidad + ' ud.');
         const nombreLineas = doc.splitTextToSize(l.nombre + ' (Ref. ' + l.ref + ')', 300);
         doc.text(nombreLineas, margen, y);
