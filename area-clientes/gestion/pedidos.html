@@ -249,8 +249,9 @@
     .etiqueta-preview__nombre--destacado { font-weight: 700; font-size: 1.05rem; }
     .etiqueta-preview__direccion { font-size: 0.6rem; color: var(--dark); margin-top: 1px; line-height: 1.25; word-break: break-word; }
     .etiqueta-preview__direccion--destacado { font-weight: 700; font-size: 0.8rem; }
-    .etiqueta-preview__envio { font-size: 0.58rem; color: var(--muted); margin-top: 3px; }
-    .etiqueta-preview__bulto { font-weight: 800; font-size: 0.82rem; margin-top: auto; padding-top: 4px; }
+    .etiqueta-preview__pie { margin-top: auto; padding-top: 4px; }
+    .etiqueta-preview__envio { font-size: 0.58rem; color: var(--muted); }
+    .etiqueta-preview__bulto { font-weight: 800; font-size: 0.82rem; }
 
     /* ── Diagrama de estados del pedido — a petición de Eloy
        (30/11/2026): icono + texto en escritorio, con los estados ya
@@ -1414,10 +1415,12 @@
             (p.clienteDireccion
                 ? '<div class="etiqueta-preview__direccion' + (destacar ? ' etiqueta-preview__direccion--destacado' : '') + '">' + escapar_(p.clienteDireccion) + '</div>'
                 : '') +
-            (p.fecha_estimada_entrega
-                ? '<div class="etiqueta-preview__envio">Env. previsto: ' + formatearSoloFecha_(p.fecha_estimada_entrega) + '</div>'
-                : '') +
-            '<div class="etiqueta-preview__bulto">Bulto 1 de ' + ((p.bultos && p.bultos > 0) ? p.bultos : 1) + '</div>';
+            '<div class="etiqueta-preview__pie">' +
+                (p.fecha_estimada_entrega
+                    ? '<div class="etiqueta-preview__envio">Env. previsto: ' + formatearSoloFecha_(p.fecha_estimada_entrega) + '</div>'
+                    : '') +
+                '<div class="etiqueta-preview__bulto">Bulto 1 de ' + ((p.bultos && p.bultos > 0) ? p.bultos : 1) + '</div>' +
+            '</div>';
     }
 
     function abrirModalEtiquetas_(p) {

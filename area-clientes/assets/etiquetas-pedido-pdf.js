@@ -148,15 +148,21 @@ function dibujarEtiquetaPedido_(doc, pedido, logo, x, y, ancho, alto, indice, to
         cursorY += direccionLineas.length * (fuenteDireccion * 0.42) + 1.5;
     }
 
+    // "Bulto X de N" bien grande, pegado abajo, para identificar cada
+    // caja de un vistazo durante la carga/reparto. Se ancla desde el
+    // borde inferior (no desde el cursor que viene bajando con el
+    // nombre/dirección) para que nunca se monte con "Env. previsto",
+    // que va justo encima suyo, también anclada desde abajo.
+    const fuenteBulto = Math.min(13, alto * 0.22);
+    const yBulto = y + alto - margenInterior;
+
     if (pedido.fecha_estimada_entrega) {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
-        doc.text('Env. previsto: ' + formatearFechaEtiqueta_(pedido.fecha_estimada_entrega), x + margenInterior, cursorY);
+        doc.text('Env. previsto: ' + formatearFechaEtiqueta_(pedido.fecha_estimada_entrega), x + margenInterior, yBulto - fuenteBulto * 0.42 - 1.5);
     }
 
-    // "Bulto X de N" bien grande, pegado abajo, para identificar cada
-    // caja de un vistazo durante la carga/reparto.
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(Math.min(13, alto * 0.22));
-    doc.text('Bulto ' + indice + ' de ' + total, x + margenInterior, y + alto - margenInterior);
+    doc.setFontSize(fuenteBulto);
+    doc.text('Bulto ' + indice + ' de ' + total, x + margenInterior, yBulto);
 }
