@@ -545,6 +545,7 @@
         diagrama: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>',
         chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>',
         cliente: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
+        ver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
     };
 
     // Icono (contenido del <svg>, sin la etiqueta) y color por estado
@@ -1315,7 +1316,7 @@
             '<td class="celda-menu-fila">' +
                 '<button type="button" class="menu-fila-boton" data-panel-id="menu-panel-' + p.id + '" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
                 '<div class="menu-fila-panel" id="menu-panel-' + p.id + '">' +
-                    '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">Ver detalle</button>' +
+                    '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">' + ICONOS_ACCION_.ver + 'Ver detalle</button>' +
                     // "Ver cliente" solo tiene sentido para quien
                     // puede entrar en clientes.html — almacén no (ver
                     // exigirRolAreaClientes_ de esa página), nunca
@@ -1324,13 +1325,13 @@
                         ? '<a class="boton-fila" href="clientes.html?cliente=' + p.clienteId + '">' + ICONOS_ACCION_.cliente + 'Ver cliente</a>'
                         : '') +
                     '<button type="button" class="boton-fila boton-ver-diagrama-estados" data-id="' + p.id + '">' + ICONOS_ACCION_.diagrama + 'Ver diagrama de estados</button>' +
-                    '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">Descargar PDF</button>' +
-                    '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">Imprimir etiquetas</button>' +
+                    '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>' +
+                    '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>' +
                     (window.navigator && typeof window.navigator.share === 'function'
-                        ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">Compartir</button>'
+                        ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.compartir + 'Compartir</button>'
                         : '') +
                     (siguienteEstadoFila
-                        ? '<button type="button" class="boton-fila boton-cambiar-estado" data-id="' + p.id + '" data-siguiente="' + siguienteEstadoFila + '">Pasar a «' + ESTADOS_LABEL_[siguienteEstadoFila] + '»</button>'
+                        ? '<button type="button" class="boton-fila boton-cambiar-estado" data-id="' + p.id + '" data-siguiente="' + siguienteEstadoFila + '">' + ICONOS_ACCION_.avanzar + 'Pasar a «' + ESTADOS_LABEL_[siguienteEstadoFila] + '»</button>'
                         : '') +
                 '</div>' +
             '</td>' +

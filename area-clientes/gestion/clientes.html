@@ -338,14 +338,14 @@
             '<td class="celda-menu-fila">' +
                 '<button type="button" class="menu-fila-boton" data-panel-id="menu-panel-' + c.id + '" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
                 '<div class="menu-fila-panel" id="menu-panel-' + c.id + '">' +
-                    '<button class="boton-fila boton-editar-cliente" data-id="' + c.id + '">Editar</button>' +
-                    '<a class="boton-fila" style="text-decoration:none;" href="personalizar-cliente.html?id=' + c.id + '">Personalizar</a>' +
-                    '<a class="boton-fila" style="text-decoration:none;" href="pedidos.html?cliente=' + c.id + '">Ver pedidos</a>' +
-                    '<button class="boton-fila boton-chat" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">Ver conversación</button>' +
-                    '<button class="boton-fila boton-usuarios-cliente" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">Usuarios de acceso</button>' +
-                    '<button class="boton-fila" data-id="' + c.id + '">Simular</button>' +
-                    '<button class="boton-fila boton-reset" data-id="' + c.id + '" data-email="' + c.email + '">Restablecer contraseña</button>' +
-                    '<button class="boton-fila boton-estado' + (c.activo ? ' boton-peligro' : '') + '" data-id="' + c.id + '" data-activo="' + c.activo + '">' + (c.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
+                    '<button class="boton-fila boton-editar-cliente" data-id="' + c.id + '">' + icono_('editar') + 'Editar</button>' +
+                    '<a class="boton-fila" style="text-decoration:none;" href="personalizar-cliente.html?id=' + c.id + '">' + icono_('personalizar') + 'Personalizar</a>' +
+                    '<a class="boton-fila" style="text-decoration:none;" href="pedidos.html?cliente=' + c.id + '">' + icono_('pedidos') + 'Ver pedidos</a>' +
+                    '<button class="boton-fila boton-chat" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">' + icono_('chat') + 'Ver conversación</button>' +
+                    '<button class="boton-fila boton-usuarios-cliente" data-id="' + c.id + '" data-nombre="' + escaparChip_(c.empresa || c.nombre) + '">' + icono_('usuarios') + 'Usuarios de acceso</button>' +
+                    '<button class="boton-fila" data-id="' + c.id + '">' + icono_('simular') + 'Simular</button>' +
+                    '<button class="boton-fila boton-reset" data-id="' + c.id + '" data-email="' + c.email + '">' + icono_('resetear') + 'Restablecer contraseña</button>' +
+                    '<button class="boton-fila boton-estado' + (c.activo ? ' boton-peligro' : '') + '" data-id="' + c.id + '" data-activo="' + c.activo + '">' + icono_(c.activo ? 'bloquear' : 'reactivar') + (c.activo ? 'Bloquear' : 'Reactivar') + '</button>' +
                 '</div>' +
             '</td>' +
             '<td>' + c.nombre + (notificaciones.clientesSinLeer.has(c.id) ? '<span class="insignia-sin-leer" title="Tiene un aviso sin leer"></span>' : '') + '</td>' +
@@ -442,6 +442,24 @@
 
     const chipFiltroCliente = document.getElementById('chipFiltroCliente');
     function escaparChip_(s) { return String(s || '').replace(/</g, '&lt;'); }
+
+    // Icono por cada opción del menú de la fila — a petición de Eloy
+    // (1/12/2026), mismo criterio que ya tiene "Ver cliente"/"Ver
+    // diagrama de estados" en gestion/pedidos.html.
+    const ICONOS_ACCION_ = {
+        editar: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>',
+        personalizar: '<line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>',
+        pedidos: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
+        chat: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>',
+        usuarios: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+        simular: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
+        resetear: '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>',
+        bloquear: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>',
+        reactivar: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path>',
+    };
+    function icono_(clave) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONOS_ACCION_[clave] + '</svg>';
+    }
 
     // Modal "Editar cliente" — nombre/apellidos, empresa, teléfono, CRM
     // y dirección. Email e id nunca se muestran editables: el email es
