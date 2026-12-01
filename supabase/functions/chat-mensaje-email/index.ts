@@ -94,6 +94,34 @@ function construirEmailProfesional_(contenidoHtml: string, boton: { texto: strin
   );
 }
 
+// Preferencias finas de notificaciones (Fase 21) — ver el mismo bloque
+// en notificar-pedido/index.ts, duplicado aquí a propósito.
+type PerfilConPreferencias_ = {
+  notificaciones_email?: boolean | null;
+  notificaciones_email_detalle?: Record<string, boolean> | null;
+} | null | undefined;
+function permiteAviso_(perfil: PerfilConPreferencias_, accion: string): boolean {
+  if (!perfil) return false;
+  if (perfil.notificaciones_email === false) return false;
+  return (perfil.notificaciones_email_detalle || {})[accion] !== false;
+}
+type ConfigNotificaciones_ = {
+  notificaciones_email: boolean;
+  notificaciones_email_detalle: Record<string, boolean>;
+  notificaciones_clientes_habilitadas: boolean;
+};
+const CONFIG_NOTIFICACIONES_POR_DEFECTO_: ConfigNotificaciones_ = {
+  notificaciones_email: true, notificaciones_email_detalle: {}, notificaciones_clientes_habilitadas: true,
+};
+async function obtenerConfigNotificaciones_(admin: ReturnType<typeof createClient>): Promise<ConfigNotificaciones_> {
+  const { data } = await admin
+    .from('configuracion_notificaciones')
+    .select('notificaciones_email, notificaciones_email_detalle, notificaciones_clientes_habilitadas')
+    .eq('id', 1)
+    .maybeSingle();
+  return (data as ConfigNotificaciones_) || CONFIG_NOTIFICACIONES_POR_DEFECTO_;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CABECERAS_CORS });
   if (req.method !== 'POST') return responder({ error: 'Método no permitido' }, 405);
@@ -166,7 +194,7 @@ Deno.serve(async (req) => {
 
   const { data: clienteInfo } = await admin
     .from('clientes')
-    .select('empresa, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos, email, notificaciones_email), profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email)')
+    .select('empresa, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos, email, notificaciones_email, notificaciones_email_detalle), profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email, notificaciones_email_detalle)')
     .eq('id', mensaje.cliente_id)
     .maybeSingle();
 
@@ -223,7 +251,7 @@ Deno.serve(async (req) => {
     // Al comercial asignado, con copia al correo general de la
     // empresa. Si no hay comercial asignado, el aviso no se pierde —
     // va directo al correo general como destinatario principal.
-    const avisarComercial = Boolean(comercial?.email) && comercial?.notificaciones_email !== false;
+    const avisarComercial = Boolean(comercial?.email) && permiteAviso_(comercial, 'chat_mensaje');
     const destinoPrincipal = avisarComercial
       ? [{ email: comercial.email, name: [comercial.nombre, comercial.apellidos].filter(Boolean).join(' ') || undefined }]
       : listaDestinatarios_(EMAIL_DESTINO);
@@ -251,7 +279,8 @@ Deno.serve(async (req) => {
   // pruebas según el interruptor (mismo criterio que notificar-pedido/
   // notificar-cambio-estado: nunca se escribe a un cliente real
   // mientras ese interruptor siga sin activar).
-  const clienteQuiereAvisos = perfilCliente?.notificaciones_email !== false;
+  const configNotif = await obtenerConfigNotificaciones_(admin);
+  const clienteQuiereAvisos = configNotif.notificaciones_clientes_habilitadas !== false && permiteAviso_(perfilCliente, 'chat_mensaje');
   const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (clienteQuiereAvisos ? (perfilCliente?.email || '') : '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
   if (!destinoCliente) {
     return responder({
@@ -259,7 +288,7 @@ Deno.serve(async (req) => {
       resultado: {
         ok: false,
         detalle: ACTIVAR_CLIENTES_REALES
-          ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado las notificaciones por correo')
+          ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado este aviso, o está desactivado para todos los clientes en Configuración')
           : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
       },
     });
