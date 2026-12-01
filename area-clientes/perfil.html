@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi perfil — Área de Clientes · Orencio Matas</title>
+<link rel="icon" type="image/x-icon" href="assets/logos/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logos/favicon-16x16.png">
+<link rel="stylesheet" href="assets/estilos.css?v=20261130a">
+<style>
+    .cuerpo-perfil { max-width: 640px; margin: 0 auto; padding: 26px 20px 60px; }
+    .cuerpo-perfil h1 { margin: 0 0 4px; }
+    .tarjeta-perfil {
+        background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
+        padding: 20px 22px; margin-bottom: 18px; box-shadow: var(--sombra);
+    }
+    .tarjeta-perfil h2 { margin: 0 0 14px; font-size: 1.05rem; }
+    .perfil-dato {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+        padding: 9px 0; border-bottom: 1px dashed var(--border); flex-wrap: wrap;
+    }
+    .perfil-dato:last-child { border-bottom: none; }
+    .perfil-dato__etiqueta { color: var(--muted); font-size: 0.88rem; }
+    .perfil-dato__valor { font-weight: 600; text-align: right; }
+    .interruptor-fila {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 4px 0;
+    }
+    .interruptor-fila__texto { min-width: 0; }
+    .interruptor-fila__titulo { font-weight: 600; }
+    .interruptor-fila__ayuda { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .interruptor { position: relative; display: inline-block; width: 44px; height: 26px; flex: none; }
+    .interruptor input { opacity: 0; width: 0; height: 0; }
+    .interruptor__pista {
+        position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 999px;
+        transition: background 0.2s ease;
+    }
+    .interruptor__pista::before {
+        content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+        background: var(--white); border-radius: 50%; transition: transform 0.2s ease;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    }
+    .interruptor input:checked + .interruptor__pista { background: var(--blue); }
+    .interruptor input:checked + .interruptor__pista::before { transform: translateX(18px); }
+    .interruptor input:disabled + .interruptor__pista { opacity: 0.55; cursor: default; }
+</style>
+</head>
+<body>
+<nav class="navbar-om">
+    <div class="navbar-om__marca">
+        <img src="assets/logo-orencio.png" alt="Orencio Matas" class="navbar-om__logo">
+        <span class="navbar-om__etiqueta">Mi perfil</span>
+    </div>
+    <div class="navbar-om__usuario">
+        <a href="catalogo.html" class="boton-secundario navbar-om__enlace" style="width:auto; margin:0; padding:8px 14px; text-decoration:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>Catálogo</a>
+        <a href="mis-pedidos.html" class="boton-secundario navbar-om__enlace" id="enlaceMisPedidos" style="width:auto; margin:0; padding:8px 14px; text-decoration:none; display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11h6M9 15h6M9 7h6"></path><path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2Z"></path></svg>Mis pedidos</a>
+        <a href="perfil.html" class="boton-secundario navbar-om__enlace navbar-om__enlace--activo" style="width:auto; margin:0; padding:8px 14px; text-decoration:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Perfil</a>
+        <button class="boton-secundario" id="botonSalir" style="width:auto; margin:0; padding:8px 14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>Cerrar sesión</button>
+    </div>
+</nav>
+
+<div class="cuerpo-perfil">
+    <h1>Mi perfil</h1>
+    <p class="ayuda" id="ayuda">Cargando…</p>
+
+    <div id="bloquePerfil" style="display:none;">
+        <div class="tarjeta-perfil">
+            <h2>Mis datos</h2>
+            <div class="perfil-dato"><span class="perfil-dato__etiqueta">Nombre</span><span class="perfil-dato__valor" id="datoNombre">—</span></div>
+            <div class="perfil-dato"><span class="perfil-dato__etiqueta">Empresa</span><span class="perfil-dato__valor" id="datoEmpresa">—</span></div>
+            <div class="perfil-dato"><span class="perfil-dato__etiqueta">Email</span><span class="perfil-dato__valor" id="datoEmail">—</span></div>
+            <div class="perfil-dato"><span class="perfil-dato__etiqueta">Comercial asignado</span><span class="perfil-dato__valor" id="datoComercial">—</span></div>
+            <div class="perfil-dato"><span class="perfil-dato__etiqueta">Fecha de tu último pedido</span><span class="perfil-dato__valor" id="datoUltimoPedido">—</span></div>
+            <div class="perfil-dato"><span class="perfil-dato__etiqueta">Tu último acceso</span><span class="perfil-dato__valor" id="datoUltimoAcceso">—</span></div>
+            <div class="perfil-dato"><span class="perfil-dato__etiqueta">Cliente desde</span><span class="perfil-dato__valor" id="datoAlta">—</span></div>
+        </div>
+
+        <div class="tarjeta-perfil">
+            <h2>Notificaciones</h2>
+            <div class="interruptor-fila">
+                <div class="interruptor-fila__texto">
+                    <div class="interruptor-fila__titulo">Avisos por correo</div>
+                    <div class="interruptor-fila__ayuda">Cambios de estado de tus pedidos y mensajes nuevos del chat. Habilitado por defecto.</div>
+                </div>
+                <label class="interruptor">
+                    <input type="checkbox" id="switchNotificacionesEmail" checked>
+                    <span class="interruptor__pista"></span>
+                </label>
+            </div>
+            <p class="aviso aviso--ok" id="avisoGuardado" style="margin-top:12px;">Preferencia guardada.</p>
+            <p class="aviso aviso--error" id="avisoErrorGuardar" style="margin-top:12px;"></p>
+        </div>
+    </div>
+
+    <div class="aviso aviso--error" id="avisoError"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="assets/entorno.js?v=20261130a"></script>
+<script src="assets/supabase-client.js?v=20261130a"></script>
+<script>
+(async function () {
+    const sesion = await window.exigirSesionAreaClientes_();
+    if (!sesion) return;
+
+    const cliente = window.obtenerClienteSupabase_();
+    const ayuda = document.getElementById('ayuda');
+    const avisoError = document.getElementById('avisoError');
+
+    document.getElementById('botonSalir').addEventListener('click', async function () {
+        await cliente.auth.signOut();
+        window.location.href = 'index.html';
+    });
+
+    function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
+    function formatearFechaHora_(valor) {
+        if (!valor) return '—';
+        const f = new Date(valor);
+        return f.toLocaleDateString('es-ES') + ' ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+    function formatearFecha_(valor) {
+        if (!valor) return '—';
+        return new Date(valor).toLocaleDateString('es-ES');
+    }
+
+    const { data: perfil, error: errorPerfil } = await cliente
+        .from('profiles')
+        .select('rol, nombre, apellidos, email, ultimo_acceso_en, notificaciones_email, cliente_id')
+        .eq('id', sesion.user.id)
+        .single();
+
+    if (errorPerfil || !perfil) {
+        ayuda.textContent = '';
+        avisoError.textContent = 'No se ha podido cargar tu perfil.';
+        avisoError.classList.add('activo');
+        return;
+    }
+    if (perfil.rol !== 'cliente') {
+        // Esta página es solo para el rol "cliente" — el personal de
+        // gestión tiene su propia página de perfil en gestion/perfil.html.
+        window.location.href = 'gestion/pedidos.html';
+        return;
+    }
+
+    document.getElementById('enlaceMisPedidos').style.display = '';
+
+    const [{ data: datosCliente }, { data: ultimoPedido }] = await Promise.all([
+        cliente.from('clientes').select('empresa, created_at, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)').eq('id', perfil.cliente_id).maybeSingle(),
+        cliente.from('propuestas_pedido').select('creado_en, enviado_en').eq('cliente_id', perfil.cliente_id).neq('estado', 'borrador').order('creado_en', { ascending: false }).limit(1).maybeSingle(),
+    ]);
+
+    ayuda.textContent = '';
+    document.getElementById('bloquePerfil').style.display = 'block';
+
+    document.getElementById('datoNombre').textContent = [perfil.nombre, perfil.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
+    document.getElementById('datoEmail').textContent = perfil.email || '—';
+    document.getElementById('datoEmpresa').textContent = (datosCliente && datosCliente.empresa) || '—';
+    const comercialAnidado = datosCliente && (Array.isArray(datosCliente.comercial) ? datosCliente.comercial[0] : datosCliente.comercial);
+    document.getElementById('datoComercial').textContent = comercialAnidado ? [comercialAnidado.nombre, comercialAnidado.apellidos].filter(Boolean).join(' ') : '—';
+    document.getElementById('datoUltimoPedido').textContent = ultimoPedido ? formatearFecha_(ultimoPedido.enviado_en || ultimoPedido.creado_en) : 'Todavía no has hecho ningún pedido';
+    document.getElementById('datoUltimoAcceso').textContent = formatearFechaHora_(perfil.ultimo_acceso_en);
+    document.getElementById('datoAlta').textContent = datosCliente ? formatearFecha_(datosCliente.created_at) : '—';
+
+    const switchNotif = document.getElementById('switchNotificacionesEmail');
+    const avisoGuardado = document.getElementById('avisoGuardado');
+    const avisoErrorGuardar = document.getElementById('avisoErrorGuardar');
+    switchNotif.checked = perfil.notificaciones_email !== false;
+
+    switchNotif.addEventListener('change', async function () {
+        switchNotif.disabled = true;
+        avisoGuardado.classList.remove('activo');
+        avisoErrorGuardar.classList.remove('activo');
+        const nuevoValor = switchNotif.checked;
+        const { error } = await cliente.from('profiles').update({ notificaciones_email: nuevoValor }).eq('id', sesion.user.id);
+        switchNotif.disabled = false;
+        if (error) {
+            switchNotif.checked = !nuevoValor;
+            avisoErrorGuardar.textContent = 'No se ha podido guardar: ' + error.message;
+            avisoErrorGuardar.classList.add('activo');
+            return;
+        }
+        avisoGuardado.classList.add('activo');
+        setTimeout(function () { avisoGuardado.classList.remove('activo'); }, 2500);
+    });
+})();
+</script>
+</body>
+</html>

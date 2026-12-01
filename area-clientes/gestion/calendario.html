@@ -11,8 +11,11 @@
 <style>
     .insignia-estado-pedido {
         font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
-        text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; display: inline-block;
+        text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 4px;
     }
+    .insignia-estado-pedido svg { width: 11px; height: 11px; flex: none; }
+    .calendario-dia__chip svg { width: 9px; height: 9px; flex: none; vertical-align: -1px; margin-right: 2px; }
     .insignia-estado-pedido--recibida { color: var(--blue); background: rgba(25, 118, 210, 0.12); }
     .insignia-estado-pedido--en_revision { color: #a16207; background: rgba(161, 98, 7, 0.12); }
     .insignia-estado-pedido--confirmada { color: #0369a1; background: rgba(3, 105, 161, 0.12); }
@@ -129,6 +132,7 @@
         <a href="actividad.html">Actividad</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
         <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
+        <a href="perfil.html">Perfil</a>
     </aside>
     <main class="panel-contenido">
         <div class="panel-tarjeta">
@@ -140,6 +144,9 @@
                 <div class="tabla-herramientas" style="margin-bottom:14px;">
                     <select id="filtroComercial" style="width:auto; display:none;">
                         <option value="">Todos los comerciales</option>
+                    </select>
+                    <select id="filtroCliente" style="width:auto; display:none;">
+                        <option value="">Todos los clientes</option>
                     </select>
                 </div>
 
@@ -210,6 +217,25 @@
         en_preparacion: 'En preparación', lista_para_enviar: 'Lista para enviar',
         en_reparto: 'En reparto', entregada: 'Entregada',
     };
+    // Mismos iconos que el diagrama de estados de Pedidos (ICONOS_ESTADO_
+    // en gestion/pedidos.html) — duplicados aquí a propósito (mismo
+    // criterio que el resto de páginas de gestión, cada una
+    // independiente) para reconocer de un vistazo, sin abrir el pedido,
+    // en qué fase va cada entrega aunque dos estados compartan un color
+    // parecido.
+    const ICONOS_ESTADO_ = {
+        recibida: '<path d="M22 12h-6l-2 3h-4l-2-3H2"></path><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>',
+        en_revision: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+        confirmada: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+        rechazada: '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>',
+        en_preparacion: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
+        lista_para_enviar: '<polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>',
+        en_reparto: '<rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle>',
+        entregada: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>',
+    };
+    function iconoEstadoSvg_(estado) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONOS_ESTADO_[estado] || '') + '</svg>';
+    }
     function escapar_(s) { return String(s || '').replace(/</g, '&lt;'); }
     function desenvolver_(x) { return Array.isArray(x) ? x[0] : x; }
     function claveFecha_(fecha) {
@@ -244,6 +270,7 @@
             return {
                 id: p.id, estado: p.estado, transportista: p.transportista || 'Reparto propio', bultos: p.bultos || null,
                 claveFecha: claveFecha_(fecha),
+                clienteId: p.cliente_id,
                 clienteNombre: clienteInfo.empresa || [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
                 comercialId: clienteInfo.comercial_id || '',
                 comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
@@ -293,8 +320,42 @@
         }
     }
 
+    // Filtro por cliente — útil para cualquier rol (incluido comercial,
+    // que puede tener muchos clientes asignados aun viendo solo los
+    // suyos por RLS), para centrarse en las entregas de uno concreto.
+    let filtroClienteId_ = '';
+    {
+        const clientesEnLista_ = [];
+        const vistosCliente_ = {};
+        pedidos_.forEach(function (p) {
+            if (p.clienteId && !vistosCliente_[p.clienteId]) {
+                vistosCliente_[p.clienteId] = true;
+                clientesEnLista_.push({ id: p.clienteId, nombre: p.clienteNombre });
+            }
+        });
+        clientesEnLista_.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+        if (clientesEnLista_.length) {
+            const clienteSelectEl = document.getElementById('filtroCliente');
+            clienteSelectEl.style.display = '';
+            clientesEnLista_.forEach(function (c) {
+                const opcion = document.createElement('option');
+                opcion.value = c.id;
+                opcion.textContent = c.nombre;
+                clienteSelectEl.appendChild(opcion);
+            });
+            clienteSelectEl.addEventListener('change', function () {
+                filtroClienteId_ = clienteSelectEl.value;
+                pintarMes_();
+            });
+        }
+    }
+
     function pedidosFiltrados_() {
-        return filtroComercialId_ ? pedidos_.filter(function (p) { return p.comercialId === filtroComercialId_; }) : pedidos_;
+        return pedidos_.filter(function (p) {
+            if (filtroComercialId_ && p.comercialId !== filtroComercialId_) return false;
+            if (filtroClienteId_ && p.clienteId !== filtroClienteId_) return false;
+            return true;
+        });
     }
 
     const hoy = new Date();
@@ -328,7 +389,7 @@
                     '<div class="calendario-panel-dia__meta">' + escapar_(p.transportista) + (p.bultos ? ' · ' + p.bultos + ' bulto(s)' : '') + (rol !== 'comercial' ? ' · ' + escapar_(p.comercialNombre) : '') + '</div>' +
                 '</div>' +
                 '<div style="display:flex; align-items:center; gap:10px;">' +
-                    '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
+                    '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + iconoEstadoSvg_(p.estado) + ESTADOS_LABEL_[p.estado] + '</span>' +
                     '<a class="boton-fila" href="pedidos.html?pedido=' + p.id + '">' + ICONO_VER_ + 'Ver pedido</a>' +
                 '</div>' +
             '</div>';
@@ -370,7 +431,7 @@
                 '" data-clave="' + clave + '">' +
                 '<div class="calendario-dia__numero">' + fechaCelda.getDate() + '</div>' +
                 pedidosDia.slice(0, maxChips).map(function (p) {
-                    return '<div class="calendario-dia__chip calendario-dia__chip--' + p.estado + '">' + escapar_(p.clienteNombre) + '</div>';
+                    return '<div class="calendario-dia__chip calendario-dia__chip--' + p.estado + '">' + iconoEstadoSvg_(p.estado) + escapar_(p.clienteNombre) + '</div>';
                 }).join('') +
                 (pedidosDia.length > maxChips ? '<div class="calendario-dia__mas">+' + (pedidosDia.length - maxChips) + ' más</div>' : '') +
             '</div>';
