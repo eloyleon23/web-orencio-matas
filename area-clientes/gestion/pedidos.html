@@ -7,7 +7,7 @@
 <link rel="icon" type="image/x-icon" href="../assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
-<link rel="stylesheet" href="../assets/estilos.css?v=20261130a">
+<link rel="stylesheet" href="../assets/estilos.css?v=20261202c">
 <style>
     /* Selector múltiple de estados — mismo patrón que Familia/
        Subfamilia en el catálogo del cliente (catalogo.html), a
@@ -54,11 +54,17 @@
     .modal-pedido-gestion-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 200; padding: 16px;
+        /* Sin esto, un dedo que arrastra sobre el fondo oscuro (sin
+           contenido propio que hacer scroll) hace scroll de la PÁGINA
+           de detrás A TRAVÉS del overlay en iOS Safari — da la
+           sensación de que "todo se mueve" al tocar la modal. */
+        touch-action: none;
     }
     .modal-pedido-gestion-overlay.activo { display: flex; }
     .modal-pedido-gestion {
         background: var(--white); border-radius: var(--radius); max-width: 920px; width: 100%;
-        max-height: 90vh; overflow-y: auto; padding: 26px 30px; box-shadow: var(--sombra);
+        max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+        padding: 26px 30px; box-shadow: var(--sombra);
     }
     .modal-pedido-gestion__cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
     .modal-pedido-gestion__cliente { font-weight: 700; font-size: 1.15rem; }
@@ -191,11 +197,20 @@
     .modal-etiquetas-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 210; padding: 16px;
+        /* El fondo oscuro no tiene scroll propio — sin esto, un dedo
+           que arrastra sobre él en móvil hace scroll de la PÁGINA de
+           detrás a través del overlay (típico de iOS Safari con
+           "position:fixed"), dando la sensación de que "todo se
+           mueve" al tocar. Se usa también en el resto de modales de
+           esta misma página (overlay compartido: "modalEtiquetasOverlay",
+           reutilizado para "Añadir a hoja de ruta"). */
+        touch-action: none;
     }
     .modal-etiquetas-overlay.activo { display: flex; }
     .modal-etiquetas {
         background: var(--white); border-radius: var(--radius); max-width: 600px; width: 100%;
-        max-height: 90vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
+        max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+        padding: 24px 26px; box-shadow: var(--sombra); position: relative;
     }
     .modal-etiquetas__titulo { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
     .modal-etiquetas__subtitulo { font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; }
@@ -301,11 +316,13 @@
     .modal-diagrama-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 210; padding: 16px;
+        touch-action: none;
     }
     .modal-diagrama-overlay.activo { display: flex; }
     .modal-diagrama {
         background: var(--white); border-radius: var(--radius); max-width: 900px; width: 100%;
-        max-height: 90vh; overflow-y: auto; padding: 26px 30px; box-shadow: var(--sombra); position: relative;
+        max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+        padding: 26px 30px; box-shadow: var(--sombra); position: relative;
     }
     .modal-diagrama__cerrar-x {
         position: sticky; top: 0; float: right; margin: -10px -14px 0 10px;

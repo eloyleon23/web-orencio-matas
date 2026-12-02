@@ -7,7 +7,7 @@
 <link rel="icon" type="image/x-icon" href="../assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
-<link rel="stylesheet" href="../assets/estilos.css?v=20261130a">
+<link rel="stylesheet" href="../assets/estilos.css?v=20261202c">
 <style>
     .insignia-rol-usuario {
         font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
@@ -21,10 +21,21 @@
     .modal-usuario-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 200; padding: 16px;
+        /* El fondo oscuro no tiene scroll propio — sin esto, un dedo
+           que arrastra sobre él en móvil hace scroll de la PÁGINA de
+           detrás a través del overlay (típico de iOS Safari con
+           "position:fixed"), dando la sensación de que "todo se
+           mueve" al tocar. */
+        touch-action: none;
     }
     .modal-usuario-overlay.activo { display: flex; }
     .modal-usuario {
         background: var(--white); border-radius: var(--radius); max-width: 460px; width: 100%;
+        /* Sin tope de alto ni scroll propio, un formulario algo largo
+           (nuevo usuario, con varios campos) se salía por arriba/abajo
+           de la pantalla en móvil, inalcanzable — no había donde
+           hacer scroll. Bug real visto por Eloy (2/12/2026). */
+        max-height: 85vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
         padding: 24px 26px; box-shadow: var(--sombra); position: relative;
     }
     .modal-usuario__cerrar-x {
@@ -60,8 +71,8 @@
         <a href="actividad.html">Actividad</a>
         <a href="usuarios.html" class="activo">Usuarios</a>
         <a href="accesos.html">Accesos</a>
-        <a href="perfil.html">Perfil</a>
         <a href="configuracion.html">Configuración</a>
+        <a href="perfil.html">Perfil</a>
     </aside>
     <main class="panel-contenido">
         <div class="panel-tarjeta">

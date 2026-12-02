@@ -7,7 +7,7 @@
 <link rel="icon" type="image/x-icon" href="../assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
-<link rel="stylesheet" href="../assets/estilos.css?v=20261130a">
+<link rel="stylesheet" href="../assets/estilos.css?v=20261202c">
 <style>
     .insignia-estado-pedido {
         font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
@@ -69,13 +69,21 @@
     }
     .calendario-cabecera__nav button:hover { background: var(--light); }
     .calendario-cabecera__nav button svg { width: 17px; height: 17px; flex: none; }
-    /* ".boton-secundario" de base es "display:inline-block" pensado
-       para un botón a ancho completo (formularios) — aquí, metido en
-       la fila de navegación, eso dejaba el icono y el texto sin
-       centrar de verdad dentro del propio botón. "inline-flex" los
-       centra siempre, sea cual sea el ancho que acabe teniendo. */
-    .calendario-cabecera__hoy {
-        width: auto; margin: 0; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+    /* El bug real era otro: "#botonHoy" cuelga de
+       ".calendario-cabecera__nav" (junto a los dos botones circulares
+       de mes anterior/siguiente) para quedar en la misma fila, pero
+       eso lo metía también dentro de la regla ".calendario-cabecera__nav
+       button" de arriba — que fuerza 36×36 y border-radius:50% a
+       CUALQUIER botón ahí dentro, "Hoy" incluido, dejando el icono y
+       el texto aplastados en un círculo diminuto. Aquí se le devuelve
+       su propio tamaño (más específico que esa regla, por llevar dos
+       clases) — ".boton-secundario" de base es además "display:
+       inline-block" pensado para un botón a ancho completo
+       (formularios), así que también hace falta "inline-flex" para
+       centrar el icono y el texto de verdad. */
+    .calendario-cabecera__nav button.calendario-cabecera__hoy {
+        width: auto; height: auto; margin: 0; padding: 8px 14px; border-radius: 8px;
+        display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
     }
     .calendario-cabecera__hoy svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; flex: none; }
 
@@ -128,11 +136,17 @@
     .modal-dia-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 210; padding: 16px;
+        /* Sin esto, un dedo que arrastra sobre el fondo oscuro (sin
+           contenido propio que hacer scroll) hace scroll de la PÁGINA
+           de detrás A TRAVÉS del overlay en iOS Safari — da la
+           sensación de que "todo se mueve" al tocar la modal. */
+        touch-action: none;
     }
     .modal-dia-overlay.activo { display: flex; }
     .modal-dia {
         background: var(--white); border-radius: var(--radius); max-width: 560px; width: 100%;
-        max-height: 85vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
+        max-height: 85vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+        padding: 24px 26px; box-shadow: var(--sombra); position: relative;
     }
     .modal-dia__cerrar-x {
         position: sticky; top: 0; float: right; margin: -10px -14px 0 10px;
@@ -143,9 +157,32 @@
     }
     .modal-dia__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
 
+    .calendario-cabecera__acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
     @media (max-width: 640px) {
         .calendario-dia { min-height: 62px; }
         .calendario-dia__chip { font-size: 0.6rem; }
+
+        /* La cabecera entera no cabía en una pantalla de móvil (ver
+           fotos de Eloy, 2/12/2026): el título del mes reservaba
+           170px fijos y los dos botones de acciones, uno junto al
+           otro sin poder partirse, se salían del ancho de pantalla
+           y arrastraban a TODA la página a hacer scroll horizontal
+           — no solo se veía mal la cabecera, se cortaban también las
+           columnas del propio calendario. Aquí cada botón pasa a
+           ocupar toda la fila (apilados) y el título dejar de tener
+           un mínimo fijo tan ancho.
+           "overflow-x: hidden" en el bloque entero es el cinturón y
+           tirantes: aunque algo se desborde un poco por redondeos, la
+           PÁGINA nunca debe poder desplazarse en horizontal — eso es
+           siempre un síntoma de que algo dentro se pasa de ancho, no
+           algo que quepa "arreglar" dejando scrollear. */
+        #bloqueCalendario { overflow-x: hidden; max-width: 100%; }
+        .calendario-cabecera { justify-content: center; }
+        .calendario-cabecera__nav { flex-wrap: wrap; justify-content: center; }
+        .calendario-cabecera__titulo { min-width: 0; }
+        .calendario-cabecera__acciones { width: 100%; flex-direction: column; }
+        .calendario-cabecera__acciones button { width: 100%; }
     }
 
     /* ── Hojas de ruta (2/12/2026) ───────────────────────────────── */
@@ -169,7 +206,14 @@
     }
     .modal-hoja-ruta .modal-dia__cerrar-x { position: absolute; top: 14px; right: 14px; margin: 0; float: none; }
     .hoja-ruta__cabecera-fija { flex: none; }
-    .hoja-ruta__contenido-scroll { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-right: 2px; }
+    .hoja-ruta__contenido-scroll { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; padding-right: 2px; }
+    /* La tabla de líneas (6 columnas + acciones) no cabe en el ancho
+       de un móvil — sin su propio "overflow-x", se desbordaba de la
+       zona de scroll y arrastraba a toda la modal (o la página) a
+       moverse en horizontal al tocar un campo, en vez de limitarse a
+       la propia tabla. A petición de Eloy (2/12/2026). */
+    .hoja-ruta__tabla-envoltorio { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .hoja-ruta__tabla { min-width: 620px; }
     .hoja-ruta__pie-fijo { flex: none; padding-top: 12px; margin-top: 10px; border-top: 1px solid var(--border); }
     /* Campos de cabecera más bajos (menos alto = más hueco para las
        líneas de abajo) — se mantiene el font-size de 16px en los
@@ -328,7 +372,7 @@
                         <button type="button" id="botonMesSiguiente" aria-label="Mes siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
                         <button type="button" class="boton-secundario calendario-cabecera__hoy" id="botonHoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>Hoy</button>
                     </div>
-                    <div style="display:flex; gap:8px;">
+                    <div class="calendario-cabecera__acciones">
                         <button type="button" class="boton-secundario" id="botonExportarMes" style="width:auto; margin:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>Exportar mes</button>
                         <button type="button" class="boton-principal calendario-cabecera__nueva-ruta" id="botonVerHojasRuta" style="width:auto; margin:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>Ver hojas de ruta</button>
                     </div>
@@ -1076,7 +1120,7 @@
 
         document.getElementById('contenidoModalHojaRuta').innerHTML =
             (lineas.length
-                ? '<table class="hoja-ruta__tabla"><thead><tr><th>Bultos</th><th>Cliente</th><th>Población</th><th>Nº Fra/Alb.</th><th>Cobro</th><th>Recogida</th><th></th></tr></thead><tbody>' + filasHtml + '</tbody></table>'
+                ? '<div class="hoja-ruta__tabla-envoltorio"><table class="hoja-ruta__tabla"><thead><tr><th>Bultos</th><th>Cliente</th><th>Población</th><th>Nº Fra/Alb.</th><th>Cobro</th><th>Recogida</th><th></th></tr></thead><tbody>' + filasHtml + '</tbody></table></div>'
                 : '<p class="hoja-ruta__sin-lineas">Todavía no hay entregas en esta hoja de ruta — añade una abajo.</p>') +
             '<div class="hoja-ruta__anadir">' +
                 '<div class="hoja-ruta__anadir-tabs">' +

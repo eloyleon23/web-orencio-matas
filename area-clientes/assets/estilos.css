@@ -117,6 +117,10 @@ h1, h2, .marca__nombre {
 .navbar-om__menu-boton:hover { background: var(--light); }
 
 @media (max-width: 640px) {
+    /* Fija (barra superior: logo, campana, menú hamburguesa) al hacer
+       scroll — a petición de Eloy. Solo en móvil: en escritorio, con
+       el menú lateral siempre visible al lado, no hace falta. */
+    .navbar-om { position: sticky; top: 0; z-index: 60; }
     .navbar-om__usuario { flex-wrap: nowrap; position: relative; }
     .navbar-om__menu-boton { display: inline-flex; }
     .navbar-om__menu-panel { display: none; } /* cerrado por defecto */
@@ -215,6 +219,16 @@ input:focus, textarea:focus {
 }
 
 select {
+    /* Mismo motivo que "input, textarea" de arriba: sin un "width"
+       propio, un <select> se dimensiona de forma nativa al ancho de
+       su opción más larga — en un desplegable con textos largos
+       (p. ej. "Referencias concretas" en personalizar-cliente.html)
+       eso se salía del ancho de pantalla en móvil aunque llevara su
+       propio "max-width" en línea (ese límite por sí solo no evita
+       que el navegador intente ser más ancho). Cualquier sitio que
+       quiera otra cosa (p. ej. ".tabla-herramientas select") ya lo
+       sobrescribe con su propio "width". */
+    width: 100%;
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -558,9 +572,20 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
     border-radius: 999px; text-align: center; padding: 0 3px; box-shadow: 0 0 0 2px var(--white);
 }
 
+/* "touch-action: none" en el fondo oscuro de cada overlay de modal de
+   esta hoja de estilos — sin esto, un dedo que arrastra sobre ese
+   fondo (sin contenido propio que hacer scroll) termina hacienda
+   scroll de la PÁGINA de detrás A TRAVÉS del overlay, típico de iOS
+   Safari con "position:fixed" — da la sensación de que "todo se
+   mueve" al tocar la modal. Bug real reportado por Eloy (2/12/2026).
+   Cada caja de contenido con su propio scroll real lleva en cambio
+   "overscroll-behavior: contain" + "touch-action: pan-y", para que SÍ
+   se pueda hacer scroll dentro de ella sin que ese gesto se filtre
+   hacia la página de detrás al llegar al final. */
 .modal-notificaciones-overlay {
     display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
     align-items: flex-start; justify-content: center; z-index: 300; padding: 60px 16px 16px;
+    touch-action: none;
 }
 .modal-notificaciones-overlay.activo { display: flex; }
 
@@ -598,11 +623,12 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 .modal-ayuda-overlay {
     display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
     align-items: flex-start; justify-content: center; z-index: 300; padding: 60px 16px 16px;
+    touch-action: none;
 }
 .modal-ayuda-overlay.activo { display: flex; }
 .modal-ayuda {
     background: var(--white); border-radius: var(--radius); max-width: 640px; width: 100%;
-    max-height: 80vh; overflow-y: auto; box-shadow: var(--sombra);
+    max-height: 80vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; box-shadow: var(--sombra);
 }
 .modal-ayuda__cabecera {
     position: sticky; top: 0; background: var(--white); display: flex; align-items: center;
@@ -680,7 +706,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 
 .modal-notificaciones {
     background: var(--white); border-radius: var(--radius); max-width: 560px; width: 100%;
-    max-height: 80vh; overflow-y: auto; box-shadow: var(--sombra);
+    max-height: 80vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; box-shadow: var(--sombra);
 }
 .modal-notificaciones__cabecera {
     position: sticky; top: 0; background: var(--white); display: flex; align-items: center;
@@ -745,6 +771,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 .modal-chat-overlay {
     display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
     align-items: center; justify-content: center; z-index: 300; padding: 16px;
+    touch-action: none;
 }
 .modal-chat-overlay.activo { display: flex; }
 .modal-chat {
@@ -784,7 +811,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 /* Aspecto parecido a WhatsApp: fondo con un tinte suave para que las
    burbujas (blancas / verdes) resalten, y un esquinazo recto hacia el
    lado de origen en vez de las cuatro esquinas iguales. */
-.modal-chat__mensajes { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; background: #e7ebee; }
+.modal-chat__mensajes { flex: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; background: #e7ebee; }
 .modal-chat__formulario { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); flex: none; align-items: center; background: var(--white); }
 .modal-chat__formulario textarea {
     /* Empieza de una sola línea (alineada con los botones de al lado,
@@ -1222,10 +1249,12 @@ th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: 
 .modal-confirmar-overlay {
     display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55);
     align-items: center; justify-content: center; padding: 20px; z-index: 300;
+    touch-action: none;
 }
 .modal-confirmar-overlay.activo { display: flex; }
 .modal-confirmar {
     background: var(--white); border-radius: var(--radius); max-width: 420px; width: 100%;
+    max-height: 85vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
     padding: 26px 26px 20px;
 }
 .modal-confirmar__titulo { font-size: 1.05rem; font-weight: 800; margin: 0 0 8px; }
