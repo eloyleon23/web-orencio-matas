@@ -481,41 +481,66 @@
     body.modo-folleto-activo .banner-modo-folleto { display: flex; }
 
     .panel-folleto {
-        display: none; flex-direction: column; gap: 12px;
+        display: none; flex-direction: column;
         position: fixed; top: 0; right: 0; height: 100vh; width: 320px;
         background: var(--white); border-left: 1px solid var(--border);
         box-shadow: -4px 0 16px rgba(0,0,0,0.12); z-index: 60;
-        padding: 18px; overflow-y: auto; box-sizing: border-box;
+        padding: 18px; box-sizing: border-box;
     }
-    .panel-folleto__cabecera { display: flex; align-items: center; justify-content: space-between; }
-    .panel-folleto__cabecera h3 { margin: 0; font-size: 1.02rem; }
-    .panel-folleto__cerrar { background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--muted); padding: 4px; }
-    .panel-folleto__ayuda { margin: 0; font-size: 0.8rem; color: var(--muted); }
+    .panel-folleto__cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
+    .panel-folleto__cabecera h3 { margin: 0; font-size: 1.02rem; display: flex; align-items: center; gap: 8px; }
+    .panel-folleto__cabecera-botones { display: flex; align-items: center; gap: 2px; flex: none; }
+    .panel-folleto__badge {
+        background: var(--blue); color: #fff; font-size: 0.72rem; font-weight: 800;
+        border-radius: 999px; padding: 1px 7px; min-width: 18px; text-align: center;
+    }
+    .panel-folleto__plegar, .panel-folleto__cerrar { background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--muted); padding: 4px; }
+    .panel-folleto__cuerpo {
+        display: flex; flex-direction: column; gap: 12px; flex: 1;
+        overflow-y: auto; margin-top: 12px; min-height: 0;
+    }
+    /* Plegado — solo se ve la cabecera (título + contador + botones),
+       ancho al contenido, sin tapar el resto de la rejilla (a petición
+       explícita de Eloy). */
+    .panel-folleto--plegado {
+        width: auto; height: auto; top: 14px; right: 14px;
+        border-radius: 999px; padding: 10px 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .panel-folleto--plegado .panel-folleto__cuerpo { display: none; }
+    .panel-folleto__ayuda { margin: 0; font-size: 0.8rem; color: var(--muted); flex: none; }
     .panel-folleto__anadir-todos {
         border: 1px dashed var(--blue); background: var(--blue-soft); color: var(--blue);
-        border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+        border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; font-weight: 600; cursor: pointer; flex: none;
     }
-    .panel-folleto__lista { display: flex; flex-direction: column; gap: 6px; flex: 1; overflow-y: auto; }
+    .panel-folleto__lista { display: flex; flex-direction: column; gap: 6px; flex: 1; overflow-y: auto; min-height: 40px; }
     .panel-folleto__item {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
-        background: var(--light); border-radius: 8px; padding: 6px 8px; font-size: 0.8rem;
+        background: var(--light); border-radius: 8px; padding: 6px 8px; font-size: 0.8rem; flex: none;
     }
     .panel-folleto__item-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .panel-folleto__item-quitar {
         background: none; border: none; color: var(--danger); cursor: pointer; font-weight: 700;
         flex: none; padding: 2px 6px; font-size: 0.85rem;
     }
-    .panel-folleto__vacio { font-size: 0.82rem; color: var(--muted); text-align: center; padding: 20px 0; }
-    .panel-folleto__resumen { font-size: 0.85rem; color: var(--dark); border-top: 1px solid var(--border); padding-top: 10px; }
+    .panel-folleto__vacio { font-size: 0.82rem; color: var(--muted); text-align: center; padding: 20px 0; flex: none; }
+    .panel-folleto__resumen { font-size: 0.85rem; color: var(--dark); border-top: 1px solid var(--border); padding-top: 10px; flex: none; }
+    .panel-folleto__opciones { display: flex; flex-direction: column; gap: 6px; flex: none; }
+    .panel-folleto__opcion { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--dark); cursor: pointer; }
+    .panel-folleto__confirmacion { flex: none; }
     .panel-folleto__confirmacion p { margin: 0 0 10px; font-size: 0.85rem; }
-    .panel-folleto__botones { display: flex; gap: 8px; }
-    .panel-folleto__botones button { flex: 1; margin: 0; }
-    .panel-folleto__progreso { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
+    .panel-folleto__botones, .panel-folleto__botones-generar { display: flex; gap: 8px; }
+    .panel-folleto__botones button, .panel-folleto__botones-generar button { flex: 1; margin: 0; }
+    .panel-folleto__botones-generar button { font-size: 0.78rem; padding: 8px 6px; }
+    .panel-folleto__cancelar { width: 100%; margin: 8px 0 0; }
+    .panel-folleto__progreso { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); flex: none; }
     @media (max-width: 760px) {
         .panel-folleto {
             top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 75vh;
             border-left: none; border-top: 1px solid var(--border);
             border-radius: 16px 16px 0 0;
+        }
+        .panel-folleto--plegado {
+            top: auto; bottom: 14px; left: auto; right: 14px; height: auto;
         }
     }
 
@@ -812,30 +837,50 @@
      los filtros mientras decide qué productos incluir. -->
 <div class="panel-folleto" id="panelFolleto">
     <div class="panel-folleto__cabecera">
-        <h3><i class="fa-solid fa-file-pdf"></i> Generar folleto</h3>
-        <button type="button" class="panel-folleto__cerrar" id="botonCerrarPanelFolleto" title="Cancelar y salir" aria-label="Cancelar y salir">✕</button>
-    </div>
-    <p class="panel-folleto__ayuda">Marca el check de cada producto que quieras incluir en el folleto. También puedes quitarlo desde esta lista.</p>
-    <button type="button" class="panel-folleto__anadir-todos" id="botonAnadirTodosFolleto" style="display:none;">
-        Añadir todos los visibles (<span id="contadorAnadirTodos">0</span>)
-    </button>
-    <div class="panel-folleto__lista" id="listaPanelFolleto"></div>
-    <div class="panel-folleto__vacio" id="panelFolletoVacio">Todavía no has seleccionado ningún producto.</div>
-    <div class="panel-folleto__resumen"><strong id="contadorPanelFolleto">0</strong> producto(s) seleccionado(s)</div>
-    <div class="panel-folleto__confirmacion" id="confirmacionPanelFolleto" style="display:none;">
-        <p>¿Generar el folleto con estos productos?</p>
-        <div class="panel-folleto__botones">
-            <button type="button" class="boton-secundario" id="botonCancelarConfirmacionFolleto">Volver</button>
-            <button type="button" class="boton-principal" id="botonConfirmarGenerarFolleto">Sí, generar</button>
+        <h3><i class="fa-solid fa-file-pdf"></i> Generar folleto <span class="panel-folleto__badge" id="badgeContadorFolleto">0</span></h3>
+        <div class="panel-folleto__cabecera-botones">
+            <button type="button" class="panel-folleto__plegar" id="botonPlegarPanelFolleto" title="Minimizar panel" aria-label="Minimizar panel"><i class="fa-solid fa-chevron-down"></i></button>
+            <button type="button" class="panel-folleto__cerrar" id="botonCerrarPanelFolleto" title="Cancelar y salir" aria-label="Cancelar y salir">✕</button>
         </div>
     </div>
-    <div class="panel-folleto__botones" id="botonesPanelFolleto">
-        <button type="button" class="boton-secundario" id="botonCancelarFolleto">Cancelar</button>
-        <button type="button" class="boton-principal" id="botonGenerarFolletoPanel" disabled>Generar folleto</button>
-    </div>
-    <div class="panel-folleto__progreso" id="progresoPanelFolleto" style="display:none;">
-        <span class="cargando-spinner" style="border-color:rgba(15,23,42,0.15); border-top-color:var(--blue); width:16px; height:16px; border-width:2px;"></span>
-        <span id="textoProgresoFolleto">Generando…</span>
+    <div class="panel-folleto__cuerpo" id="cuerpoPanelFolleto">
+        <p class="panel-folleto__ayuda">Marca el check de cada producto que quieras incluir en el folleto. También puedes quitarlo desde esta lista.</p>
+        <button type="button" class="panel-folleto__anadir-todos" id="botonAnadirTodosFolleto" style="display:none;">
+            Añadir todos los visibles (<span id="contadorAnadirTodos">0</span>)
+        </button>
+        <div class="panel-folleto__lista" id="listaPanelFolleto"></div>
+        <div class="panel-folleto__vacio" id="panelFolletoVacio">Todavía no has seleccionado ningún producto.</div>
+        <div class="panel-folleto__resumen"><strong id="contadorPanelFolleto">0</strong> producto(s) seleccionado(s)</div>
+
+        <div class="panel-folleto__opciones" id="opcionesPanelFolleto">
+            <label class="panel-folleto__opcion"><input type="checkbox" id="checkIncluirPreciosFolleto" checked> Incluir precios</label>
+            <label class="panel-folleto__opcion"><input type="checkbox" id="checkAgruparFamiliaFolleto"> Agrupar por familia</label>
+        </div>
+
+        <div class="panel-folleto__confirmacion" id="confirmacionPanelFolleto" style="display:none;">
+            <p id="textoConfirmacionFolleto">¿Generar el folleto con estos productos?</p>
+            <div class="panel-folleto__botones">
+                <button type="button" class="boton-secundario" id="botonCancelarConfirmacionFolleto">Volver</button>
+                <button type="button" class="boton-principal" id="botonConfirmarGenerarFolleto">Sí, generar</button>
+            </div>
+        </div>
+
+        <div id="botonesPanelFolleto">
+            <div class="panel-folleto__botones-generar">
+                <button type="button" class="boton-secundario" id="botonGenerarFolletoListado" disabled>
+                    <i class="fa-solid fa-table-list"></i> Folleto listado
+                </button>
+                <button type="button" class="boton-secundario" id="botonGenerarFolletoImagenes" disabled>
+                    <i class="fa-solid fa-images"></i> Folleto con imágenes
+                </button>
+            </div>
+            <button type="button" class="boton-secundario panel-folleto__cancelar" id="botonCancelarFolleto">Cancelar</button>
+        </div>
+
+        <div class="panel-folleto__progreso" id="progresoPanelFolleto" style="display:none;">
+            <span class="cargando-spinner" style="border-color:rgba(15,23,42,0.15); border-top-color:var(--blue); width:16px; height:16px; border-width:2px;"></span>
+            <span id="textoProgresoFolleto">Generando…</span>
+        </div>
     </div>
 </div>
 
@@ -846,7 +891,7 @@
 <script src="assets/notificaciones.js?v=20261130a"></script>
 <script src="assets/tour.js?v=20261130a"></script>
 <script src="assets/ayuda-cliente.js?v=20261130a"></script>
-<script src="assets/folleto-catalogo-pdf.js?v=20261202a"></script>
+<script src="assets/folleto-catalogo-pdf.js?v=20261202b"></script>
 <script src="assets/propuesta-cliente.js?v=20261130a"></script>
 <script>
 // URL del mismo Apps Script que usa el sitio público — ver index.html
@@ -878,9 +923,9 @@ const PLACEHOLDER_IMG_ = '../assets/logos/logo_transparente.png';
 const ICONO_COPIAR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
 const ICONO_COPIADO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>';
 
-function urlImagenProducto_(p) {
+function urlImagenProducto_(p, tamano) {
     if (!p.img) return PLACEHOLDER_IMG_;
-    return 'https://lh3.googleusercontent.com/d/' + p.img + '=w300';
+    return 'https://lh3.googleusercontent.com/d/' + p.img + '=w' + (tamano || 300);
 }
 
 // Igual que ya le pasaba a escaparate.html con catálogos grandes:
@@ -2352,6 +2397,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         // descubrimiento parten de poolFiltradoActual_ (aquí ya se
         // reutiliza la lista ya ordenada, sin recalcular el filtro).
         listaFiltradaActual_ = lista;
+        actualizarAvisoCatalogo_();
 
         pintar_(lista, orden);
         pintarFiltrosActivos_();
@@ -2376,12 +2422,25 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // fase 2 — un parpadeo real, no un error de filtrado.
     let catalogoProvisional_ = true;
 
+    // Texto de "N producto(s) en tu catálogo" — a petición de Eloy
+    // (2/12/2026), seguido del número que de verdad cumple el filtro
+    // activo (si hay alguno) para saber de un vistazo cuántos han
+    // quedado tras aplicarlo, sin tener que contar las tarjetas.
+    function actualizarAvisoCatalogo_() {
+        let texto = productos.length + ' producto(s) en tu catálogo.';
+        if (catalogoProvisional_) texto += ' Calculando precios…';
+        if (listaFiltradaActual_.length !== productos.length) {
+            texto += ' ' + listaFiltradaActual_.length + ' producto(s) con el filtro aplicado.';
+        }
+        document.getElementById('aviso').textContent = texto;
+    }
+
     function mostrarContenidoInicial_(listaProductos, provisional) {
         productos = listaProductos;
         catalogoProvisional_ = !!provisional;
         document.getElementById('cargando').style.display = 'none';
         document.getElementById('contenido').style.display = 'block';
-        document.getElementById('aviso').textContent = productos.length + ' producto(s) en tu catálogo.' + (provisional ? ' Calculando precios…' : '');
+        actualizarAvisoCatalogo_();
 
         areasPresentes = Array.from(new Set(productos.map(function (p) { return p.area; }).filter(Boolean)));
         construirIndiceSugerencias_();
@@ -2410,6 +2469,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             document.getElementById('botonGenerarFolleto').addEventListener('click', function () {
                 if (modoFolletoActivo_) salirModoFolleto_(); else activarModoFolleto_();
             });
+            document.getElementById('botonPlegarPanelFolleto').addEventListener('click', alternarPlegadoPanelFolleto_);
             document.getElementById('botonCerrarPanelFolleto').addEventListener('click', salirModoFolleto_);
             document.getElementById('botonCancelarFolleto').addEventListener('click', salirModoFolleto_);
             document.getElementById('botonAnadirTodosFolleto').addEventListener('click', function () {
@@ -2417,13 +2477,12 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
                 actualizarPanelFolleto_();
                 sincronizarChecksGridFolleto_();
             });
-            document.getElementById('botonGenerarFolletoPanel').addEventListener('click', function () {
-                document.getElementById('botonesPanelFolleto').style.display = 'none';
-                document.getElementById('confirmacionPanelFolleto').style.display = 'block';
-            });
+            document.getElementById('botonGenerarFolletoListado').addEventListener('click', function () { pedirFormatoFolleto_('listado'); });
+            document.getElementById('botonGenerarFolletoImagenes').addEventListener('click', function () { pedirFormatoFolleto_('imagenes'); });
             document.getElementById('botonCancelarConfirmacionFolleto').addEventListener('click', function () {
+                formatoFolletoPendiente_ = null;
                 document.getElementById('confirmacionPanelFolleto').style.display = 'none';
-                document.getElementById('botonesPanelFolleto').style.display = 'flex';
+                document.getElementById('botonesPanelFolleto').style.display = 'block';
             });
             document.getElementById('botonConfirmarGenerarFolleto').addEventListener('click', confirmarYGenerarFolleto_);
 
@@ -2724,14 +2783,19 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // añadir de golpe todos los que cumplan el filtro actual). El
     // mapa se indexa por ref para poder quitar/comprobar en O(1)
     // tanto desde la tarjeta como desde el panel lateral.
+    let panelFolletoPlegado_ = false;
     function activarModoFolleto_() {
         modoFolletoActivo_ = true;
+        panelFolletoPlegado_ = false;
         document.body.classList.add('modo-folleto-activo');
         const botonChat = document.querySelector('.boton-chat-flotante');
         if (botonChat) botonChat.style.display = 'none';
-        document.getElementById('panelFolleto').style.display = 'flex';
+        const panel = document.getElementById('panelFolleto');
+        panel.style.display = 'flex';
+        panel.classList.remove('panel-folleto--plegado');
+        document.getElementById('botonPlegarPanelFolleto').innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
         document.getElementById('confirmacionPanelFolleto').style.display = 'none';
-        document.getElementById('botonesPanelFolleto').style.display = 'flex';
+        document.getElementById('botonesPanelFolleto').style.display = 'block';
         document.getElementById('progresoPanelFolleto').style.display = 'none';
         document.getElementById('botonGenerarFolleto').innerHTML = '<i class="fa-solid fa-xmark"></i> Salir del modo folleto';
         aplicarFiltros_(); // repinta la rejilla ya con los checks
@@ -2750,6 +2814,17 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         aplicarFiltros_();
     }
 
+    // Plegar/desplegar (Fase 25, 2/12/2026) — a petición de Eloy, para
+    // poder ver la rejilla entera sin que el panel la tape mientras se
+    // sigue eligiendo; la selección en curso no se pierde al plegarlo,
+    // solo deja de verse la lista/opciones hasta volver a desplegarlo.
+    function alternarPlegadoPanelFolleto_() {
+        panelFolletoPlegado_ = !panelFolletoPlegado_;
+        document.getElementById('panelFolleto').classList.toggle('panel-folleto--plegado', panelFolletoPlegado_);
+        document.getElementById('botonPlegarPanelFolleto').innerHTML = panelFolletoPlegado_
+            ? '<i class="fa-solid fa-chevron-up"></i>' : '<i class="fa-solid fa-chevron-down"></i>';
+    }
+
     // Refleja en cada tarjeta ya pintada el estado real de la
     // selección — se usa tras tocar el check de una tarjeta o quitar
     // un producto desde el panel, para no tener que repintar toda la
@@ -2764,9 +2839,9 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     function actualizarPanelFolleto_() {
         const lista = document.getElementById('listaPanelFolleto');
         const vacio = document.getElementById('panelFolletoVacio');
-        const contador = document.getElementById('contadorPanelFolleto');
         const seleccionados = Array.from(seleccionFolletoMapa_.values());
-        contador.textContent = seleccionados.length;
+        document.getElementById('contadorPanelFolleto').textContent = seleccionados.length;
+        document.getElementById('badgeContadorFolleto').textContent = seleccionados.length;
         vacio.style.display = seleccionados.length ? 'none' : 'block';
         lista.innerHTML = seleccionados.map(function (p) {
             return '<div class="panel-folleto__item">' +
@@ -2794,7 +2869,8 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         } else {
             botonTodos.style.display = 'none';
         }
-        document.getElementById('botonGenerarFolletoPanel').disabled = !seleccionados.length || folletoGenerandoAhora_;
+        document.getElementById('botonGenerarFolletoListado').disabled = !seleccionados.length || folletoGenerandoAhora_;
+        document.getElementById('botonGenerarFolletoImagenes').disabled = !seleccionados.length || folletoGenerandoAhora_;
     }
 
     function alternarSeleccionFolleto_(p) {
@@ -2804,11 +2880,45 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         sincronizarChecksGridFolleto_();
     }
 
+    // Construye las filas en el formato común a ambos generadores de
+    // PDF — a petición de Eloy, con la opción de ocultar los precios
+    // (el cliente puede querer un folleto "solo catálogo", sin
+    // condiciones comerciales visibles) y de agrupar por familia.
+    // "imagenUrl" solo se usa en el folleto con imágenes; en el de
+    // listado se ignora sin más.
+    function construirFilasFolleto_(seleccionados, incluirPrecios) {
+        return seleccionados.map(function (p) {
+            const precio = calcularPrecioFolletoProducto_(p);
+            return {
+                nombre: p.nombre, ref: p.ref, familia: p.familia || '—',
+                precioSin: incluirPrecios ? precio.sin : null,
+                precioCon: incluirPrecios ? precio.con : null,
+                etiqueta: precio.etiqueta, promoTexto: precio.promoTexto, fechaPromo: precio.fechaPromo,
+                imagenUrl: p.img ? urlImagenProducto_(p, 500) : null,
+            };
+        });
+    }
+
+    let formatoFolletoPendiente_ = null; // 'listado' | 'imagenes'
+    function pedirFormatoFolleto_(formato) {
+        formatoFolletoPendiente_ = formato;
+        const seleccionados = seleccionFolletoMapa_.size;
+        document.getElementById('textoConfirmacionFolleto').textContent =
+            '¿Generar el folleto en formato ' + (formato === 'imagenes' ? 'CON IMÁGENES' : 'LISTADO') +
+            ' con ' + seleccionados + ' producto(s) seleccionado(s)?';
+        document.getElementById('botonesPanelFolleto').style.display = 'none';
+        document.getElementById('confirmacionPanelFolleto').style.display = 'block';
+    }
+
     let intervaloCuentaAtrasFolleto_ = null;
     async function confirmarYGenerarFolleto_() {
         if (folletoGenerandoAhora_) return;
         const seleccionados = Array.from(seleccionFolletoMapa_.values());
         if (!seleccionados.length) return;
+        const formato = formatoFolletoPendiente_ || 'listado';
+        const incluirPrecios = document.getElementById('checkIncluirPreciosFolleto').checked;
+        const agruparPorFamilia = document.getElementById('checkAgruparFamiliaFolleto').checked;
+
         folletoGenerandoAhora_ = true;
         document.getElementById('confirmacionPanelFolleto').style.display = 'none';
         document.getElementById('botonesPanelFolleto').style.display = 'none';
@@ -2817,42 +2927,47 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const textoProgreso = document.getElementById('textoProgresoFolleto');
         progreso.style.display = 'flex';
 
-        // Estimación orientativa (no una medición real: jsPDF-autoTable
-        // dibuja la tabla entera de una vez, así que no hay un progreso
-        // "de verdad" fila a fila) — solo para que el usuario sepa
-        // cuánto puede tardar antes de que el folleto se descargue.
-        let restante = Math.max(2, Math.ceil(seleccionados.length / 80));
-        textoProgreso.textContent = 'Generando folleto… tiempo estimado: ' + restante + ' s';
-        clearInterval(intervaloCuentaAtrasFolleto_);
-        intervaloCuentaAtrasFolleto_ = setInterval(function () {
-            restante -= 1;
-            textoProgreso.textContent = restante > 0 ? ('Generando folleto… tiempo estimado: ' + restante + ' s') : 'Terminando…';
-            if (restante <= 0) clearInterval(intervaloCuentaAtrasFolleto_);
-        }, 1000);
-
-        // Deja pintar el aviso de "Generando…" antes de bloquear el
-        // hilo con el dibujado del PDF (síncrono) — mientras tanto, el
-        // resto de la página (filtros, selección para OTRO folleto
-        // posterior) sigue totalmente operativa; lo único bloqueado es
-        // volver a pedir un folleto (botón/confirmación deshabilitados
-        // más abajo hasta que este termine).
-        await new Promise(function (r) { setTimeout(r, 30); });
+        const filas = construirFilasFolleto_(seleccionados, incluirPrecios);
 
         try {
-            const filas = seleccionados.map(function (p) {
-                const precio = calcularPrecioFolletoProducto_(p);
-                return {
-                    nombre: p.nombre, ref: p.ref, familia: p.familia || '—',
-                    precioSin: precio.sin, precioCon: precio.con,
-                    etiqueta: precio.etiqueta, promoTexto: precio.promoTexto, fechaPromo: precio.fechaPromo,
-                };
-            });
-            const doc = await window.generarFolletoCatalogoPdf_({ filas: filas, cliente: datosClienteFolleto_ });
+            let doc;
+            if (formato === 'imagenes') {
+                // El folleto con imágenes SÍ tiene un progreso real (la
+                // carga de cada foto es la parte lenta) — se informa el
+                // avance de verdad en vez de una estimación.
+                doc = await window.generarFolletoCatalogoImagenesPdf_({
+                    filas: filas, cliente: datosClienteFolleto_, incluirPrecios: incluirPrecios, agruparPorFamilia: agruparPorFamilia,
+                    onProgreso: function (completadas, total, restantesMs) {
+                        textoProgreso.textContent = completadas < total
+                            ? 'Generando folleto… (' + completadas + '/' + total + ', ~' + Math.max(1, Math.round(restantesMs / 1000)) + ' s)'
+                            : 'Componiendo folleto…';
+                    },
+                });
+            } else {
+                // El de listado (tabla) no tiene una fase lenta propia —
+                // estimación orientativa solo para que el usuario sepa
+                // cuánto puede tardar antes de que se descargue.
+                let restante = Math.max(2, Math.ceil(seleccionados.length / 80));
+                textoProgreso.textContent = 'Generando folleto… tiempo estimado: ' + restante + ' s';
+                clearInterval(intervaloCuentaAtrasFolleto_);
+                intervaloCuentaAtrasFolleto_ = setInterval(function () {
+                    restante -= 1;
+                    textoProgreso.textContent = restante > 0 ? ('Generando folleto… tiempo estimado: ' + restante + ' s') : 'Terminando…';
+                    if (restante <= 0) clearInterval(intervaloCuentaAtrasFolleto_);
+                }, 1000);
+                // Deja pintar el aviso de "Generando…" antes de bloquear
+                // el hilo con el dibujado del PDF (síncrono) — mientras
+                // tanto, el resto de la página (filtros, seguir
+                // eligiendo para OTRO folleto posterior) sigue operativo;
+                // lo único bloqueado es volver a pedir un folleto.
+                await new Promise(function (r) { setTimeout(r, 30); });
+                doc = await window.generarFolletoCatalogoPdf_({ filas: filas, cliente: datosClienteFolleto_, incluirPrecios: incluirPrecios, agruparPorFamilia: agruparPorFamilia });
+            }
             if (!doc) {
                 avisoError.textContent = 'No se ha podido generar el folleto. Comprueba tu conexión e inténtalo de nuevo.';
                 avisoError.classList.add('activo');
             } else {
-                doc.save('folleto-productos-' + new Date().toLocaleDateString('es-ES').replace(/\//g, '-') + '.pdf');
+                doc.save('folleto-productos-' + (formato === 'imagenes' ? 'imagenes-' : '') + new Date().toLocaleDateString('es-ES').replace(/\//g, '-') + '.pdf');
             }
         } catch (e) {
             console.error('Error generando el folleto en PDF:', e);
@@ -2861,9 +2976,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         } finally {
             clearInterval(intervaloCuentaAtrasFolleto_);
             folletoGenerandoAhora_ = false;
+            formatoFolletoPendiente_ = null;
             document.getElementById('botonCerrarPanelFolleto').disabled = false;
             progreso.style.display = 'none';
-            document.getElementById('botonesPanelFolleto').style.display = 'flex';
+            document.getElementById('botonesPanelFolleto').style.display = 'block';
             actualizarPanelFolleto_();
         }
     }

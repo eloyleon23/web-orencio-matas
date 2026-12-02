@@ -14,8 +14,12 @@
 // archivo solo dibuja, nunca vuelve a calcular ningún precio.
 //
 // opciones = {
-//   filas: [{ nombre, ref, familia, precioSin, precioCon, etiqueta, promoTexto, fechaPromo }],
+//   filas: [{ nombre, ref, familia, precioSin, precioCon, etiqueta, promoTexto, fechaPromo, imagenUrl }],
 //   cliente: { nombre, direccion },
+//   incluirPrecios: bool (default true) — a petición de Eloy, poder
+//     generar un folleto "solo catálogo" sin mostrar precios.
+//   agruparPorFamilia: bool (default false) — agrupa las filas bajo
+//     un encabezado por familia en vez de listarlas sin más.
 // }
 
 const EMPRESA_FOLLETO_CATALOGO_ = {
@@ -78,6 +82,8 @@ window.generarFolletoCatalogoPdf_ = async function (opciones) {
     const filas = (opciones && opciones.filas) || [];
     if (!filas.length) return null;
     const infoCliente = (opciones && opciones.cliente) || {};
+    const incluirPrecios = !(opciones && opciones.incluirPrecios === false);
+    const agruparPorFamilia = !!(opciones && opciones.agruparPorFamilia);
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
@@ -146,7 +152,15 @@ window.generarFolletoCatalogoPdf_ = async function (opciones) {
     doc.setFont('helvetica', 'normal');
     y += 20;
 
-    const filasTabla = filas.map(function (f) {
+    // Sin columna de Familia cuando se agrupa por familia (ya queda
+    // dicho en el encabezado de cada grupo) — y sin las dos columnas
+    // de precio cuando "incluirPrecios" está desactivado.
+    const mostrarColumnaFamilia = !agruparPorFamilia;
+    const cabecera = ['Producto', 'Referencia'];
+    if (mostrarColumnaFamilia) cabecera.push('Familia');
+    if (incluirPrecios) cabecera.push('P. unit. sin IVA', 'P. unit. con IVA');
+
+    function filaDeTabla_(f) {
         let nombreCelda = f.nombre;
         if (f.etiqueta || f.promoTexto) {
             const prefijos = [];
@@ -155,26 +169,59 @@ window.generarFolletoCatalogoPdf_ = async function (opciones) {
             nombreCelda = '[' + prefijos.join(' · ') + '] ' + nombreCelda;
         }
         if (f.fechaPromo) nombreCelda += '\nVálido hasta el ' + f.fechaPromo;
-        return [
-            nombreCelda,
-            f.ref,
-            f.familia || '—',
+        const fila = [nombreCelda, f.ref];
+        if (mostrarColumnaFamilia) fila.push(f.familia || '—');
+        if (incluirPrecios) fila.push(
             f.precioSin != null ? formatoEurosFolletoCatalogo_(f.precioSin) : '—',
-            f.precioCon != null ? formatoEurosFolletoCatalogo_(f.precioCon) : 'Consultar',
-        ];
-    });
+            f.precioCon != null ? formatoEurosFolletoCatalogo_(f.precioCon) : 'Consultar'
+        );
+        return fila;
+    }
+
+    // Filas de encabezado de familia (colSpan a todo lo ancho) — se
+    // marcan por índice para dárseles un estilo propio en didParseCell,
+    // igual que ya hace el resto de folletos del sitio con sus filas
+    // "especiales" (p.ej. "X ud. sin cargo" en la lista de la compra).
+    const filasAgrupadorIndices_ = new Set();
+    let filasTabla;
+    if (agruparPorFamilia) {
+        const porFamilia = {};
+        filas.forEach(function (f) {
+            const clave = f.familia || '—';
+            (porFamilia[clave] = porFamilia[clave] || []).push(f);
+        });
+        filasTabla = [];
+        Object.keys(porFamilia).sort(function (a, b) { return a.localeCompare(b, 'es'); }).forEach(function (familia) {
+            filasAgrupadorIndices_.add(filasTabla.length);
+            filasTabla.push([{ content: familia + ' (' + porFamilia[familia].length + ' producto(s))', colSpan: cabecera.length }]);
+            porFamilia[familia].forEach(function (f) { filasTabla.push(filaDeTabla_(f)); });
+        });
+    } else {
+        filasTabla = filas.map(filaDeTabla_);
+    }
+
+    const columnStyles = {};
+    let indiceColumna = 2;
+    if (mostrarColumnaFamilia) { columnStyles[indiceColumna] = { cellWidth: 70, overflow: 'ellipsize' }; indiceColumna++; }
+    if (incluirPrecios) {
+        columnStyles[indiceColumna] = { cellWidth: 75 }; indiceColumna++;
+        columnStyles[indiceColumna] = { cellWidth: 75 }; indiceColumna++;
+    }
 
     doc.autoTable({
         startY: y + 14,
         margin: { bottom: 50 },
-        head: [['Producto', 'Referencia', 'Familia', 'P. unit. sin IVA', 'P. unit. con IVA']],
+        head: [cabecera],
         body: filasTabla,
         styles: { fontSize: 8, cellPadding: 5 },
         headStyles: { fillColor: [211, 47, 47], textColor: 255 },
-        columnStyles: {
-            2: { cellWidth: 70, overflow: 'ellipsize' },
-            3: { cellWidth: 75 },
-            4: { cellWidth: 75 },
+        columnStyles: columnStyles,
+        didParseCell: function (data) {
+            if (data.section === 'body' && filasAgrupadorIndices_.has(data.row.index)) {
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.fillColor = [237, 240, 244];
+                data.cell.styles.textColor = [40, 43, 50];
+            }
         },
         didDrawPage: dibujarPie_,
     });
@@ -200,12 +247,287 @@ window.generarFolletoCatalogoPdf_ = async function (opciones) {
         });
         doc.setFont('helvetica', 'normal');
     };
-    dibujarAviso_('Los precios indicados pueden variar respecto a los de este documento en el momento de la compra.');
+    if (incluirPrecios) {
+        dibujarAviso_('Los precios indicados pueden variar respecto a los de este documento en el momento de la compra.');
+    }
 
     // El pie no se dibuja solo en didDrawPage de autoTable si al final
     // se añaden más líneas tras la tabla sin pasar por otra página —
     // se redibuja aquí por si acaso, para la página actual.
     dibujarPie_({ pageNumber: doc.internal.getNumberOfPages() });
 
+    return doc;
+};
+
+// ── Folleto con imágenes (Fase 25, 2/12/2026) ───────────────────────
+// Mismo dato de entrada que generarFolletoCatalogoPdf_, pero en vez de
+// una tabla de texto dibuja una rejilla de tarjetas con foto — mismo
+// planteamiento que el folleto de temporada/destacados de la web
+// pública (construirDocumentoPdfListaCompraFolleto_ en index.html:
+// 3 columnas x 3 filas por página, imágenes cargadas por tandas para
+// no disparar un 429 de googleusercontent.com), adaptado y
+// simplificado para el área de clientes (sin QR, sin perfil público/
+// profesional — aquí SIEMPRE es precio de mayor).
+
+function cargarImagenCatalogoFolleto_(url) {
+    return new Promise(function (resolve) {
+        if (!url) { resolve(null); return; }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        let resuelto = false;
+        const terminar = function (v) { if (!resuelto) { resuelto = true; resolve(v); } };
+        const timer = setTimeout(function () { terminar(null); }, 9000);
+        img.onload = function () {
+            clearTimeout(timer);
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.naturalWidth || 300;
+                canvas.height = img.naturalHeight || 300;
+                canvas.getContext('2d').drawImage(img, 0, 0);
+                terminar({ dataUrl: canvas.toDataURL('image/jpeg', 0.86), width: canvas.width, height: canvas.height });
+            } catch (e) { terminar(null); } // canvas contaminado u otro fallo — la tarjeta cae al hueco "sin imagen"
+        };
+        img.onerror = function () { clearTimeout(timer); terminar(null); };
+        img.src = url;
+    });
+}
+async function cargarImagenCatalogoFolletoConReintento_(url) {
+    if (!url) return null;
+    const primero = await cargarImagenCatalogoFolleto_(url);
+    if (primero) return primero;
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    return cargarImagenCatalogoFolleto_(url);
+}
+// Tandas pequeñas y espaciadas — mismo motivo que en index.html/
+// escaparate.html: pedir todas las fotos de golpe dispara un 429
+// (Too Many Requests) de googleusercontent.com con más de un puñado
+// de productos. onProgreso(completadas, total, msRestantesEstimados)
+// se llama tras cada tanda con una estimación real a partir de la
+// media de lo ya cargado.
+async function cargarImagenesCatalogoFolletoEnTandas_(urls, onProgreso) {
+    const TAMANO_TANDA = 2, ESPERA_MS = 550;
+    const resultados = new Array(urls.length);
+    const inicio = Date.now();
+    for (let i = 0; i < urls.length; i += TAMANO_TANDA) {
+        const tanda = urls.slice(i, i + TAMANO_TANDA);
+        const parcial = await Promise.all(tanda.map(cargarImagenCatalogoFolletoConReintento_));
+        parcial.forEach(function (r, j) { resultados[i + j] = r; });
+        const completadas = Math.min(i + TAMANO_TANDA, urls.length);
+        if (onProgreso) {
+            const transcurridoMs = Date.now() - inicio;
+            const msPorItem = transcurridoMs / completadas;
+            const restantesMs = msPorItem * (urls.length - completadas);
+            onProgreso(completadas, urls.length, restantesMs);
+        }
+        if (i + TAMANO_TANDA < urls.length) await new Promise(function (r) { setTimeout(r, ESPERA_MS); });
+    }
+    return resultados;
+}
+
+function dibujarTarjetaCatalogoImagenPdf_(doc, x, y, w, h, foto, f, colorAccent, incluirPrecios) {
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(226, 228, 232);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(x, y, w, h, 2.5, 2.5, 'FD');
+
+    const pad = 3.2;
+    const imgBoxH = h * (incluirPrecios ? 0.42 : 0.55);
+    const imgBoxY = y + pad;
+    if (foto) {
+        const escala = Math.min((w - pad * 2) / foto.width, imgBoxH / foto.height);
+        const dw = foto.width * escala, dh = foto.height * escala;
+        doc.addImage(foto.dataUrl, 'JPEG', x + (w - dw) / 2, imgBoxY + (imgBoxH - dh) / 2, dw, dh);
+    } else {
+        doc.setFillColor(248, 249, 250);
+        doc.rect(x + pad, imgBoxY, w - pad * 2, imgBoxH, 'F');
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(7);
+        doc.setTextColor(170, 173, 180);
+        doc.text('Sin imagen', x + w / 2, imgBoxY + imgBoxH / 2, { align: 'center' });
+    }
+
+    if (f.etiqueta || f.promoTexto) {
+        const txt = [f.etiqueta, f.promoTexto ? f.promoTexto.toString().toUpperCase() : null].filter(Boolean).join(' · ');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6);
+        const tw = doc.getTextWidth(txt) + 5, th = 4.4;
+        doc.setFillColor(colorAccent[0], colorAccent[1], colorAccent[2]);
+        doc.roundedRect(x + pad, imgBoxY + 1.2, tw, th, 1.3, 1.3, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.text(txt, x + pad + tw / 2, imgBoxY + 1.2 + th / 2 + 0.8, { align: 'center' });
+    }
+
+    let ty = imgBoxY + imgBoxH + 5;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(30, 33, 37);
+    const nombreLineas = doc.splitTextToSize(f.nombre, w - pad * 2).slice(0, 2);
+    doc.text(nombreLineas, x + pad, ty);
+    ty += nombreLineas.length * 3.3 + 1.2;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.8);
+    doc.setTextColor(140, 143, 150);
+    let linea = 'Ref: ' + f.ref + (f.familia ? ' · ' + f.familia : '');
+    const maxW = w - pad * 2;
+    while (doc.getTextWidth(linea) > maxW && linea.length > 1) linea = linea.slice(0, -1);
+    doc.text(linea, x + pad, ty);
+    ty += 4.3;
+
+    if (incluirPrecios) {
+        if (f.precioCon == null) {
+            doc.setFont('helvetica', 'italic');
+            doc.setFontSize(7);
+            doc.setTextColor(150, 153, 160);
+            doc.text('Consultar precio', x + pad, ty);
+        } else {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(12);
+            doc.setTextColor(colorAccent[0], colorAccent[1], colorAccent[2]);
+            doc.text(formatoEurosFolletoCatalogo_(f.precioCon), x + pad, ty);
+            ty += 5;
+            if (f.precioSin != null) {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(6);
+                doc.setTextColor(140, 143, 150);
+                doc.text(formatoEurosFolletoCatalogo_(f.precioSin) + ' sin IVA', x + pad, ty);
+            }
+        }
+    }
+    if (f.fechaPromo) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(5.5);
+        doc.setTextColor(150, 153, 160);
+        doc.text('Válido hasta ' + f.fechaPromo, x + pad, y + h - 2.2);
+    }
+}
+
+window.generarFolletoCatalogoImagenesPdf_ = async function (opciones) {
+    await cargarLibreriasFolletoCatalogo_();
+    if (typeof window.jspdf === 'undefined') return null;
+    let filas = (opciones && opciones.filas) || [];
+    if (!filas.length) return null;
+    const infoCliente = (opciones && opciones.cliente) || {};
+    const incluirPrecios = !(opciones && opciones.incluirPrecios === false);
+    const agruparPorFamilia = !!(opciones && opciones.agruparPorFamilia);
+    const onProgreso = opciones && opciones.onProgreso;
+
+    if (agruparPorFamilia) {
+        filas = filas.slice().sort(function (a, b) {
+            return (a.familia || '—').localeCompare(b.familia || '—', 'es') || a.nombre.localeCompare(b.nombre, 'es');
+        });
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const pageW = 210, margin = 14;
+    const colorAccent = [211, 47, 47];
+    // Hueco de cabecera algo mayor que el folleto de listado: aquí
+    // también se repite el nombre/dirección del cliente en cada
+    // página (y la familia actual, si se agrupa).
+    const headerBottomY = agruparPorFamilia ? 37 : 32;
+    const footerTopY = 264;
+    const contentRight = pageW - margin;
+    const contentWidth = contentRight - margin;
+
+    const logoEnNavbar = document.querySelector('.navbar-om__logo');
+    const logo = await cargarImagenComoDataUrlFolletoCatalogo_(logoEnNavbar ? (logoEnNavbar.currentSrc || logoEnNavbar.src) : 'assets/logo-orencio.png');
+
+    function truncarAUnaLinea_(texto, maxW) {
+        let linea = texto;
+        while (doc.getTextWidth(linea) > maxW && linea.length > 1) linea = linea.slice(0, -1);
+        return linea;
+    }
+
+    function dibujarCabecera_(familiaActual) {
+        doc.setFillColor(colorAccent[0], colorAccent[1], colorAccent[2]);
+        doc.rect(0, 0, pageW, 3, 'F');
+        if (logo) {
+            const logoH = 11, logoW = logoH * (logo.width / logo.height);
+            doc.addImage(logo.dataUrl, 'PNG', margin, 8, logoW, logoH);
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(30, 33, 37);
+        doc.text('FOLLETO DE PRODUCTOS', contentRight, 12, { align: 'right' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(120, 123, 130);
+        doc.text('Precios profesionales (al por mayor) · Generado el ' + new Date().toLocaleDateString('es-ES'), contentRight, 17, { align: 'right' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(90, 93, 100);
+        const textoCliente = truncarAUnaLinea_('Cliente: ' + (infoCliente.nombre || '—') + (infoCliente.direccion ? ' — ' + infoCliente.direccion : ''), contentWidth);
+        doc.text(textoCliente, margin, 24);
+        if (familiaActual) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5);
+            doc.setTextColor(colorAccent[0], colorAccent[1], colorAccent[2]);
+            doc.text(truncarAUnaLinea_('Familia: ' + familiaActual, contentWidth), margin, 29.5);
+        }
+        doc.setDrawColor(226, 228, 232);
+        doc.setLineWidth(0.3);
+        doc.line(margin, headerBottomY - 4, contentRight, headerBottomY - 4);
+    }
+
+    function dibujarPie_(numPagina, totalPaginas) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(6);
+        doc.setTextColor(160, 163, 170);
+        const lineas = doc.splitTextToSize(TEXTOS_DISCLAIMER_FOLLETO_CATALOGO_.join('  ·  '), contentWidth);
+        lineas.forEach(function (linea, i) { doc.text(linea, (margin + contentRight) / 2, footerTopY - 10 + i * 2.6, { align: 'center' }); });
+        doc.setDrawColor(226, 228, 232);
+        doc.setLineWidth(0.3);
+        doc.line(margin, footerTopY, contentRight, footerTopY);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(30, 33, 37);
+        doc.text(EMPRESA_FOLLETO_CATALOGO_.nombre, margin, footerTopY + 6);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.6);
+        doc.setTextColor(110, 113, 120);
+        doc.text(EMPRESA_FOLLETO_CATALOGO_.direccion, margin, footerTopY + 10.5);
+        doc.text(EMPRESA_FOLLETO_CATALOGO_.horario, margin, footerTopY + 14.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.6);
+        doc.setTextColor(150, 153, 160);
+        doc.text('Página ' + numPagina + ' de ' + totalPaginas, contentRight, footerTopY + 14.5, { align: 'right' });
+    }
+
+    const urls = filas.map(function (f) { return f.imagenUrl || null; });
+    const fotos = await cargarImagenesCatalogoFolletoEnTandas_(urls, onProgreso);
+
+    const numCols = 3, numFilas = 3;
+    const colGap = 6, rowGap = 6;
+    const colW = (contentWidth - colGap * (numCols - 1)) / numCols;
+    const cardH = (footerTopY - headerBottomY - 6 - rowGap * (numFilas - 1)) / numFilas;
+    const porPagina = numCols * numFilas;
+
+    let familiaPagina = null;
+    let indiceEnPagina = 0;
+    filas.forEach(function (f, i) {
+        const familiaDeEste = agruparPorFamilia ? (f.familia || '—') : null;
+        const familiaCambia = agruparPorFamilia && familiaDeEste !== familiaPagina;
+        const necesitaPagina = i === 0 || indiceEnPagina >= porPagina || familiaCambia;
+        if (necesitaPagina) {
+            if (i > 0) doc.addPage();
+            familiaPagina = familiaDeEste;
+            dibujarCabecera_(familiaPagina);
+            indiceEnPagina = 0;
+        }
+        const fila = Math.floor(indiceEnPagina / numCols);
+        const col = indiceEnPagina % numCols;
+        const x = margin + col * (colW + colGap);
+        const y = headerBottomY + 2 + fila * (cardH + rowGap);
+        dibujarTarjetaCatalogoImagenPdf_(doc, x, y, colW, cardH, fotos[i], f, colorAccent, incluirPrecios);
+        indiceEnPagina++;
+    });
+
+    const totalPaginas = doc.internal.getNumberOfPages();
+    for (let pag = 1; pag <= totalPaginas; pag++) {
+        doc.setPage(pag);
+        dibujarPie_(pag, totalPaginas);
+    }
     return doc;
 };
