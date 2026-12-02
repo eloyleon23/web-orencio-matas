@@ -11,7 +11,7 @@
      señalaba el propio informe de Lighthouse: adelanta la conexión
      (DNS+TLS) a los orígenes de terceros que de verdad se usan en esta
      página (imágenes de producto y catálogo en vivo vía Apps Script,
-     Supabase, fuentes, Font Awesome), antes de que el navegador
+     Supabase, fuentes, jsPDF para el folleto), antes de que el navegador
      descubra la primera petición real a cada uno. -->
 <link rel="preconnect" href="https://lh3.googleusercontent.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
@@ -20,8 +20,6 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://ptuwaqfrphmsmaadedta.supabase.co">
 <link rel="stylesheet" href="assets/estilos.css?v=20261130a">
-<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"></noscript>
 <style>
     body { display: block; }
 
@@ -279,6 +277,11 @@
         line-height: 1; padding: 2px 4px; border-radius: 4px; opacity: 0.6; flex: none;
     }
     .producto-tarjeta__ref-copiar svg { width: 13px; height: 13px; }
+    /* Iconos SVG en línea (Fase 26, rendimiento) — mismo tamaño que
+       tenía el icono de Font Awesome que sustituyen: 1em, relativo al
+       tamaño de letra de cada sitio donde se usan (igual que ya hacía
+       la fuente de iconos). */
+    .icono-fa { display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em; flex: none; }
     .producto-tarjeta__ref-copiar:hover { opacity: 1; background: var(--light); }
     /* min-height — a petición de Eloy (informe de Lighthouse: CLS de
        0.736, casi todo atribuido a #rejilla): el bloque de precio
@@ -675,7 +678,7 @@
 <!-- Botón flotante "subir arriba" — mismo estilo que la web pública
      (ver #btn-subir-arriba en index.html). -->
 <button id="btnSubirArriba" title="Subir arriba" aria-label="Subir arriba">
-    <i class="fa-solid fa-arrow-up"></i>
+    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>
 </button>
 
 <!-- Botón flotante "Mi pedido" (Fase 4) — oculto hasta saber si hay
@@ -685,7 +688,7 @@
      clics — propuesta.html se conserva igual para quien llegue desde
      "Mis pedidos". -->
 <button type="button" id="btnMiPedido" title="Ver mi pedido">
-    <i class="fa-solid fa-cart-shopping"></i>
+    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
     <span>Mi pedido</span>
     <span id="btnMiPedido__contador" style="display:none;">0</span>
 </button>
@@ -723,7 +726,7 @@
                     <div id="chipsAreas"></div>
                     <button type="button" class="chip-filtro chip-filtro--limpiar" id="botonLimpiarFiltros" style="display:none;">✕ Limpiar filtros</button>
                     <button type="button" class="chip-filtro" id="botonGenerarFolleto">
-                        <i class="fa-solid fa-file-pdf"></i> Generar folleto
+                        <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg> Generar folleto
                     </button>
                 </div>
             </div>
@@ -737,7 +740,7 @@
             <div id="bloqueSigueExplorando" class="modulo-descubrimiento" style="display:none;">
                 <div class="modulo-descubrimiento__cabecera">
                     <p class="modulo-descubrimiento__titulo">
-                        <span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--azul"><i class="fa-solid fa-layer-group"></i></span>
+                        <span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--azul"><svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></span>
                         Sigue explorando
                     </p>
                 </div>
@@ -747,7 +750,7 @@
         </div>
 
         <div class="banner-modo-folleto" id="bannerModoFolleto">
-            <i class="fa-solid fa-circle-info"></i>
+            <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             <span>Modo folleto: marca el check de cada producto para añadirlo al folleto. Ver detalle, chat y pedido quedan desactivados mientras tanto.</span>
         </div>
         <div class="rejilla-productos" id="rejilla"></div>
@@ -777,7 +780,7 @@
                 <div class="modal-detalle__meta" id="modalDetalleMeta"></div>
                 <div class="modal-detalle__precio-bloque" id="modalDetallePrecio"></div>
                 <button type="button" class="boton-carrito-anadir boton-carrito-anadir--detalle" id="modalDetalleBotonCarrito" style="display:none;">
-                    <i class="fa-solid fa-cart-shopping"></i>
+                    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
                     <span class="modal-detalle__boton-carrito-texto">Añadir al pedido</span>
                     <span class="boton-carrito-anadir__mas">+</span>
                 </button>
@@ -879,9 +882,9 @@
      los filtros mientras decide qué productos incluir. -->
 <div class="panel-folleto" id="panelFolleto">
     <div class="panel-folleto__cabecera">
-        <h3><i class="fa-solid fa-file-pdf"></i> Generar folleto <span class="panel-folleto__badge" id="badgeContadorFolleto">0</span></h3>
+        <h3><svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg> Generar folleto <span class="panel-folleto__badge" id="badgeContadorFolleto">0</span></h3>
         <div class="panel-folleto__cabecera-botones">
-            <button type="button" class="panel-folleto__plegar" id="botonPlegarPanelFolleto" title="Minimizar panel" aria-label="Minimizar panel"><i class="fa-solid fa-chevron-down"></i></button>
+            <button type="button" class="panel-folleto__plegar" id="botonPlegarPanelFolleto" title="Minimizar panel" aria-label="Minimizar panel"><svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
             <button type="button" class="panel-folleto__cerrar" id="botonCerrarPanelFolleto" title="Cancelar y salir" aria-label="Cancelar y salir">✕</button>
         </div>
     </div>
@@ -910,10 +913,10 @@
         <div id="botonesPanelFolleto">
             <div class="panel-folleto__botones-generar">
                 <button type="button" class="boton-secundario" id="botonGenerarFolletoListado" disabled>
-                    <i class="fa-solid fa-table-list"></i> Folleto listado
+                    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg> Folleto listado
                 </button>
                 <button type="button" class="boton-secundario" id="botonGenerarFolletoImagenes" disabled>
-                    <i class="fa-solid fa-images"></i> Folleto con imágenes
+                    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg> Folleto con imágenes
                 </button>
             </div>
             <button type="button" class="boton-secundario panel-folleto__cancelar" id="botonCancelarFolleto">Cancelar</button>
@@ -970,6 +973,35 @@ const PLACEHOLDER_IMG_ = 'assets/placeholder-producto.png';
 // del grid y por el del modal de detalle.
 const ICONO_COPIAR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
 const ICONO_COPIADO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>';
+
+// Fase 26 (rendimiento, 2/12/2026): Font Awesome (CDN) se cargaba
+// entero para esta página — 18,5 KiB de CSS (del que el informe de
+// Lighthouse decía que no se usaba casi nada) más 153 KiB de la
+// fuente de iconos, solo para un puñado de iconos sueltos. Se
+// sustituye por SVG en línea (mismo criterio que ICONO_COPIAR_, ya
+// usado en esta página) — sin fuente ni CSS externos que cargar.
+const RUTAS_ICONO_FA_ = {
+    'arrow-up': '<path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path>',
+    'cart-shopping': '<circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>',
+    'file-pdf': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>',
+    'layer-group': '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
+    'circle-info': '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>',
+    'chevron-down': '<polyline points="6 9 12 15 18 9"></polyline>',
+    'chevron-up': '<polyline points="18 15 12 9 6 15"></polyline>',
+    'chevron-right': '<polyline points="9 18 15 12 9 6"></polyline>',
+    'table-list': '<line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>',
+    'images': '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline>',
+    'magnifying-glass': '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+    'xmark': '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+    'fire': '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
+    'snowflake': '<line x1="12" y1="2" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="19.07" y2="4.93"></line>',
+    'box-open': '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
+    'clock-rotate-left': '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+    'trash': '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
+};
+function iconoFA_(nombre, claseExtra) {
+    return '<svg class="icono-fa' + (claseExtra ? ' ' + claseExtra : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (RUTAS_ICONO_FA_[nombre] || '') + '</svg>';
+}
 
 function urlImagenProducto_(p, tamano) {
     if (!p.img) return PLACEHOLDER_IMG_;
@@ -2051,7 +2083,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             cont.innerHTML = lista.map(function (s) {
                 const resto = s.texto.slice(q.length);
                 return '<div class="sugerencia-item" data-texto="' + escapeHtml(s.texto) + '">' +
-                    '<i class="fa-solid fa-magnifying-glass"></i>' +
+                    iconoFA_('magnifying-glass') +
                     '<span>' + escapeHtml(q) + '<strong>' + escapeHtml(resto) + '</strong></span>' +
                 '</div>';
             }).join('');
@@ -2107,7 +2139,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         boton.dataset.ref = p.ref;
         boton.title = 'Añadir al pedido';
         boton.setAttribute('aria-label', 'Añadir al pedido');
-        boton.innerHTML = '<i class="fa-solid fa-cart-shopping"></i><span class="boton-carrito-anadir__mas">+</span>';
+        boton.innerHTML = iconoFA_('cart-shopping') + '<span class="boton-carrito-anadir__mas">+</span>';
         if (window.lineasEnPedido_[p.ref]) boton.classList.add('boton-carrito-anadir--en-pedido');
         boton.addEventListener('click', function (ev) {
             ev.stopPropagation(); // no abrir el detalle
@@ -2946,11 +2978,11 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const panel = document.getElementById('panelFolleto');
         panel.style.display = 'flex';
         panel.classList.remove('panel-folleto--plegado');
-        document.getElementById('botonPlegarPanelFolleto').innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
+        document.getElementById('botonPlegarPanelFolleto').innerHTML = iconoFA_('chevron-down');
         document.getElementById('confirmacionPanelFolleto').style.display = 'none';
         document.getElementById('botonesPanelFolleto').style.display = 'block';
         document.getElementById('progresoPanelFolleto').style.display = 'none';
-        document.getElementById('botonGenerarFolleto').innerHTML = '<i class="fa-solid fa-xmark"></i> Salir del modo folleto';
+        document.getElementById('botonGenerarFolleto').innerHTML = iconoFA_('xmark') + ' Salir del modo folleto';
         aplicarFiltros_(); // repinta la rejilla ya con los checks
         actualizarPanelFolleto_();
     }
@@ -2963,7 +2995,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const botonChat = document.querySelector('.boton-chat-flotante');
         if (botonChat && !window.enSimulacionAreaClientes_) botonChat.style.display = '';
         document.getElementById('panelFolleto').style.display = 'none';
-        document.getElementById('botonGenerarFolleto').innerHTML = '<i class="fa-solid fa-file-pdf"></i> Generar folleto';
+        document.getElementById('botonGenerarFolleto').innerHTML = iconoFA_('file-pdf') + ' Generar folleto';
         aplicarFiltros_();
     }
 
@@ -2975,7 +3007,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         panelFolletoPlegado_ = !panelFolletoPlegado_;
         document.getElementById('panelFolleto').classList.toggle('panel-folleto--plegado', panelFolletoPlegado_);
         document.getElementById('botonPlegarPanelFolleto').innerHTML = panelFolletoPlegado_
-            ? '<i class="fa-solid fa-chevron-up"></i>' : '<i class="fa-solid fa-chevron-down"></i>';
+            ? iconoFA_('chevron-up') : iconoFA_('chevron-down');
     }
 
     // Refleja en cada tarjeta ya pintada el estado real de la
@@ -3152,7 +3184,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             .map(function (d) { return porRef[d.referencia]; });
         renderFilaHorizontal_(
             'bloqueDestacados',
-            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--rojo"><i class="fa-solid fa-fire"></i></span> Destacados',
+            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--rojo">' + iconoFA_('fire') + '</span> Destacados',
             lista
         );
     }
@@ -3194,9 +3226,9 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             bloque.innerHTML =
                 '<div class="modulo-descubrimiento__cabecera">' +
                     '<p class="modulo-descubrimiento__titulo modulo-descubrimiento__titulo-clicable">' +
-                        '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--azul">' + (temporada.emoji ? temporada.emoji.replace(/</g, '&lt;') : '<i class="fa-solid fa-snowflake"></i>') + '</span> ' +
+                        '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--azul">' + (temporada.emoji ? temporada.emoji.replace(/</g, '&lt;') : iconoFA_('snowflake')) + '</span> ' +
                         temporada.nombre.replace(/</g, '&lt;') +
-                        ' <i class="fa-solid fa-chevron-right modulo-descubrimiento__flecha"></i>' +
+                        ' ' + iconoFA_('chevron-right', 'modulo-descubrimiento__flecha') +
                     '</p>' +
                 '</div>' +
                 '<div class="modulo-descubrimiento__fila"></div>';
@@ -3291,7 +3323,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const visibles = barajar_(novedadesCandidatos_).slice(0, MAX_TARJETAS_NOVEDADES_);
         renderFilaHorizontal_(
             'bloqueNovedades',
-            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--verde"><i class="fa-solid fa-box-open"></i></span> Novedades',
+            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--verde">' + iconoFA_('box-open') + '</span> Novedades',
             visibles
         );
         if (novedadesCandidatos_.length > MAX_TARJETAS_NOVEDADES_) {
@@ -3391,7 +3423,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             const grid = document.createElement('div');
             grid.className = 'categoria-bloque__grid';
             barajar_(candidatos).slice(0, PRODUCTOS_POR_BLOQUE_CATEGORIA_).forEach(function (p) { grid.appendChild(crearItemBloqueCategoria_(p)); });
-            bloque.innerHTML = '<span class="categoria-bloque__lupa"><i class="fa-solid fa-magnifying-glass"></i></span>';
+            bloque.innerHTML = '<span class="categoria-bloque__lupa">' + iconoFA_('magnifying-glass') + '</span>';
             bloque.appendChild(titulo);
             bloque.appendChild(grid);
             carrusel.appendChild(bloque);
@@ -3425,10 +3457,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const lista = refs.map(function (ref) { return pool.find(function (p) { return p.ref === ref; }); }).filter(Boolean);
         renderFilaHorizontal_(
             'bloqueUltimosVistos',
-            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--gris"><i class="fa-solid fa-clock-rotate-left"></i></span> Últimos productos vistos',
+            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--gris">' + iconoFA_('clock-rotate-left') + '</span> Últimos productos vistos',
             lista,
             {
-                botonCabecera: lista.length ? '<button type="button" class="modulo-descubrimiento__boton-cabecera" title="Borrar historial" aria-label="Borrar historial"><i class="fa-solid fa-trash"></i> Borrar historial</button>' : '',
+                botonCabecera: lista.length ? '<button type="button" class="modulo-descubrimiento__boton-cabecera" title="Borrar historial" aria-label="Borrar historial">' + iconoFA_('trash') + ' Borrar historial</button>' : '',
                 alClicarBoton: function () {
                     guardarUltimosVistos_([]);
                     repintarUltimosVistos_();
