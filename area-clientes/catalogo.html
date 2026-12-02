@@ -233,7 +233,7 @@
     /* Logo de reserva (sin foto propia) — mismo criterio que
        sin-imagen-fabricante-logo en la web pública: difuminado, nunca
        a toda opacidad, para que no se confunda con una foto real. */
-    img[src*="logo_transparente.png"] { opacity: 0.4; }
+    img[src*="placeholder-producto.png"] { opacity: 0.4; }
     .insignia-oferta {
         position: absolute; top: 8px; left: 8px;
         background: var(--danger); color: white; font-size: 0.65rem; font-weight: 800;
@@ -259,7 +259,14 @@
     }
     .producto-tarjeta__ref-copiar svg { width: 13px; height: 13px; }
     .producto-tarjeta__ref-copiar:hover { opacity: 1; background: var(--light); }
-    .producto-tarjeta__precios { margin-top: auto; }
+    /* min-height — a petición de Eloy (informe de Lighthouse: CLS de
+       0.736, casi todo atribuido a #rejilla): el bloque de precio
+       pasa de "Calculando precio…" (1 línea) al precio final (hasta
+       4 líneas con etiqueta/original tachado/sin IVA/insignia de
+       descuento) — sin esta reserva, cada tarjeta cambia de alto al
+       llegar el precio real y arrastra consigo TODA la rejilla de
+       debajo en cada pintado. */
+    .producto-tarjeta__precios { margin-top: auto; min-height: 64px; display: flex; flex-direction: column; justify-content: flex-end; }
     .producto-tarjeta__etiqueta-precio {
         font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
         color: var(--muted); margin-bottom: 2px;
@@ -928,8 +935,14 @@ const CATALOGO_ESTATICO_URL_ = '../data/productos.json';
 // index.html): nunca dejar un hueco en blanco, siempre algo de marca.
 // Logo SIN texto (igual que LOGO_EMPRESA en index.html) — a petición
 // de Eloy, no el logo con el nombre de la empresa que se usaba antes.
-// Se pinta difuminado vía CSS (img[src*="logo_transparente.png"]).
-const PLACEHOLDER_IMG_ = '../assets/logos/logo_transparente.png';
+// Se pinta difuminado vía CSS (img[src*="placeholder-producto.png"]).
+// Fase 26 (rendimiento, 2/12/2026): el logo compartido con la web
+// pública (logo_transparente.png) pesa 128 KiB a 458x545 — bastante
+// para un simple "sin imagen" que puede salir cientos de veces por
+// página. assets/placeholder-producto.png es el mismo icono, propio
+// del área de clientes, reducido a 160x160 y con paleta de 32 colores
+// (1,8 KiB).
+const PLACEHOLDER_IMG_ = 'assets/placeholder-producto.png';
 
 // Icono de "copiar" (dos cuadrados superpuestos, el habitual) en vez
 // del portapapeles anterior — reutilizado por el botón de la tarjeta
@@ -1630,7 +1643,14 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     const promesaCatalogoEstatico_ = fetch(CATALOGO_ESTATICO_URL_, { cache: 'default' });
     const promesaCatalogoEnVivo_ = fetch(CATALOGO_URL_ + '&token_cliente=' + encodeURIComponent(sesion.access_token), { cache: 'no-store' });
 
-    const { data: perfil } = await cliente.from('profiles').select('nombre, apellidos, rol').eq('id', sesion.user.id).single();
+    // Fase 26 (2/12/2026, rendimiento): "cliente_id" va en el MISMO
+    // select que el perfil — antes era una segunda consulta aparte
+    // (obtenerMiClienteId_), y encima SEGUIDA, no en paralelo, de todo
+    // lo que viene después. El informe de Lighthouse marcaba esa
+    // cadena de peticiones secuenciales como la causa principal del
+    // LCP tan alto — cada vuelta a Supabase que se pueda ahorrar o
+    // solapar con otra cuenta aquí.
+    const { data: perfil } = await cliente.from('profiles').select('nombre, apellidos, rol, cliente_id').eq('id', sesion.user.id).single();
     if (!enSimulacion && perfil && perfil.rol !== 'cliente') {
         // Comercial/oficina/administrador viendo esta URL directamente
         // (no es su pantalla) van al listado de clientes; almacén (que
@@ -1641,18 +1661,14 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // La empresa (clientes.id), no el usuario — varios usuarios de la
     // misma empresa comparten ficha/catálogo/descuento/pedidos/chat
     // (Fase 15).
-    const miClienteId = await window.obtenerMiClienteId_(cliente, sesion.user.id);
+    const miClienteId = perfil.cliente_id;
 
     if (perfil && perfil.nombre) {
+        // El nombre de la empresa ("— Empresa SL") ya no se pide aquí
+        // en una consulta aparte (clienteFicha) — llega con
+        // datosCliente, más abajo, y se añade al saludo en cuanto esa
+        // consulta resuelva.
         document.getElementById('saludo').textContent = 'Hola, ' + perfil.nombre;
-        // Además del nombre del usuario, se muestra el nombre del
-        // cliente (empresa) al que pertenece esa cuenta — útil para
-        // comerciales simulando o cuentas con varios usuarios de la
-        // misma empresa.
-        const { data: clienteFicha } = await cliente.from('clientes').select('empresa').eq('id', miClienteId).maybeSingle();
-        if (clienteFicha && clienteFicha.empresa) {
-            document.getElementById('saludo').textContent += ' — ' + clienteFicha.empresa;
-        }
     }
 
     // Registro de "último acceso" para que comercial/administrador lo
@@ -1692,40 +1708,52 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     if (enSimulacion) {
         document.getElementById('enlaceMisPedidos').href = 'mis-pedidos.html?simulacion=1';
         document.querySelector('a[href="perfil.html"]').href = 'perfil.html?simulacion=1';
-        document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
-        const { data: borradorExistente } = await cliente
-            .from('propuestas_pedido')
-            .select('id')
-            .eq('cliente_id', miClienteId)
-            .eq('estado', 'borrador')
-            .limit(1)
-            .maybeSingle();
-        if (borradorExistente) {
-            window.propuestaBorradorId_ = borradorExistente.id;
-            await window.refrescarLineasEnPedido_();
-        }
-    } else {
-        document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
-        const { data: borrador } = await window.obtenerOCrearBorradorPropuesta_();
-        if (borrador) {
-            window.propuestaBorradorId_ = borrador.id;
-            await window.refrescarLineasEnPedido_();
-        }
-        // Fase 9: chat con el comercial — tampoco en simulación ("solo
-        // visualización, no se puede actuar en nombre del cliente").
-        window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
-        // Fase 11: campana de notificaciones (cambios de estado de sus
-        // pedidos + mensajes de chat) — mismo motivo, nunca en
-        // simulación (marcar un aviso como leído sí sería actuar en
-        // nombre del cliente).
-        window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
     }
+    document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
+
+    // Fase 26 (rendimiento): el borrador del pedido (+ sus líneas) no
+    // depende en nada de "datosCliente" (la ficha de personalización
+    // del catálogo, justo debajo) — antes se esperaba uno DETRÁS del
+    // otro sin motivo. Se lanza aquí como una promesa propia y se
+    // espera junto a datosCliente con Promise.all, no antes.
+    const promesaBorrador_ = (async function () {
+        if (enSimulacion) {
+            const { data: borradorExistente } = await cliente
+                .from('propuestas_pedido')
+                .select('id')
+                .eq('cliente_id', miClienteId)
+                .eq('estado', 'borrador')
+                .limit(1)
+                .maybeSingle();
+            if (borradorExistente) {
+                window.propuestaBorradorId_ = borradorExistente.id;
+                await window.refrescarLineasEnPedido_();
+            }
+        } else {
+            const { data: borrador } = await window.obtenerOCrearBorradorPropuesta_();
+            if (borrador) {
+                window.propuestaBorradorId_ = borrador.id;
+                await window.refrescarLineasEnPedido_();
+            }
+            // Fase 9: chat con el comercial — tampoco en simulación
+            // ("solo visualización, no se puede actuar en nombre del
+            // cliente"). Ninguna de las dos se espera (igual que
+            // antes): arrancan su propia carga en segundo plano, sin
+            // bloquear el resto de la página.
+            window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
+            // Fase 11: campana de notificaciones (cambios de estado de
+            // sus pedidos + mensajes de chat) — mismo motivo, nunca en
+            // simulación (marcar un aviso como leído sí sería actuar
+            // en nombre del cliente).
+            window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
+        }
+    })();
 
     // Ayuda (Fase A, 30/11/2026) — información estática, sin riesgo de
     // "actuar en nombre del cliente": visible también en simulación.
     window.iniciarAyudaCliente_();
 
-    const { data: datosCliente, error: errorCliente } = await cliente
+    const promesaDatosCliente_ = cliente
         .from('clientes')
         .select(
             'familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo, ver_precios, permite_pedidos_online, ' +
@@ -1733,6 +1761,12 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         )
         .eq('id', miClienteId)
         .single();
+
+    const [resultadoDatosCliente_] = await Promise.all([promesaDatosCliente_, promesaBorrador_]);
+    const { data: datosCliente, error: errorCliente } = resultadoDatosCliente_;
+    if (datosCliente && datosCliente.empresa && perfil && perfil.nombre) {
+        document.getElementById('saludo').textContent += ' — ' + datosCliente.empresa;
+    }
 
     if (errorCliente || !datosCliente) {
         document.getElementById('cargando').style.display = 'none';
@@ -2142,7 +2176,13 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         tarjeta.innerHTML =
             '<div class="producto-tarjeta__img-envoltorio">' +
                 chipsEsquina +
-                '<img src="' + urlImagenProducto_(p) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">' +
+                // Fase 26 (rendimiento): la tarjeta nunca muestra la
+                // imagen a más de ~200px de ancho (CSS: height:120px,
+                // object-fit:contain) — pedirla a w300 (el tamaño por
+                // defecto, pensado para la vista de detalle ampliada)
+                // descargaba de media 2-3x más peso del que hacía
+                // falta, multiplicado por cientos de productos.
+                '<img src="' + urlImagenProducto_(p, 200) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">' +
             '</div>' +
             '<div class="producto-tarjeta__cuerpo">' +
                 '<div class="producto-tarjeta__nombre" title="' + p.nombre.replace(/"/g, '&quot;') + '">' + p.nombre + '</div>' +
@@ -3207,7 +3247,8 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         item.type = 'button';
         item.className = 'categoria-bloque__item';
         item.title = p.nombre;
-        item.innerHTML = '<img src="' + urlImagenProducto_(p) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">';
+        // Miniatura 2x2 — todavía más pequeña que la tarjeta normal.
+        item.innerHTML = '<img src="' + urlImagenProducto_(p, 150) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">';
         item.addEventListener('click', function (ev) {
             ev.stopPropagation();
             window.abrirDetalleProducto_ && window.abrirDetalleProducto_(p, descuentoPct);
