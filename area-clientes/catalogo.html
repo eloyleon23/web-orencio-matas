@@ -465,8 +465,13 @@
        modo). ──────────────────────────────────────────────────────── */
     .producto-tarjeta--modo-folleto { border-color: var(--blue); }
     .producto-tarjeta__check-folleto {
+        /* padding/border a 0 — si no, la regla global de "input" (pensada
+           para campos de texto) deja la casilla con un borde y relleno
+           de sobra, más grande e irregular de lo que debería. */
         position: absolute; top: 8px; right: 8px; z-index: 3;
-        width: 24px; height: 24px; margin: 0; cursor: pointer; accent-color: var(--blue);
+        width: 22px; height: 22px; margin: 0; padding: 0; border: none; border-radius: 4px;
+        cursor: pointer; accent-color: var(--blue); background: rgba(255,255,255,0.85);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.25);
     }
     body.modo-folleto-activo .rejilla-productos {
         outline: 2px dashed var(--blue); outline-offset: 10px; border-radius: var(--radius);
@@ -526,6 +531,15 @@
     .panel-folleto__resumen { font-size: 0.85rem; color: var(--dark); border-top: 1px solid var(--border); padding-top: 10px; flex: none; }
     .panel-folleto__opciones { display: flex; flex-direction: column; gap: 6px; flex: none; }
     .panel-folleto__opcion { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--dark); cursor: pointer; }
+    /* La regla global "input, textarea { width:100%; padding:10px 12px;
+       border:1px solid... }" (pensada para campos de texto) se cuela
+       también en estos checkboxes si no se anula aquí — deja la
+       casilla como una caja enorme con el texto empujado lejos a la
+       derecha. */
+    .panel-folleto__opcion input[type="checkbox"] {
+        width: 17px; height: 17px; flex: none; margin: 0; padding: 0;
+        border: 1px solid var(--border); border-radius: 4px; accent-color: var(--blue); cursor: pointer;
+    }
     .panel-folleto__confirmacion { flex: none; }
     .panel-folleto__confirmacion p { margin: 0 0 10px; font-size: 0.85rem; }
     .panel-folleto__botones, .panel-folleto__botones-generar { display: flex; gap: 8px; }
@@ -891,7 +905,7 @@
 <script src="assets/notificaciones.js?v=20261130a"></script>
 <script src="assets/tour.js?v=20261130a"></script>
 <script src="assets/ayuda-cliente.js?v=20261130a"></script>
-<script src="assets/folleto-catalogo-pdf.js?v=20261202b"></script>
+<script src="assets/folleto-catalogo-pdf.js?v=20261202c"></script>
 <script src="assets/propuesta-cliente.js?v=20261130a"></script>
 <script>
 // URL del mismo Apps Script que usa el sitio público — ver index.html

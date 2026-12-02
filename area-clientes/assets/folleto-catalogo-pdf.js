@@ -28,6 +28,21 @@ const EMPRESA_FOLLETO_CATALOGO_ = {
     horario: 'Lunes a Viernes: 9:00–14:00 y 16:30–19:30 · Sábados: 9:00–14:00 · Domingos: cerrado',
 };
 
+// El logo de la barra de navegación (logo-orencio.png, icono+texto) es
+// un archivo pequeño (202×86 px) que se ve nítido en pantalla a ese
+// tamaño, pero pixelado en el PDF — a petición explícita de Eloy, se
+// usa en su lugar solo el icono (logo-icono.png, 458×545 px, mucha
+// más resolución) y el nombre de la empresa se escribe aparte como
+// texto vectorial (ya se hacía en varios sitios del folleto), que
+// siempre sale nítido sea cual sea el zoom.
+const LOGO_ICONO_FOLLETO_CATALOGO_ = 'assets/logo-icono.png';
+
+// Color del precio en el folleto con imágenes — azul por defecto (a
+// petición explícita de Eloy); el rojo de marca (colorAccent, el
+// mismo de la franja/etiqueta de oferta) solo se usa cuando ese
+// producto tiene de verdad una oferta o descuento vigente.
+const COLOR_PRECIO_POR_DEFECTO_FOLLETO_CATALOGO_ = [25, 118, 210];
+
 const TEXTOS_DISCLAIMER_FOLLETO_CATALOGO_ = [
     'Productos sujetos a disponibilidad.',
     'La imagen mostrada puede no coincidir exactamente con el producto real.',
@@ -109,8 +124,7 @@ window.generarFolletoCatalogoPdf_ = async function (opciones) {
     // profesionales (mayorista) y propios de este cliente.
     const alturaLogo = 32;
     try {
-        const logoEnNavbar = document.querySelector('.navbar-om__logo');
-        const logo = await cargarImagenComoDataUrlFolletoCatalogo_(logoEnNavbar ? (logoEnNavbar.currentSrc || logoEnNavbar.src) : 'assets/logo-orencio.png');
+        const logo = await cargarImagenComoDataUrlFolletoCatalogo_(LOGO_ICONO_FOLLETO_CATALOGO_);
         if (logo) {
             const anchoLogo = alturaLogo * (logo.width / logo.height);
             doc.addImage(logo.dataUrl, 'PNG', 40, 28, anchoLogo, alturaLogo);
@@ -381,9 +395,14 @@ function dibujarTarjetaCatalogoImagenPdf_(doc, x, y, w, h, foto, f, colorAccent,
             doc.setTextColor(150, 153, 160);
             doc.text('Consultar precio', x + pad, ty);
         } else {
+            // Azul por defecto — a petición explícita de Eloy, el rojo
+            // (colorAccent, el mismo de la etiqueta de oferta) queda
+            // reservado para cuando de verdad hay una oferta o
+            // descuento vigente en ese producto.
+            const colorPrecio = (f.etiqueta || f.promoTexto) ? colorAccent : COLOR_PRECIO_POR_DEFECTO_FOLLETO_CATALOGO_;
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(12);
-            doc.setTextColor(colorAccent[0], colorAccent[1], colorAccent[2]);
+            doc.setTextColor(colorPrecio[0], colorPrecio[1], colorPrecio[2]);
             doc.text(formatoEurosFolletoCatalogo_(f.precioCon), x + pad, ty);
             ty += 5;
             if (f.precioSin != null) {
@@ -430,8 +449,7 @@ window.generarFolletoCatalogoImagenesPdf_ = async function (opciones) {
     const contentRight = pageW - margin;
     const contentWidth = contentRight - margin;
 
-    const logoEnNavbar = document.querySelector('.navbar-om__logo');
-    const logo = await cargarImagenComoDataUrlFolletoCatalogo_(logoEnNavbar ? (logoEnNavbar.currentSrc || logoEnNavbar.src) : 'assets/logo-orencio.png');
+    const logo = await cargarImagenComoDataUrlFolletoCatalogo_(LOGO_ICONO_FOLLETO_CATALOGO_);
 
     function truncarAUnaLinea_(texto, maxW) {
         let linea = texto;
