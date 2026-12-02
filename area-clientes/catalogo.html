@@ -457,6 +457,68 @@
     }
     .boton-carrito-anadir--detalle .boton-carrito-anadir__mas { position: static; width: auto; height: auto; background: none; color: inherit; font-size: inherit; }
 
+    /* ── Modo selección de folleto (Fase 24, 2/12/2026) — a petición
+       de Eloy: en vez de generar el folleto directamente desde el
+       filtro, el cliente elige producto a producto marcando un check
+       en la tarjeta; mientras tanto, ver detalle/chat/pedido quedan
+       desactivados (estilo propio para que se note el cambio de
+       modo). ──────────────────────────────────────────────────────── */
+    .producto-tarjeta--modo-folleto { border-color: var(--blue); }
+    .producto-tarjeta__check-folleto {
+        position: absolute; top: 8px; right: 8px; z-index: 3;
+        width: 24px; height: 24px; margin: 0; cursor: pointer; accent-color: var(--blue);
+    }
+    body.modo-folleto-activo .rejilla-productos {
+        outline: 2px dashed var(--blue); outline-offset: 10px; border-radius: var(--radius);
+    }
+    .banner-modo-folleto {
+        display: none; align-items: center; gap: 10px;
+        background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue);
+        border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; font-weight: 600;
+        margin-bottom: 14px;
+    }
+    .banner-modo-folleto i { flex: none; }
+    body.modo-folleto-activo .banner-modo-folleto { display: flex; }
+
+    .panel-folleto {
+        display: none; flex-direction: column; gap: 12px;
+        position: fixed; top: 0; right: 0; height: 100vh; width: 320px;
+        background: var(--white); border-left: 1px solid var(--border);
+        box-shadow: -4px 0 16px rgba(0,0,0,0.12); z-index: 60;
+        padding: 18px; overflow-y: auto; box-sizing: border-box;
+    }
+    .panel-folleto__cabecera { display: flex; align-items: center; justify-content: space-between; }
+    .panel-folleto__cabecera h3 { margin: 0; font-size: 1.02rem; }
+    .panel-folleto__cerrar { background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--muted); padding: 4px; }
+    .panel-folleto__ayuda { margin: 0; font-size: 0.8rem; color: var(--muted); }
+    .panel-folleto__anadir-todos {
+        border: 1px dashed var(--blue); background: var(--blue-soft); color: var(--blue);
+        border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .panel-folleto__lista { display: flex; flex-direction: column; gap: 6px; flex: 1; overflow-y: auto; }
+    .panel-folleto__item {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        background: var(--light); border-radius: 8px; padding: 6px 8px; font-size: 0.8rem;
+    }
+    .panel-folleto__item-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .panel-folleto__item-quitar {
+        background: none; border: none; color: var(--danger); cursor: pointer; font-weight: 700;
+        flex: none; padding: 2px 6px; font-size: 0.85rem;
+    }
+    .panel-folleto__vacio { font-size: 0.82rem; color: var(--muted); text-align: center; padding: 20px 0; }
+    .panel-folleto__resumen { font-size: 0.85rem; color: var(--dark); border-top: 1px solid var(--border); padding-top: 10px; }
+    .panel-folleto__confirmacion p { margin: 0 0 10px; font-size: 0.85rem; }
+    .panel-folleto__botones { display: flex; gap: 8px; }
+    .panel-folleto__botones button { flex: 1; margin: 0; }
+    .panel-folleto__progreso { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
+    @media (max-width: 760px) {
+        .panel-folleto {
+            top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 75vh;
+            border-left: none; border-top: 1px solid var(--border);
+            border-radius: 16px 16px 0 0;
+        }
+    }
+
     /* ── Modal compartida: añadir/editar un producto en el pedido ──── */
     .modal-anadir-pedido { max-width: 360px; }
     .modal-anadir-pedido__titulo { font-size: 1.02rem; font-weight: 800; margin: 0 26px 14px 0; }
@@ -617,6 +679,10 @@
             <div id="bloqueUltimosVistos" class="modulo-descubrimiento" style="display:none;"></div>
         </div>
 
+        <div class="banner-modo-folleto" id="bannerModoFolleto">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>Modo folleto: marca el check de cada producto para añadirlo al folleto. Ver detalle, chat y pedido quedan desactivados mientras tanto.</span>
+        </div>
         <div class="rejilla-productos" id="rejilla"></div>
         <div class="ayuda" id="sinResultados" style="display:none; text-align:center; margin-top:30px;">
             <div id="sinResultadosCargando" style="display:none;">
@@ -737,6 +803,39 @@
         <div class="modal-temporada__cuerpo">
             <div class="rejilla-productos" id="modalTemporadaGrid"></div>
         </div>
+    </div>
+</div>
+
+<!-- Panel lateral del modo selección de folleto (Fase 24, 2/12/2026) —
+     se mantiene montado siempre (solo oculto con display:none) para
+     no perder la selección en curso si el usuario sigue navegando por
+     los filtros mientras decide qué productos incluir. -->
+<div class="panel-folleto" id="panelFolleto">
+    <div class="panel-folleto__cabecera">
+        <h3><i class="fa-solid fa-file-pdf"></i> Generar folleto</h3>
+        <button type="button" class="panel-folleto__cerrar" id="botonCerrarPanelFolleto" title="Cancelar y salir" aria-label="Cancelar y salir">✕</button>
+    </div>
+    <p class="panel-folleto__ayuda">Marca el check de cada producto que quieras incluir en el folleto. También puedes quitarlo desde esta lista.</p>
+    <button type="button" class="panel-folleto__anadir-todos" id="botonAnadirTodosFolleto" style="display:none;">
+        Añadir todos los visibles (<span id="contadorAnadirTodos">0</span>)
+    </button>
+    <div class="panel-folleto__lista" id="listaPanelFolleto"></div>
+    <div class="panel-folleto__vacio" id="panelFolletoVacio">Todavía no has seleccionado ningún producto.</div>
+    <div class="panel-folleto__resumen"><strong id="contadorPanelFolleto">0</strong> producto(s) seleccionado(s)</div>
+    <div class="panel-folleto__confirmacion" id="confirmacionPanelFolleto" style="display:none;">
+        <p>¿Generar el folleto con estos productos?</p>
+        <div class="panel-folleto__botones">
+            <button type="button" class="boton-secundario" id="botonCancelarConfirmacionFolleto">Volver</button>
+            <button type="button" class="boton-principal" id="botonConfirmarGenerarFolleto">Sí, generar</button>
+        </div>
+    </div>
+    <div class="panel-folleto__botones" id="botonesPanelFolleto">
+        <button type="button" class="boton-secundario" id="botonCancelarFolleto">Cancelar</button>
+        <button type="button" class="boton-principal" id="botonGenerarFolletoPanel" disabled>Generar folleto</button>
+    </div>
+    <div class="panel-folleto__progreso" id="progresoPanelFolleto" style="display:none;">
+        <span class="cargando-spinner" style="border-color:rgba(15,23,42,0.15); border-top-color:var(--blue); width:16px; height:16px; border-width:2px;"></span>
+        <span id="textoProgresoFolleto">Generando…</span>
     </div>
 </div>
 
@@ -1638,6 +1737,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // Filtro "Solo ofertas/promociones" (a petición de Eloy, 27/11/2026).
     let soloOfertasActivo_ = false;
     let listaFiltradaActual_ = [];
+    // Modo selección de folleto (Fase 24, 2/12/2026).
+    let modoFolletoActivo_ = false;
+    let seleccionFolletoMapa_ = new Map(); // ref -> producto
+    let folletoGenerandoAhora_ = false;
 
     function debounce_(fn, ms) {
         let temporizador;
@@ -1994,14 +2097,35 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             ev.stopPropagation(); // no abrir el detalle al copiar
             window.copiarReferencia_(p.ref, this);
         });
-        tarjeta.addEventListener('click', function () { window.abrirDetalleProducto_ && window.abrirDetalleProducto_(p, descuentoPct); });
 
-        // Nunca en modo simulación (banda arriba: "no se puede actuar
-        // en nombre del cliente") — el comercial/admin viendo la
-        // simulación comparte el mismo auth.uid() que el cliente real,
-        // así que tocar el pedido aquí tocaría de verdad SU pedido.
-        const botonCarrito = crearBotonCarritoAnadir_(p, precioFinalParaPedido);
-        if (botonCarrito) tarjeta.querySelector('.producto-tarjeta__img-envoltorio').appendChild(botonCarrito);
+        // Fase 24 (2/12/2026): en modo selección de folleto la tarjeta
+        // entera marca/desmarca el producto (checkbox incluido) en vez
+        // de abrir el detalle — "ver detalle" y "añadir al pedido"
+        // quedan desactivados mientras se eligen productos.
+        if (modoFolletoActivo_) {
+            tarjeta.classList.add('producto-tarjeta--modo-folleto');
+            tarjeta.addEventListener('click', function () { alternarSeleccionFolleto_(p); });
+            const check = document.createElement('input');
+            check.type = 'checkbox';
+            check.className = 'producto-tarjeta__check-folleto';
+            check.checked = seleccionFolletoMapa_.has(p.ref);
+            check.title = 'Seleccionar para el folleto';
+            check.setAttribute('aria-label', 'Seleccionar para el folleto');
+            check.addEventListener('click', function (ev) {
+                ev.stopPropagation(); // que no dispare también el click de la tarjeta
+                alternarSeleccionFolleto_(p);
+            });
+            tarjeta.querySelector('.producto-tarjeta__img-envoltorio').appendChild(check);
+        } else {
+            tarjeta.addEventListener('click', function () { window.abrirDetalleProducto_ && window.abrirDetalleProducto_(p, descuentoPct); });
+            // Nunca en modo simulación (banda arriba: "no se puede
+            // actuar en nombre del cliente") — el comercial/admin
+            // viendo la simulación comparte el mismo auth.uid() que el
+            // cliente real, así que tocar el pedido aquí tocaría de
+            // verdad SU pedido.
+            const botonCarrito = crearBotonCarritoAnadir_(p, precioFinalParaPedido);
+            if (botonCarrito) tarjeta.querySelector('.producto-tarjeta__img-envoltorio').appendChild(botonCarrito);
+        }
         return tarjeta;
     }
 
@@ -2221,16 +2345,19 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         }
         else if (orden !== 'familia') lista.sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }); // nombre_asc, por defecto
 
-        // Guardada aparte para el folleto en PDF (Fase 23, botón
-        // "Generar folleto") — el folleto siempre parte de los
-        // productos que de verdad se ven ahora mismo con los filtros
-        // activos, igual que los bloques de descubrimiento parten de
-        // poolFiltradoActual_ (aquí ya se reutiliza la lista ya
-        // ordenada, sin tener que recalcular el filtro aparte).
+        // Guardada aparte para el folleto en PDF (Fase 23/24, "Generar
+        // folleto") — la opción "añadir todos los visibles" del panel
+        // siempre parte de los productos que de verdad se ven ahora
+        // mismo con los filtros activos, igual que los bloques de
+        // descubrimiento parten de poolFiltradoActual_ (aquí ya se
+        // reutiliza la lista ya ordenada, sin recalcular el filtro).
         listaFiltradaActual_ = lista;
 
         pintar_(lista, orden);
         pintarFiltrosActivos_();
+        // Si se está en modo selección de folleto, el contador de
+        // "añadir todos los visibles" también depende del filtro.
+        if (modoFolletoActivo_) actualizarPanelFolleto_();
         // Bug real reportado (27/11/2026): "si aplico un filtro no se
         // aplica a ningún bloque" — los bloques de descubrimiento
         // partían siempre del catálogo completo, nunca del filtrado.
@@ -2275,11 +2402,30 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
                 soloOfertasActivo_ = !soloOfertasActivo_;
                 aplicarFiltros_();
             });
-            // Fase 23 (2/12/2026): el folleto está activo también en
-            // simulación — a diferencia de "Añadir al pedido", generar
-            // un folleto no actúa en nombre del cliente, solo exporta
-            // lo que ya se está viendo con sus precios y condiciones.
-            document.getElementById('botonGenerarFolleto').addEventListener('click', generarFolletoCatalogo_);
+            // Fase 23/24 (2/12/2026): el modo folleto está activo
+            // también en simulación — a diferencia de "Añadir al
+            // pedido", seleccionar productos para un folleto no actúa
+            // en nombre del cliente, solo exporta lo que ya se está
+            // viendo con sus precios y condiciones.
+            document.getElementById('botonGenerarFolleto').addEventListener('click', function () {
+                if (modoFolletoActivo_) salirModoFolleto_(); else activarModoFolleto_();
+            });
+            document.getElementById('botonCerrarPanelFolleto').addEventListener('click', salirModoFolleto_);
+            document.getElementById('botonCancelarFolleto').addEventListener('click', salirModoFolleto_);
+            document.getElementById('botonAnadirTodosFolleto').addEventListener('click', function () {
+                listaFiltradaActual_.forEach(function (p) { seleccionFolletoMapa_.set(p.ref, p); });
+                actualizarPanelFolleto_();
+                sincronizarChecksGridFolleto_();
+            });
+            document.getElementById('botonGenerarFolletoPanel').addEventListener('click', function () {
+                document.getElementById('botonesPanelFolleto').style.display = 'none';
+                document.getElementById('confirmacionPanelFolleto').style.display = 'block';
+            });
+            document.getElementById('botonCancelarConfirmacionFolleto').addEventListener('click', function () {
+                document.getElementById('confirmacionPanelFolleto').style.display = 'none';
+                document.getElementById('botonesPanelFolleto').style.display = 'flex';
+            });
+            document.getElementById('botonConfirmarGenerarFolleto').addEventListener('click', confirmarYGenerarFolleto_);
 
             // Solo tiene efecto visual en móvil (ver @media en el
             // <style>) — en escritorio el botón ni se muestra.
@@ -2572,19 +2718,128 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         return { tienePrecio: true, sin: precioSinFinal, con: precioConFinal, etiqueta: etiqueta, promoTexto: promoTexto, fechaPromo: fechaPromo };
     }
 
-    async function generarFolletoCatalogo_() {
-        const boton = document.getElementById('botonGenerarFolleto');
-        if (!listaFiltradaActual_.length) {
-            avisoError.textContent = 'No hay productos con los filtros actuales para generar el folleto.';
-            avisoError.classList.add('activo');
-            return;
+    // Fase 24 (2/12/2026): a petición de Eloy, el folleto ya no sale
+    // directo de los filtros — primero hay que entrar en un "modo
+    // selección" y elegir producto a producto (con la opción de
+    // añadir de golpe todos los que cumplan el filtro actual). El
+    // mapa se indexa por ref para poder quitar/comprobar en O(1)
+    // tanto desde la tarjeta como desde el panel lateral.
+    function activarModoFolleto_() {
+        modoFolletoActivo_ = true;
+        document.body.classList.add('modo-folleto-activo');
+        const botonChat = document.querySelector('.boton-chat-flotante');
+        if (botonChat) botonChat.style.display = 'none';
+        document.getElementById('panelFolleto').style.display = 'flex';
+        document.getElementById('confirmacionPanelFolleto').style.display = 'none';
+        document.getElementById('botonesPanelFolleto').style.display = 'flex';
+        document.getElementById('progresoPanelFolleto').style.display = 'none';
+        document.getElementById('botonGenerarFolleto').innerHTML = '<i class="fa-solid fa-xmark"></i> Salir del modo folleto';
+        aplicarFiltros_(); // repinta la rejilla ya con los checks
+        actualizarPanelFolleto_();
+    }
+
+    function salirModoFolleto_() {
+        if (folletoGenerandoAhora_) return; // ver botonCerrarPanelFolleto/botonCancelarFolleto más abajo
+        modoFolletoActivo_ = false;
+        seleccionFolletoMapa_.clear();
+        document.body.classList.remove('modo-folleto-activo');
+        const botonChat = document.querySelector('.boton-chat-flotante');
+        if (botonChat && !window.enSimulacionAreaClientes_) botonChat.style.display = '';
+        document.getElementById('panelFolleto').style.display = 'none';
+        document.getElementById('botonGenerarFolleto').innerHTML = '<i class="fa-solid fa-file-pdf"></i> Generar folleto';
+        aplicarFiltros_();
+    }
+
+    // Refleja en cada tarjeta ya pintada el estado real de la
+    // selección — se usa tras tocar el check de una tarjeta o quitar
+    // un producto desde el panel, para no tener que repintar toda la
+    // rejilla (más barato y no pierde el scroll del usuario).
+    function sincronizarChecksGridFolleto_() {
+        document.querySelectorAll('.producto-tarjeta[data-ref]').forEach(function (tarjeta) {
+            const check = tarjeta.querySelector('.producto-tarjeta__check-folleto');
+            if (check) check.checked = seleccionFolletoMapa_.has(tarjeta.dataset.ref);
+        });
+    }
+
+    function actualizarPanelFolleto_() {
+        const lista = document.getElementById('listaPanelFolleto');
+        const vacio = document.getElementById('panelFolletoVacio');
+        const contador = document.getElementById('contadorPanelFolleto');
+        const seleccionados = Array.from(seleccionFolletoMapa_.values());
+        contador.textContent = seleccionados.length;
+        vacio.style.display = seleccionados.length ? 'none' : 'block';
+        lista.innerHTML = seleccionados.map(function (p) {
+            return '<div class="panel-folleto__item">' +
+                '<span class="panel-folleto__item-nombre" title="' + p.nombre.replace(/"/g, '&quot;') + '">' + p.nombre + '</span>' +
+                '<button type="button" class="panel-folleto__item-quitar" data-ref="' + p.ref + '" title="Quitar del folleto" aria-label="Quitar del folleto">✕</button>' +
+            '</div>';
+        }).join('');
+        lista.querySelectorAll('.panel-folleto__item-quitar').forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                seleccionFolletoMapa_.delete(boton.dataset.ref);
+                actualizarPanelFolleto_();
+                sincronizarChecksGridFolleto_();
+            });
+        });
+        // "Añadir todos los visibles" — solo tiene sentido con algún
+        // filtro/búsqueda activo (a petición explícita de Eloy: "si se
+        // filtra el grid aparecerá la opción"), y solo cuenta los que
+        // todavía no estén ya en la selección.
+        const hayFiltroActivo = !!(areasActivas.size || familiasActivas.size || subfamiliasActivas.size || soloOfertasActivo_ || document.getElementById('buscador').value.trim());
+        const pendientes = listaFiltradaActual_.filter(function (p) { return !seleccionFolletoMapa_.has(p.ref); });
+        const botonTodos = document.getElementById('botonAnadirTodosFolleto');
+        if (hayFiltroActivo && pendientes.length) {
+            botonTodos.style.display = 'inline-flex';
+            document.getElementById('contadorAnadirTodos').textContent = pendientes.length;
+        } else {
+            botonTodos.style.display = 'none';
         }
-        avisoError.classList.remove('activo');
-        const textoOriginal = boton.innerHTML;
-        boton.disabled = true;
-        boton.innerHTML = '<span class="cargando-spinner" style="border-color:rgba(15,23,42,0.15); border-top-color:var(--blue);"></span> Generando folleto…';
+        document.getElementById('botonGenerarFolletoPanel').disabled = !seleccionados.length || folletoGenerandoAhora_;
+    }
+
+    function alternarSeleccionFolleto_(p) {
+        if (seleccionFolletoMapa_.has(p.ref)) seleccionFolletoMapa_.delete(p.ref);
+        else seleccionFolletoMapa_.set(p.ref, p);
+        actualizarPanelFolleto_();
+        sincronizarChecksGridFolleto_();
+    }
+
+    let intervaloCuentaAtrasFolleto_ = null;
+    async function confirmarYGenerarFolleto_() {
+        if (folletoGenerandoAhora_) return;
+        const seleccionados = Array.from(seleccionFolletoMapa_.values());
+        if (!seleccionados.length) return;
+        folletoGenerandoAhora_ = true;
+        document.getElementById('confirmacionPanelFolleto').style.display = 'none';
+        document.getElementById('botonesPanelFolleto').style.display = 'none';
+        document.getElementById('botonCerrarPanelFolleto').disabled = true;
+        const progreso = document.getElementById('progresoPanelFolleto');
+        const textoProgreso = document.getElementById('textoProgresoFolleto');
+        progreso.style.display = 'flex';
+
+        // Estimación orientativa (no una medición real: jsPDF-autoTable
+        // dibuja la tabla entera de una vez, así que no hay un progreso
+        // "de verdad" fila a fila) — solo para que el usuario sepa
+        // cuánto puede tardar antes de que el folleto se descargue.
+        let restante = Math.max(2, Math.ceil(seleccionados.length / 80));
+        textoProgreso.textContent = 'Generando folleto… tiempo estimado: ' + restante + ' s';
+        clearInterval(intervaloCuentaAtrasFolleto_);
+        intervaloCuentaAtrasFolleto_ = setInterval(function () {
+            restante -= 1;
+            textoProgreso.textContent = restante > 0 ? ('Generando folleto… tiempo estimado: ' + restante + ' s') : 'Terminando…';
+            if (restante <= 0) clearInterval(intervaloCuentaAtrasFolleto_);
+        }, 1000);
+
+        // Deja pintar el aviso de "Generando…" antes de bloquear el
+        // hilo con el dibujado del PDF (síncrono) — mientras tanto, el
+        // resto de la página (filtros, selección para OTRO folleto
+        // posterior) sigue totalmente operativa; lo único bloqueado es
+        // volver a pedir un folleto (botón/confirmación deshabilitados
+        // más abajo hasta que este termine).
+        await new Promise(function (r) { setTimeout(r, 30); });
+
         try {
-            const filas = listaFiltradaActual_.map(function (p) {
+            const filas = seleccionados.map(function (p) {
                 const precio = calcularPrecioFolletoProducto_(p);
                 return {
                     nombre: p.nombre, ref: p.ref, familia: p.familia || '—',
@@ -2596,16 +2851,20 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             if (!doc) {
                 avisoError.textContent = 'No se ha podido generar el folleto. Comprueba tu conexión e inténtalo de nuevo.';
                 avisoError.classList.add('activo');
-                return;
+            } else {
+                doc.save('folleto-productos-' + new Date().toLocaleDateString('es-ES').replace(/\//g, '-') + '.pdf');
             }
-            doc.save('folleto-productos-' + new Date().toLocaleDateString('es-ES').replace(/\//g, '-') + '.pdf');
         } catch (e) {
             console.error('Error generando el folleto en PDF:', e);
             avisoError.textContent = 'No se ha podido generar el folleto. Inténtalo de nuevo en unos segundos.';
             avisoError.classList.add('activo');
         } finally {
-            boton.disabled = false;
-            boton.innerHTML = textoOriginal;
+            clearInterval(intervaloCuentaAtrasFolleto_);
+            folletoGenerandoAhora_ = false;
+            document.getElementById('botonCerrarPanelFolleto').disabled = false;
+            progreso.style.display = 'none';
+            document.getElementById('botonesPanelFolleto').style.display = 'flex';
+            actualizarPanelFolleto_();
         }
     }
 
