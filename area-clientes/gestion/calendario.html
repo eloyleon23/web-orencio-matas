@@ -231,8 +231,14 @@
     }
     .lista-hojas-ruta__menu-boton:hover { background: var(--light); color: var(--dark); }
     .lista-hojas-ruta__menu-boton svg { width: 18px; height: 18px; flex: none; }
+    /* "position: fixed" + top/left calculados por JS al abrir (ver
+       pintarListaHojasRuta_) — a petición de Eloy: con "absolute" el
+       menú quedaba DENTRO del recorte de "overflow-y: auto" de la
+       modal (".modal-dia") y sus opciones no se veían. "fixed" se
+       coloca respecto a la ventana, no a ningún contenedor con
+       overflow, así que nunca lo recorta. */
     .lista-hojas-ruta__menu-panel {
-        display: none; position: absolute; top: 100%; right: 0; z-index: 20; min-width: 200px;
+        display: none; position: fixed; z-index: 300; min-width: 210px;
         background: var(--white); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--sombra);
         padding: 6px; flex-direction: column;
     }
@@ -324,7 +330,7 @@
 
 <!-- Listado de hojas de ruta (2/12/2026) -->
 <div class="modal-dia-overlay" id="modalListaHojasRutaOverlay">
-    <div class="modal-dia" style="max-width:560px;">
+    <div class="modal-dia" style="max-width:720px;">
         <button type="button" class="modal-dia__cerrar-x" id="botonCerrarModalListaHojasRutaX" aria-label="Cerrar">✕</button>
         <h2 style="margin:0 0 14px;">Hojas de ruta</h2>
         <div id="contenidoListaHojasRuta"></div>
@@ -347,7 +353,7 @@
 <script src="../assets/notificaciones.js?v=20261130a"></script>
 <script src="../assets/tour.js?v=20261130a"></script>
 <script src="../assets/ayuda-gestion.js?v=20261202a"></script>
-<script src="../assets/hoja-ruta-pdf.js?v=20261202a"></script>
+<script src="../assets/hoja-ruta-pdf.js?v=20261202b"></script>
 <script>
 (async function () {
     window.aplicarCacheRolSidebar_();
@@ -844,7 +850,16 @@
                 const panel = document.querySelector('.lista-hojas-ruta__menu-panel[data-id="' + boton.dataset.id + '"]');
                 const yaAbierto = panel.classList.contains('abierto');
                 document.querySelectorAll('.lista-hojas-ruta__menu-panel.abierto').forEach(function (p) { p.classList.remove('abierto'); });
-                if (!yaAbierto) panel.classList.add('abierto');
+                if (!yaAbierto) {
+                    // Posición calculada respecto a la ventana (no al
+                    // botón): con "position: fixed" el menú escapa del
+                    // recorte de "overflow-y: auto" de la modal.
+                    const rect = boton.getBoundingClientRect();
+                    const anchoMenu = 210;
+                    panel.style.top = (rect.bottom + 4) + 'px';
+                    panel.style.left = Math.max(8, Math.min(rect.right - anchoMenu, window.innerWidth - anchoMenu - 8)) + 'px';
+                    panel.classList.add('abierto');
+                }
             });
         });
         document.querySelectorAll('.lista-hojas-ruta__menu-panel button').forEach(function (boton) {
@@ -873,9 +888,14 @@
             });
         });
     }
-    document.addEventListener('click', function () {
+    function cerrarMenusListaHojasRuta_() {
         document.querySelectorAll('.lista-hojas-ruta__menu-panel.abierto').forEach(function (p) { p.classList.remove('abierto'); });
-    });
+    }
+    document.addEventListener('click', cerrarMenusListaHojasRuta_);
+    // Si se hace scroll dentro de la modal con el menú abierto (fixed,
+    // no sigue al contenido al desplazarse), se cierra en vez de
+    // quedarse flotando en un sitio que ya no corresponde a su fila.
+    modalListaHojasRutaOverlay.querySelector('.modal-dia').addEventListener('scroll', cerrarMenusListaHojasRuta_);
 
     // ── Crear hoja de ruta ───────────────────────────────────────────
     function abrirFormularioNuevaHojaRuta_(claveFechaSugerida) {

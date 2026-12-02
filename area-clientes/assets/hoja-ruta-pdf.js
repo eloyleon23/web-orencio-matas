@@ -93,35 +93,58 @@ window.generarHojaRutaPdf_ = async function (hoja) {
         columnas.forEach(function (c) { xColumna.push(x); x += anchoUtil * c.ancho; });
     })();
 
+    // Líneas de separación verticales (una por cada borde de columna,
+    // incluidos los dos bordes exteriores de la tabla) — a petición de
+    // Eloy (2/12/2026): tabla "de verdad", con rejilla completa por
+    // fila y columna, no solo una línea fina bajo cada fila.
+    const xBordesColumnas_ = xColumna.concat([margen + anchoUtil]);
+    function dibujarBordesVerticales_(yDesde, yHasta) {
+        doc.setDrawColor(170, 170, 170);
+        xBordesColumnas_.forEach(function (x) { doc.line(x, yDesde, x, yHasta); });
+    }
+
+    const PADDING_CELDA_X_ = 4;
+    const ALTURA_CABECERA_TABLA_ = 22;
+    // Más margen vertical dentro de cada fila (a petición de Eloy) —
+    // deja hueco de sobra para anotar algo a mano sobre el PDF ya
+    // impreso, no solo el texto justo.
+    const PADDING_FILA_V_ = 14;
+
     function pintarCabeceraTabla_() {
+        const yInicio = y;
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9.5);
-        columnas.forEach(function (c, i) { doc.text(c.etiqueta, xColumna[i], y); });
-        y += 6;
+        doc.setFontSize(11);
+        const yTexto = y + ALTURA_CABECERA_TABLA_ / 2 + 4;
+        columnas.forEach(function (c, i) { doc.text(c.etiqueta, xColumna[i] + PADDING_CELDA_X_, yTexto); });
+        y += ALTURA_CABECERA_TABLA_;
+        doc.setDrawColor(120, 120, 120);
+        doc.line(margen, yInicio, margen + anchoUtil, yInicio);
         doc.line(margen, y, margen + anchoUtil, y);
-        y += 14;
+        dibujarBordesVerticales_(yInicio, y);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9.5);
+        doc.setFontSize(11);
     }
     pintarCabeceraTabla_();
 
-    (hoja.lineas || []).forEach(function (l, indice) {
-        const anchoColCliente = anchoUtil * columnas[1].ancho - 6;
+    (hoja.lineas || []).forEach(function (l) {
+        const anchoColCliente = anchoUtil * columnas[1].ancho - PADDING_CELDA_X_ * 2;
         const lineasCliente = doc.splitTextToSize(l.cliente_nombre || '—', anchoColCliente);
-        const alturaFila = Math.max(14, lineasCliente.length * 11 + 3);
-        saltoDePaginaSiHaceFalta_(alturaFila + 10);
+        const alturaFila = Math.max(24, lineasCliente.length * 14 + PADDING_FILA_V_);
+        saltoDePaginaSiHaceFalta_(alturaFila);
         if (y === margen) pintarCabeceraTabla_();
 
-        doc.text(String(indice + 1) + '.', xColumna[0], y);
-        doc.text(l.bultos ? String(l.bultos) : '—', xColumna[0] + 14, y);
-        doc.text(lineasCliente, xColumna[1], y);
-        doc.text(l.poblacion || '—', xColumna[2], y);
-        doc.text(l.numero_fra_alb || '—', xColumna[3], y);
-        doc.text(l.cobro || '—', xColumna[4], y);
-        doc.text(l.recogida || '—', xColumna[5], y);
+        const yInicioFila = y;
+        const yTexto = y + 14;
+        doc.text(l.bultos ? String(l.bultos) : '—', xColumna[0] + PADDING_CELDA_X_, yTexto);
+        doc.text(lineasCliente, xColumna[1] + PADDING_CELDA_X_, yTexto);
+        doc.text(l.poblacion || '—', xColumna[2] + PADDING_CELDA_X_, yTexto);
+        doc.text(l.numero_fra_alb || '—', xColumna[3] + PADDING_CELDA_X_, yTexto);
+        doc.text(l.cobro || '—', xColumna[4] + PADDING_CELDA_X_, yTexto);
+        doc.text(l.recogida || '—', xColumna[5] + PADDING_CELDA_X_, yTexto);
         y += alturaFila;
-        doc.setDrawColor(230, 230, 230);
-        doc.line(margen, y - 4, margen + anchoUtil, y - 4);
+        doc.setDrawColor(170, 170, 170);
+        doc.line(margen, y, margen + anchoUtil, y);
+        dibujarBordesVerticales_(yInicioFila, y);
     });
 
     return doc;
