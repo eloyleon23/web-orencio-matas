@@ -140,6 +140,75 @@
         .calendario-dia { min-height: 62px; }
         .calendario-dia__chip { font-size: 0.6rem; }
     }
+
+    /* ── Hojas de ruta (2/12/2026) ───────────────────────────────── */
+    .calendario-cabecera__nueva-ruta svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
+    .calendario-dia__chip-ruta {
+        display: inline-flex; align-items: center; gap: 3px; font-size: 0.68rem; font-weight: 700;
+        padding: 1px 5px; border-radius: 4px; background: rgba(15, 118, 110, 0.14); color: #0f766e;
+        border: none; cursor: pointer; width: auto; margin: 0; white-space: nowrap;
+    }
+    .calendario-dia__chip-ruta svg { width: 10px; height: 10px; flex: none; }
+
+    .modal-hoja-ruta { max-width: 720px; }
+    .hoja-ruta__cabecera-campos {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px;
+    }
+    .hoja-ruta__campo { display: flex; flex-direction: column; gap: 4px; }
+    .hoja-ruta__campo label { font-size: 0.78rem; color: var(--muted); }
+    .hoja-ruta__campo input, .hoja-ruta__campo select { margin: 0; }
+
+    .hoja-ruta__tabla { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-bottom: 14px; }
+    .hoja-ruta__tabla th { text-align: left; font-size: 0.72rem; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--border); }
+    .hoja-ruta__tabla td { padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .hoja-ruta__tabla input { margin: 0; padding: 5px 6px; font-size: 0.8rem; }
+    .hoja-ruta__tabla input[data-campo="bultos"] { width: 55px; }
+    .hoja-ruta__fila-acciones { display: flex; gap: 2px; white-space: nowrap; }
+    .hoja-ruta__fila-acciones button {
+        width: 24px; height: 24px; margin: 0; padding: 0; border: none; background: transparent;
+        color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px;
+    }
+    .hoja-ruta__fila-acciones button:hover { background: var(--light); color: var(--dark); }
+    .hoja-ruta__fila-acciones button.hoja-ruta__boton-quitar:hover { background: var(--danger-soft); color: var(--danger); }
+    .hoja-ruta__fila-acciones svg { width: 14px; height: 14px; flex: none; }
+    .hoja-ruta__fila--pedido td:first-child { position: relative; }
+    .hoja-ruta__insignia-pedido {
+        font-size: 0.62rem; font-weight: 700; color: var(--blue); background: var(--blue-soft);
+        padding: 1px 5px; border-radius: 4px; margin-left: 4px; white-space: nowrap;
+    }
+    .hoja-ruta__sin-lineas { font-size: 0.85rem; color: var(--muted); padding: 10px 0; }
+
+    .hoja-ruta__anadir { border-top: 1px dashed var(--border); padding-top: 14px; margin-bottom: 16px; }
+    .hoja-ruta__anadir-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+    .hoja-ruta__anadir-tabs button {
+        width: auto; margin: 0; padding: 6px 12px; font-size: 0.8rem; border-radius: 6px;
+        border: 1px solid var(--border); background: var(--white); color: var(--muted); cursor: pointer;
+    }
+    .hoja-ruta__anadir-tabs button.activa { background: var(--blue-soft); color: var(--blue); border-color: var(--blue); font-weight: 700; }
+    .hoja-ruta__anadir-panel { display: none; }
+    .hoja-ruta__anadir-panel.activo { display: block; }
+    .hoja-ruta__anadir-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .hoja-ruta__anadir-grid input, .hoja-ruta__anadir-grid select { margin: 0; }
+    .hoja-ruta__buscador-pedido-lista {
+        max-height: 160px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px;
+    }
+    .hoja-ruta__buscador-pedido-opcion { padding: 7px 10px; font-size: 0.82rem; cursor: pointer; border-bottom: 1px solid var(--border); }
+    .hoja-ruta__buscador-pedido-opcion:last-child { border-bottom: none; }
+    .hoja-ruta__buscador-pedido-opcion:hover { background: var(--light); }
+    .hoja-ruta__buscador-pedido-opcion small { display: block; color: var(--muted); }
+
+    .hoja-ruta__pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .hoja-ruta__pie-izq, .hoja-ruta__pie-der { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hoja-ruta__pie button { width: auto; margin: 0; padding: 9px 16px; font-size: 0.85rem; }
+    .hoja-ruta__pie svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; }
+
+    .modal-seleccion-ruta__opcion {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; cursor: pointer;
+    }
+    .modal-seleccion-ruta__opcion:hover { border-color: var(--blue); }
+    .modal-seleccion-ruta__opcion strong { display: block; }
+    .modal-seleccion-ruta__opcion small { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -187,6 +256,7 @@
                         <button type="button" id="botonMesSiguiente" aria-label="Mes siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
                     </div>
                     <button type="button" class="boton-secundario calendario-cabecera__hoy" id="botonHoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>Hoy</button>
+                    <button type="button" class="boton-principal calendario-cabecera__nueva-ruta" id="botonNuevaHojaRuta" style="width:auto; margin:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>Crear hoja de ruta</button>
                 </div>
 
                 <div class="calendario-grid" id="calendarioGrid"></div>
@@ -205,12 +275,33 @@
     </div>
 </div>
 
+<!-- Selección de hoja de ruta cuando un día tiene varias (2/12/2026) -->
+<div class="modal-dia-overlay" id="modalSeleccionRutaOverlay">
+    <div class="modal-dia" style="max-width:420px;">
+        <button type="button" class="modal-dia__cerrar-x" id="botonCerrarModalSeleccionRutaX" aria-label="Cerrar">✕</button>
+        <h2 style="margin:0 0 10px;">Hojas de ruta de ese día</h2>
+        <div id="listaSeleccionRuta"></div>
+        <button type="button" class="boton-secundario" id="botonNuevaRutaDesdeSeleccion" style="margin-top:6px;">+ Nueva hoja de ruta para este día</button>
+    </div>
+</div>
+
+<!-- Crear/editar hoja de ruta (2/12/2026) -->
+<div class="modal-dia-overlay" id="modalHojaRutaOverlay">
+    <div class="modal-dia modal-hoja-ruta">
+        <button type="button" class="modal-dia__cerrar-x" id="botonCerrarModalHojaRutaX" aria-label="Cerrar">✕</button>
+        <h2 style="margin:0 0 14px;">Hoja de ruta</h2>
+        <div id="contenidoModalHojaRuta"></div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../assets/entorno.js?v=20261130a"></script>
 <script src="../assets/supabase-client.js?v=20261130a"></script>
 <script src="../assets/notificaciones.js?v=20261130a"></script>
 <script src="../assets/tour.js?v=20261130a"></script>
-<script src="../assets/ayuda-gestion.js?v=20261130a"></script>
+<script src="../assets/ayuda-gestion.js?v=20261202a"></script>
+<script src="../assets/hoja-ruta-pdf.js?v=20261202a"></script>
 <script>
 (async function () {
     window.aplicarCacheRolSidebar_();
@@ -282,7 +373,7 @@
             .from('propuestas_pedido')
             .select(
                 'id, cliente_id, estado, fecha_estimada_entrega, transportista, bultos, ' +
-                'clientes(empresa, comercial_id, profiles!clientes_id_fkey(nombre, apellidos), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos))'
+                'clientes(empresa, comercial_id, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos))'
             )
             .not('fecha_estimada_entrega', 'is', null)
             .neq('estado', 'borrador')
@@ -303,6 +394,7 @@
                 claveFecha: claveFecha_(fecha),
                 clienteId: p.cliente_id,
                 clienteNombre: clienteInfo.empresa || [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
+                poblacion: clienteInfo.direccion_poblacion || '',
                 comercialId: clienteInfo.comercial_id || '',
                 comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
             };
@@ -447,6 +539,11 @@
     const panelDiaContenido = document.getElementById('panelDiaContenido');
 
     const ICONO_VER_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+    const ICONO_CAMION_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>';
+    const ICONO_SUBIR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+    const ICONO_BAJAR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+    const ICONO_PAPELERA_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
+    const ICONO_PDF_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 
     function cerrarModalDia_() { modalDiaOverlay.classList.remove('activo'); }
     modalDiaOverlay.addEventListener('click', function (ev) { if (ev.target === modalDiaOverlay) cerrarModalDia_(); });
@@ -484,6 +581,11 @@
             if (!pedidosPorDia[p.claveFecha]) pedidosPorDia[p.claveFecha] = [];
             pedidosPorDia[p.claveFecha].push(p);
         });
+        const rutasPorDia = {};
+        hojasRuta_.forEach(function (h) {
+            if (!rutasPorDia[h.claveFecha]) rutasPorDia[h.claveFecha] = [];
+            rutasPorDia[h.claveFecha].push(h);
+        });
 
         // Primer día de la cuadrícula: el lunes de la semana en la que
         // cae el día 1 del mes (semana empieza en lunes, igual que el
@@ -501,6 +603,7 @@
             const clave = claveFecha_(fechaCelda);
             const fueraDeMes = fechaCelda.getMonth() !== mesActual_;
             const pedidosDia = pedidosPorDia[clave] || [];
+            const rutasDia = rutasPorDia[clave] || [];
             const maxChips = 2;
 
             html += '<div class="calendario-dia' +
@@ -512,6 +615,9 @@
                     return '<div class="calendario-dia__chip calendario-dia__chip--' + p.estado + '">' + iconoEstadoSvg_(p.estado) + escapar_(p.clienteNombre) + '</div>';
                 }).join('') +
                 (pedidosDia.length > maxChips ? '<div class="calendario-dia__mas">+' + (pedidosDia.length - maxChips) + ' más</div>' : '') +
+                (rutasDia.length
+                    ? '<button type="button" class="calendario-dia__chip-ruta" data-clave-ruta="' + clave + '">' + ICONO_CAMION_ + (rutasDia.length > 1 ? rutasDia.length + ' rutas' : 'Ruta') + '</button>'
+                    : '') +
             '</div>';
 
             // Dejamos de añadir semanas en cuanto ya hemos pintado todo
@@ -529,8 +635,360 @@
             celda.style.cursor = 'pointer';
             celda.addEventListener('click', function () { abrirModalDia_(clave); });
         });
+        grid.querySelectorAll('.calendario-dia__chip-ruta').forEach(function (chip) {
+            chip.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                abrirRutasDelDia_(chip.dataset.claveRuta);
+            });
+        });
     }
 
+    // ══════════════════════════════════════════════════════════════
+    // HOJAS DE RUTA (2/12/2026) — versión digital de la hoja de ruta
+    // en papel que ya se usa en el almacén: un listado de entregas del
+    // día, en el orden que le conviene al repartidor, con sus propios
+    // campos (bultos/cliente/población/nº fra-alb/cobro/recogida) que
+    // no tienen por qué coincidir con los del pedido (es una foto fija
+    // del reparto, no "en vivo" contra el pedido — ver comentario en
+    // el SQL, fase 23).
+    let hojasRuta_ = [];
+    let lineasPorHoja_ = {};
+
+    async function cargarHojasRuta_() {
+        const [{ data: hojas, error: errorHojas }, { data: lineas, error: errorLineas }] = await Promise.all([
+            cliente.from('hojas_ruta').select('*').order('fecha', { ascending: true }),
+            cliente.from('hoja_ruta_lineas').select('*').order('orden', { ascending: true }),
+        ]);
+        if (errorHojas || errorLineas) {
+            console.warn('No se han podido cargar las hojas de ruta:', (errorHojas || errorLineas).message);
+            return;
+        }
+        hojasRuta_ = (hojas || []).map(function (h) {
+            return Object.assign({}, h, { claveFecha: h.fecha });
+        });
+        lineasPorHoja_ = {};
+        (lineas || []).forEach(function (l) {
+            if (!lineasPorHoja_[l.hoja_ruta_id]) lineasPorHoja_[l.hoja_ruta_id] = [];
+            lineasPorHoja_[l.hoja_ruta_id].push(l);
+        });
+    }
+
+    const modalSeleccionRutaOverlay = document.getElementById('modalSeleccionRutaOverlay');
+    const modalHojaRutaOverlay = document.getElementById('modalHojaRutaOverlay');
+    function cerrarModalSeleccionRuta_() { modalSeleccionRutaOverlay.classList.remove('activo'); }
+    function cerrarModalHojaRuta_() { modalHojaRutaOverlay.classList.remove('activo'); }
+    modalSeleccionRutaOverlay.addEventListener('click', function (ev) { if (ev.target === modalSeleccionRutaOverlay) cerrarModalSeleccionRuta_(); });
+    modalHojaRutaOverlay.addEventListener('click', function (ev) { if (ev.target === modalHojaRutaOverlay) cerrarModalHojaRuta_(); });
+    document.getElementById('botonCerrarModalSeleccionRutaX').addEventListener('click', cerrarModalSeleccionRuta_);
+    document.getElementById('botonCerrarModalHojaRutaX').addEventListener('click', cerrarModalHojaRuta_);
+
+    function formatearFechaCorta_(claveFecha) {
+        const [anio, mes, dia] = claveFecha.split('-').map(Number);
+        return dia + '/' + mes + '/' + anio;
+    }
+
+    // Abre directamente si solo hay una hoja de ruta ese día, o deja
+    // elegir cuál si hay varias (a petición de Eloy).
+    function abrirRutasDelDia_(claveFecha) {
+        const rutasDia = hojasRuta_.filter(function (h) { return h.claveFecha === claveFecha; });
+        if (rutasDia.length === 1) { abrirModalHojaRuta_(rutasDia[0].id); return; }
+        document.getElementById('listaSeleccionRuta').innerHTML = rutasDia.map(function (h) {
+            const numLineas = (lineasPorHoja_[h.id] || []).length;
+            return '<div class="modal-seleccion-ruta__opcion" data-id="' + h.id + '">' +
+                '<div><strong>' + escapar_(h.nombre || 'Hoja de ruta') + '</strong><small>' + escapar_(h.repartidor_nombre || 'Sin repartidor asignado') + ' · ' + numLineas + ' entrega(s)</small></div>' +
+                ICONO_VER_ +
+            '</div>';
+        }).join('');
+        document.getElementById('listaSeleccionRuta').querySelectorAll('.modal-seleccion-ruta__opcion').forEach(function (fila) {
+            fila.addEventListener('click', function () { cerrarModalSeleccionRuta_(); abrirModalHojaRuta_(fila.dataset.id); });
+        });
+        document.getElementById('botonNuevaRutaDesdeSeleccion').onclick = function () {
+            cerrarModalSeleccionRuta_();
+            abrirFormularioNuevaHojaRuta_(claveFecha);
+        };
+        modalSeleccionRutaOverlay.classList.add('activo');
+    }
+
+    // ── Crear hoja de ruta ───────────────────────────────────────────
+    function abrirFormularioNuevaHojaRuta_(claveFechaSugerida) {
+        document.getElementById('contenidoModalHojaRuta').innerHTML =
+            '<div class="hoja-ruta__cabecera-campos">' +
+                '<div class="hoja-ruta__campo"><label for="inputNuevaRutaFecha">Día de la ruta</label><input type="date" id="inputNuevaRutaFecha" value="' + escapar_(claveFechaSugerida || claveFecha_(hoy)) + '"></div>' +
+                '<div class="hoja-ruta__campo"><label for="inputNuevaRutaNombre">Nombre de la ruta</label><input type="text" id="inputNuevaRutaNombre" placeholder="Opcional"></div>' +
+                '<div class="hoja-ruta__campo"><label for="inputNuevaRutaRepartidor">Repartidor</label><input type="text" id="inputNuevaRutaRepartidor" placeholder="Nombre del conductor"></div>' +
+                '<div class="hoja-ruta__campo"><label for="inputNuevaRutaVehiculo">Vehículo</label><input type="text" id="inputNuevaRutaVehiculo" placeholder="Matrícula / furgoneta"></div>' +
+            '</div>' +
+            '<div class="aviso aviso--error" id="avisoNuevaHojaRuta" style="margin-bottom:12px;"></div>' +
+            '<div class="hoja-ruta__pie"><div></div><div class="hoja-ruta__pie-der">' +
+                '<button type="button" class="boton-secundario" id="botonCancelarNuevaHojaRuta">Cancelar</button>' +
+                '<button type="button" class="boton-principal" id="botonCrearHojaRuta">Crear y añadir pedidos</button>' +
+            '</div></div>';
+        document.getElementById('botonCancelarNuevaHojaRuta').addEventListener('click', cerrarModalHojaRuta_);
+        document.getElementById('botonCrearHojaRuta').addEventListener('click', async function () {
+            const fecha = document.getElementById('inputNuevaRutaFecha').value;
+            const avisoEl = document.getElementById('avisoNuevaHojaRuta');
+            if (!fecha) {
+                avisoEl.textContent = 'Indica el día de la ruta.';
+                avisoEl.classList.add('activo');
+                return;
+            }
+            const nuevaHoja = {
+                fecha: fecha,
+                nombre: document.getElementById('inputNuevaRutaNombre').value.trim() || null,
+                repartidor_nombre: document.getElementById('inputNuevaRutaRepartidor').value.trim() || null,
+                vehiculo: document.getElementById('inputNuevaRutaVehiculo').value.trim() || null,
+                creado_por: resultado.sesion.user.id,
+            };
+            const { data: filaCreada, error } = await cliente.from('hojas_ruta').insert(nuevaHoja).select().single();
+            if (error) {
+                avisoEl.textContent = 'No se ha podido crear la hoja de ruta: ' + error.message;
+                avisoEl.classList.add('activo');
+                return;
+            }
+            hojasRuta_.push(Object.assign({}, filaCreada, { claveFecha: filaCreada.fecha }));
+            lineasPorHoja_[filaCreada.id] = [];
+            pintarMes_();
+            abrirModalHojaRuta_(filaCreada.id);
+        });
+        modalHojaRutaOverlay.classList.add('activo');
+    }
+    document.getElementById('botonNuevaHojaRuta').addEventListener('click', function () { abrirFormularioNuevaHojaRuta_(null); });
+
+    // ── Ver/editar hoja de ruta existente ────────────────────────────
+    let hojaEnEdicionId_ = null;
+    let pestañaAnadirLinea_ = 'pedido';
+
+    function abrirModalHojaRuta_(hojaId) {
+        hojaEnEdicionId_ = hojaId;
+        pestañaAnadirLinea_ = 'pedido';
+        pintarModalHojaRuta_();
+        modalHojaRutaOverlay.classList.add('activo');
+    }
+
+    function pintarModalHojaRuta_() {
+        const h = hojasRuta_.find(function (x) { return x.id === hojaEnEdicionId_; });
+        if (!h) { cerrarModalHojaRuta_(); return; }
+        const lineas = lineasPorHoja_[h.id] || [];
+
+        const filasHtml = lineas.length
+            ? lineas.map(function (l, i) {
+                return '<tr class="hoja-ruta__fila' + (l.pedido_id ? ' hoja-ruta__fila--pedido' : '') + '" data-linea-id="' + l.id + '">' +
+                    '<td><input type="number" data-campo="bultos" value="' + (l.bultos || '') + '" min="0"></td>' +
+                    '<td><input type="text" data-campo="cliente_nombre" value="' + escapar_(l.cliente_nombre || '') + '">' + (l.pedido_id ? '<span class="hoja-ruta__insignia-pedido">pedido</span>' : '') + '</td>' +
+                    '<td><input type="text" data-campo="poblacion" value="' + escapar_(l.poblacion || '') + '"></td>' +
+                    '<td><input type="text" data-campo="numero_fra_alb" value="' + escapar_(l.numero_fra_alb || '') + '"></td>' +
+                    '<td><input type="text" data-campo="cobro" value="' + escapar_(l.cobro || '') + '"></td>' +
+                    '<td><input type="text" data-campo="recogida" value="' + escapar_(l.recogida || '') + '"></td>' +
+                    '<td class="hoja-ruta__fila-acciones">' +
+                        '<button type="button" class="hoja-ruta__boton-subir" title="Subir"' + (i === 0 ? ' disabled' : '') + '>' + ICONO_SUBIR_ + '</button>' +
+                        '<button type="button" class="hoja-ruta__boton-bajar" title="Bajar"' + (i === lineas.length - 1 ? ' disabled' : '') + '>' + ICONO_BAJAR_ + '</button>' +
+                        '<button type="button" class="hoja-ruta__boton-quitar" title="Quitar">' + ICONO_PAPELERA_ + '</button>' +
+                    '</td>' +
+                '</tr>';
+            }).join('')
+            : '';
+
+        const pedidosDisponibles = pedidos_.filter(function (p) { return !lineas.some(function (l) { return l.pedido_id === p.id; }); });
+
+        document.getElementById('contenidoModalHojaRuta').innerHTML =
+            '<div class="hoja-ruta__cabecera-campos">' +
+                '<div class="hoja-ruta__campo"><label for="inputRutaFecha">Día de la ruta</label><input type="date" id="inputRutaFecha" value="' + escapar_(h.fecha) + '"></div>' +
+                '<div class="hoja-ruta__campo"><label for="inputRutaNombre">Nombre de la ruta</label><input type="text" id="inputRutaNombre" value="' + escapar_(h.nombre || '') + '" placeholder="Opcional"></div>' +
+                '<div class="hoja-ruta__campo"><label for="inputRutaRepartidor">Repartidor</label><input type="text" id="inputRutaRepartidor" value="' + escapar_(h.repartidor_nombre || '') + '"></div>' +
+                '<div class="hoja-ruta__campo"><label for="inputRutaVehiculo">Vehículo</label><input type="text" id="inputRutaVehiculo" value="' + escapar_(h.vehiculo || '') + '"></div>' +
+            '</div>' +
+            (lineas.length
+                ? '<table class="hoja-ruta__tabla"><thead><tr><th>Bultos</th><th>Cliente</th><th>Población</th><th>Nº Fra/Alb.</th><th>Cobro</th><th>Recogida</th><th></th></tr></thead><tbody>' + filasHtml + '</tbody></table>'
+                : '<p class="hoja-ruta__sin-lineas">Todavía no hay entregas en esta hoja de ruta — añade una abajo.</p>') +
+            '<div class="hoja-ruta__anadir">' +
+                '<div class="hoja-ruta__anadir-tabs">' +
+                    '<button type="button" class="' + (pestañaAnadirLinea_ === 'pedido' ? 'activa' : '') + '" data-tab="pedido">Desde un pedido</button>' +
+                    '<button type="button" class="' + (pestañaAnadirLinea_ === 'manual' ? 'activa' : '') + '" data-tab="manual">Entrada suelta</button>' +
+                '</div>' +
+                '<div class="hoja-ruta__anadir-panel' + (pestañaAnadirLinea_ === 'pedido' ? ' activo' : '') + '" id="panelAnadirPedido">' +
+                    (pedidosDisponibles.length
+                        ? '<input type="search" id="buscadorPedidoRuta" placeholder="Buscar cliente…">' +
+                          '<div class="hoja-ruta__buscador-pedido-lista" id="listaPedidosRuta"></div>'
+                        : '<p class="hoja-ruta__sin-lineas">No quedan pedidos con fecha de entrega sin añadir ya a esta hoja de ruta.</p>')  +
+                '</div>' +
+                '<div class="hoja-ruta__anadir-panel' + (pestañaAnadirLinea_ === 'manual' ? ' activo' : '') + '" id="panelAnadirManual">' +
+                    '<div class="hoja-ruta__anadir-grid">' +
+                        '<input type="number" id="inputManualBultos" placeholder="Bultos" min="0">' +
+                        '<input type="text" id="inputManualCliente" placeholder="Cliente (obligatorio)">' +
+                        '<input type="text" id="inputManualPoblacion" placeholder="Población">' +
+                        '<input type="text" id="inputManualFraAlb" placeholder="Nº Fra/Alb.">' +
+                        '<input type="text" id="inputManualCobro" placeholder="Cobro">' +
+                        '<input type="text" id="inputManualRecogida" placeholder="Recogida">' +
+                    '</div>' +
+                    '<button type="button" class="boton-secundario" id="botonAnadirLineaManual" style="width:auto; margin:0;">+ Añadir línea</button>' +
+                '</div>' +
+            '</div>' +
+            '<div class="aviso aviso--error" id="avisoModalHojaRuta" style="margin-bottom:10px;"></div>' +
+            '<div class="hoja-ruta__pie">' +
+                '<div class="hoja-ruta__pie-izq">' +
+                    '<button type="button" class="boton-secundario" id="botonEliminarHojaRuta" style="color:var(--danger); border-color:var(--danger);">' + ICONO_PAPELERA_ + 'Eliminar hoja de ruta</button>' +
+                '</div>' +
+                '<div class="hoja-ruta__pie-der">' +
+                    '<button type="button" class="boton-secundario" id="botonExportarHojaRuta">' + ICONO_PDF_ + 'Exportar / imprimir</button>' +
+                    '<button type="button" class="boton-principal" id="botonGuardarHojaRuta">Guardar cambios</button>' +
+                '</div>' +
+            '</div>';
+
+        cablearModalHojaRuta_(h, lineas, pedidosDisponibles);
+    }
+
+    function cablearModalHojaRuta_(h, lineas, pedidosDisponibles) {
+        const avisoEl = document.getElementById('avisoModalHojaRuta');
+        function mostrarError_(msg) { avisoEl.textContent = msg; avisoEl.classList.add('activo'); }
+
+        // Pestañas "Desde un pedido" / "Entrada suelta".
+        document.querySelectorAll('.hoja-ruta__anadir-tabs button').forEach(function (b) {
+            b.addEventListener('click', function () { pestañaAnadirLinea_ = b.dataset.tab; pintarModalHojaRuta_(); });
+        });
+
+        // Buscador de pedidos gestionados (reutiliza el listado ya
+        // cargado por el propio calendario: pedidos con fecha estimada
+        // de entrega asignada).
+        const buscadorPedido = document.getElementById('buscadorPedidoRuta');
+        if (buscadorPedido) {
+            function pintarListaPedidosRuta_() {
+                const termino = buscadorPedido.value.trim().toLowerCase();
+                const filtrados = termino
+                    ? pedidosDisponibles.filter(function (p) { return p.clienteNombre.toLowerCase().includes(termino); })
+                    : pedidosDisponibles;
+                const listaEl = document.getElementById('listaPedidosRuta');
+                listaEl.innerHTML = filtrados.slice(0, 30).map(function (p) {
+                    return '<div class="hoja-ruta__buscador-pedido-opcion" data-id="' + p.id + '">' +
+                        escapar_(p.clienteNombre) +
+                        '<small>' + (p.poblacion ? escapar_(p.poblacion) + ' · ' : '') + ESTADOS_LABEL_[p.estado] + '</small>' +
+                    '</div>';
+                }).join('') || '<div class="hoja-ruta__buscador-pedido-opcion" style="cursor:default;">Sin resultados</div>';
+                listaEl.querySelectorAll('.hoja-ruta__buscador-pedido-opcion[data-id]').forEach(function (op) {
+                    op.addEventListener('click', async function () {
+                        const p = pedidosDisponibles.find(function (x) { return x.id === op.dataset.id; });
+                        await anadirLineaHojaRuta_(h.id, {
+                            pedido_id: p.id, bultos: p.bultos || null, cliente_nombre: p.clienteNombre, poblacion: p.poblacion || null,
+                        }, mostrarError_);
+                    });
+                });
+            }
+            pintarListaPedidosRuta_();
+            buscadorPedido.addEventListener('input', pintarListaPedidosRuta_);
+        }
+
+        const botonAnadirManual = document.getElementById('botonAnadirLineaManual');
+        if (botonAnadirManual) {
+            botonAnadirManual.addEventListener('click', async function () {
+                const clienteNombre = document.getElementById('inputManualCliente').value.trim();
+                if (!clienteNombre) { mostrarError_('Indica el cliente de la entrada.'); return; }
+                await anadirLineaHojaRuta_(h.id, {
+                    pedido_id: null,
+                    bultos: parseInt(document.getElementById('inputManualBultos').value, 10) || null,
+                    cliente_nombre: clienteNombre,
+                    poblacion: document.getElementById('inputManualPoblacion').value.trim() || null,
+                    numero_fra_alb: document.getElementById('inputManualFraAlb').value.trim() || null,
+                    cobro: document.getElementById('inputManualCobro').value.trim() || null,
+                    recogida: document.getElementById('inputManualRecogida').value.trim() || null,
+                }, mostrarError_);
+            });
+        }
+
+        // Edición en línea de cada campo de cada fila ya añadida.
+        document.querySelectorAll('.hoja-ruta__tabla input').forEach(function (input) {
+            input.addEventListener('change', async function () {
+                const fila = input.closest('tr');
+                const campo = input.dataset.campo;
+                const valor = campo === 'bultos' ? (parseInt(input.value, 10) || null) : (input.value.trim() || null);
+                const { error } = await cliente.from('hoja_ruta_lineas').update({ [campo]: valor }).eq('id', fila.dataset.lineaId);
+                if (error) { mostrarError_('No se ha podido guardar: ' + error.message); return; }
+                const linea = lineas.find(function (l) { return l.id === fila.dataset.lineaId; });
+                if (linea) linea[campo] = valor;
+            });
+        });
+
+        // Reordenar (sube/baja) — se guarda el "orden" de TODAS las
+        // líneas afectadas de una vez, nunca a medias.
+        async function moverLinea_(indice, destino) {
+            const copia = lineas.slice();
+            const [movida] = copia.splice(indice, 1);
+            copia.splice(destino, 0, movida);
+            copia.forEach(function (l, i) { l.orden = i; });
+            const { error } = await cliente.from('hoja_ruta_lineas').upsert(copia.map(function (l) { return { id: l.id, hoja_ruta_id: l.hoja_ruta_id, orden: l.orden }; }));
+            if (error) { mostrarError_('No se ha podido reordenar: ' + error.message); return; }
+            lineasPorHoja_[h.id] = copia;
+            pintarModalHojaRuta_();
+        }
+        document.querySelectorAll('.hoja-ruta__boton-subir').forEach(function (b, i) {
+            b.addEventListener('click', function () { moverLinea_(i, i - 1); });
+        });
+        document.querySelectorAll('.hoja-ruta__boton-bajar').forEach(function (b, i) {
+            b.addEventListener('click', function () { moverLinea_(i, i + 1); });
+        });
+        document.querySelectorAll('.hoja-ruta__boton-quitar').forEach(function (b) {
+            b.addEventListener('click', async function () {
+                const fila = b.closest('tr');
+                const { error } = await cliente.from('hoja_ruta_lineas').delete().eq('id', fila.dataset.lineaId);
+                if (error) { mostrarError_('No se ha podido quitar la línea: ' + error.message); return; }
+                lineasPorHoja_[h.id] = lineas.filter(function (l) { return l.id !== fila.dataset.lineaId; });
+                pintarModalHojaRuta_();
+            });
+        });
+
+        document.getElementById('botonGuardarHojaRuta').addEventListener('click', async function () {
+            const cambios = {
+                fecha: document.getElementById('inputRutaFecha').value,
+                nombre: document.getElementById('inputRutaNombre').value.trim() || null,
+                repartidor_nombre: document.getElementById('inputRutaRepartidor').value.trim() || null,
+                vehiculo: document.getElementById('inputRutaVehiculo').value.trim() || null,
+            };
+            if (!cambios.fecha) { mostrarError_('Indica el día de la ruta.'); return; }
+            const { error } = await cliente.from('hojas_ruta').update(cambios).eq('id', h.id);
+            if (error) { mostrarError_('No se ha podido guardar: ' + error.message); return; }
+            Object.assign(h, cambios, { claveFecha: cambios.fecha });
+            pintarMes_();
+            cerrarModalHojaRuta_();
+        });
+
+        document.getElementById('botonExportarHojaRuta').addEventListener('click', async function () {
+            const boton = this;
+            boton.disabled = true;
+            try {
+                const doc = await window.generarHojaRutaPdf_({
+                    fecha: h.fecha, nombre: h.nombre, repartidor_nombre: h.repartidor_nombre, vehiculo: h.vehiculo,
+                    lineas: lineasPorHoja_[h.id] || [],
+                });
+                doc.save('hoja-ruta-' + h.fecha + (h.nombre ? '-' + h.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '') + '.pdf');
+            } catch (e) {
+                mostrarError_('No se ha podido generar el PDF.');
+            } finally {
+                boton.disabled = false;
+            }
+        });
+
+        document.getElementById('botonEliminarHojaRuta').addEventListener('click', async function () {
+            const confirmado = await window.confirmarModal_(
+                'Eliminar hoja de ruta', '¿Seguro que quieres eliminar esta hoja de ruta? Se perderán todas sus líneas.', 'Eliminar', true
+            );
+            if (!confirmado) return;
+            const { error } = await cliente.from('hojas_ruta').delete().eq('id', h.id);
+            if (error) { mostrarError_('No se ha podido eliminar: ' + error.message); return; }
+            hojasRuta_ = hojasRuta_.filter(function (x) { return x.id !== h.id; });
+            delete lineasPorHoja_[h.id];
+            pintarMes_();
+            cerrarModalHojaRuta_();
+        });
+    }
+
+    async function anadirLineaHojaRuta_(hojaId, campos, mostrarError_) {
+        const lineasActuales = lineasPorHoja_[hojaId] || [];
+        const nuevaLinea = Object.assign({ hoja_ruta_id: hojaId, orden: lineasActuales.length }, campos);
+        const { data: filaCreada, error } = await cliente.from('hoja_ruta_lineas').insert(nuevaLinea).select().single();
+        if (error) { mostrarError_('No se ha podido añadir la línea: ' + error.message); return; }
+        if (!lineasPorHoja_[hojaId]) lineasPorHoja_[hojaId] = [];
+        lineasPorHoja_[hojaId].push(filaCreada);
+        pintarModalHojaRuta_();
+    }
+    await cargarHojasRuta_();
     pintarMes_();
 
     document.getElementById('botonMesAnterior').addEventListener('click', function () {

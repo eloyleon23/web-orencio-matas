@@ -423,13 +423,19 @@
     <div class="modal-diagrama" id="modalDiagramaContenido"></div>
 </div>
 
+<!-- "Añadir a hoja de ruta" (2/12/2026) — mismo esqueleto que la modal
+     de etiquetas de bulto (overlay + contenedor pintado desde JS). -->
+<div class="modal-etiquetas-overlay" id="modalHojaRutaOverlay">
+    <div class="modal-etiquetas" id="modalHojaRutaContenido"></div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../assets/entorno.js?v=20261130a"></script>
 <script src="../assets/supabase-client.js?v=20261130a"></script>
 <script src="../assets/notificaciones.js?v=20261130a"></script>
 <script src="../assets/tour.js?v=20261130a"></script>
-<script src="../assets/ayuda-gestion.js?v=20261130a"></script>
+<script src="../assets/ayuda-gestion.js?v=20261202a"></script>
 <script src="../assets/chat.js?v=20261130a"></script>
 <script src="../assets/pedido-pdf.js?v=20261130a"></script>
 <script src="../assets/etiquetas-pedido-pdf.js?v=20261130a"></script>
@@ -546,6 +552,7 @@
         chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>',
         cliente: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
         ver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+        ruta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>',
     };
 
     // Icono (contenido del <svg>, sin la etiqueta) y color por estado
@@ -780,6 +787,115 @@
             botonCancelar.addEventListener('click', onCancelar_);
             overlay.addEventListener('click', onFondo_);
         });
+    }
+
+    // Datos adicionales que hay que pedir en dos transiciones concretas
+    // (a petición de Eloy, 2/12/2026) — en el resto de transiciones no
+    // hace falta nada más que la confirmación de "pedirConfirmacionConEditor_"
+    // de arriba. Devuelve {ok:true, extra, imprimirEtiquetas} o
+    // {ok:false} si se cancela — "extra" son las columnas a fusionar en
+    // el mismo update que el cambio de estado (mismo motivo que
+    // "editado_por_nombre" en avanzarEstadoPedido_: todo en una sola
+    // llamada, para que el trigger de histórico/actividad vea ya los
+    // valores nuevos).
+    function pedirDatosExtraTransicion_(p, nuevoEstado) {
+        if (nuevoEstado === 'lista_para_enviar') {
+            return new Promise(function (resolve) {
+                let overlay = document.getElementById('modalDatosTransicionOverlay');
+                if (!overlay) {
+                    overlay = document.createElement('div');
+                    overlay.id = 'modalDatosTransicionOverlay';
+                    overlay.className = 'modal-confirmar-overlay';
+                    document.body.appendChild(overlay);
+                }
+                overlay.innerHTML =
+                    '<div class="modal-confirmar" style="max-width:420px;">' +
+                        '<h3 class="modal-confirmar__titulo">Pedido listo para enviar</h3>' +
+                        '<p class="modal-confirmar__texto">Antes de pasarlo a «Lista para enviar», indica cuántos bultos lleva.</p>' +
+                        '<div class="modal-etiquetas__campo">' +
+                            '<label for="inputBultosTransicion">Nº de bultos (obligatorio)</label>' +
+                            '<input type="number" id="inputBultosTransicion" min="1" step="1" value="' + (p.bultos || '') + '">' +
+                        '</div>' +
+                        '<label class="modal-etiquetas__check"><input type="checkbox" id="checkImprimirEtiquetasTransicion" checked> Imprimir etiquetas de bultos ahora</label>' +
+                        '<div class="aviso aviso--error" id="modalDatosTransicionError" style="margin-top:-6px;"></div>' +
+                        '<div class="modal-confirmar__botones">' +
+                            '<button type="button" class="boton-secundario" id="modalDatosTransicionCancelar">Cancelar</button>' +
+                            '<button type="button" class="boton-principal" id="modalDatosTransicionAceptar">Continuar</button>' +
+                        '</div>' +
+                    '</div>';
+                overlay.classList.add('activo');
+                const inputBultos = document.getElementById('inputBultosTransicion');
+                const checkImprimir = document.getElementById('checkImprimirEtiquetasTransicion');
+                const errorEl = document.getElementById('modalDatosTransicionError');
+                function cerrar_(resultado) {
+                    overlay.classList.remove('activo');
+                    resolve(resultado);
+                }
+                document.getElementById('modalDatosTransicionAceptar').addEventListener('click', function () {
+                    const bultos = parseInt(inputBultos.value, 10);
+                    if (!bultos || bultos < 1) {
+                        errorEl.textContent = 'Indica un número de bultos válido.';
+                        errorEl.classList.add('activo');
+                        inputBultos.focus();
+                        return;
+                    }
+                    cerrar_({ ok: true, extra: { bultos: bultos }, imprimirEtiquetas: checkImprimir.checked });
+                });
+                document.getElementById('modalDatosTransicionCancelar').addEventListener('click', function () { cerrar_({ ok: false }); });
+                overlay.addEventListener('click', function (ev) { if (ev.target === overlay) cerrar_({ ok: false }); });
+            });
+        }
+        if (nuevoEstado === 'en_reparto') {
+            return new Promise(function (resolve) {
+                let overlay = document.getElementById('modalDatosTransicionOverlay');
+                if (!overlay) {
+                    overlay = document.createElement('div');
+                    overlay.id = 'modalDatosTransicionOverlay';
+                    overlay.className = 'modal-confirmar-overlay';
+                    document.body.appendChild(overlay);
+                }
+                overlay.innerHTML =
+                    '<div class="modal-confirmar" style="max-width:420px;">' +
+                        '<h3 class="modal-confirmar__titulo">Pedido en reparto</h3>' +
+                        '<p class="modal-confirmar__texto">Antes de pasarlo a «En reparto», indica el albarán y la factura.</p>' +
+                        '<div class="modal-etiquetas__campo">' +
+                            '<label for="inputAlbaranTransicion">Nº de albarán (obligatorio)</label>' +
+                            '<input type="text" id="inputAlbaranTransicion" value="' + escapar_(p.albaran || '') + '">' +
+                        '</div>' +
+                        '<div class="modal-etiquetas__campo">' +
+                            '<label for="inputFacturaTransicion">Nº de factura (obligatorio)</label>' +
+                            '<input type="text" id="inputFacturaTransicion" value="' + escapar_(p.factura || '') + '">' +
+                        '</div>' +
+                        '<div class="aviso aviso--error" id="modalDatosTransicionError" style="margin-top:-6px;"></div>' +
+                        '<div class="modal-confirmar__botones">' +
+                            '<button type="button" class="boton-secundario" id="modalDatosTransicionCancelar">Cancelar</button>' +
+                            '<button type="button" class="boton-principal" id="modalDatosTransicionAceptar">Continuar</button>' +
+                        '</div>' +
+                    '</div>';
+                overlay.classList.add('activo');
+                const inputAlbaran = document.getElementById('inputAlbaranTransicion');
+                const inputFactura = document.getElementById('inputFacturaTransicion');
+                const errorEl = document.getElementById('modalDatosTransicionError');
+                function cerrar_(resultado) {
+                    overlay.classList.remove('activo');
+                    resolve(resultado);
+                }
+                document.getElementById('modalDatosTransicionAceptar').addEventListener('click', function () {
+                    const albaran = inputAlbaran.value.trim();
+                    const factura = inputFactura.value.trim();
+                    if (!albaran || !factura) {
+                        errorEl.textContent = 'Indica el albarán y la factura antes de continuar.';
+                        errorEl.classList.add('activo');
+                        (albaran ? inputFactura : inputAlbaran).focus();
+                        return;
+                    }
+                    cerrar_({ ok: true, extra: { albaran: albaran, factura: factura }, imprimirEtiquetas: false });
+                });
+                document.getElementById('modalDatosTransicionCancelar').addEventListener('click', function () { cerrar_({ ok: false }); });
+                overlay.addEventListener('click', function (ev) { if (ev.target === overlay) cerrar_({ ok: false }); });
+            });
+        }
+        return Promise.resolve({ ok: true, extra: null, imprimirEtiquetas: false });
     }
 
     async function registrarHistorialLinea_(p, tipoCambio, descripcion, motivo, nombreManual) {
@@ -1058,18 +1174,22 @@
     // dos sitios. Nunca decide por su cuenta a qué estado se puede
     // pasar (eso ya lo filtra TRANSICION_POR_ROL_ en cada sitio que la
     // llama): solo ejecuta la transición ya elegida.
-    async function avanzarEstadoPedido_(p, nuevoEstado, nombreManual) {
-        // El nombre manual va en el MISMO update que el estado — el
-        // trigger que alimenta el histórico y la actividad (Fase 22)
-        // solo puede leer columnas ya en la fila (NEW), así que si se
-        // guardara en una llamada aparte y posterior vería el nombre
-        // manual todavía desactualizado de la acción anterior.
+    async function avanzarEstadoPedido_(p, nuevoEstado, nombreManual, extra) {
+        // El nombre manual (y los datos extra de la transición: bultos,
+        // albarán/factura — pedirDatosExtraTransicion_ más arriba) van
+        // en el MISMO update que el estado — el trigger que alimenta el
+        // histórico y la actividad (Fase 22) solo puede leer columnas
+        // ya en la fila (NEW), así que si se guardaran en una llamada
+        // aparte y posterior vería esos valores todavía desactualizados
+        // de la acción anterior.
         const cambiosEstado = { estado: nuevoEstado };
         if (nombreManual) cambiosEstado.editado_por_nombre = nombreManual;
+        if (extra) Object.assign(cambiosEstado, extra);
         const { error: errorEstado } = await cliente.from('propuestas_pedido').update(cambiosEstado).eq('id', p.id);
         if (errorEstado) return { ok: false, error: errorEstado.message };
 
         p.estado = nuevoEstado;
+        if (extra) Object.assign(p, extra);
         if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
         p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
         await marcarEditadoPorMi_(p, nombreManual);
@@ -1167,6 +1287,7 @@
                 clienteEmpresa: clienteInfo.empresa || '',
                 clienteCrm: clienteInfo.crm_id || '',
                 clienteDireccion: [clienteInfo.direccion_calle, [clienteInfo.direccion_cp, clienteInfo.direccion_poblacion].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+                clientePoblacion: clienteInfo.direccion_poblacion || '',
                 comercialId: clienteInfo.comercial_id || '',
                 comercialNombre: [perfilComercial.nombre, perfilComercial.apellidos].filter(Boolean).join(' ') || '—',
                 editorNombre: [perfilEditor.nombre, perfilEditor.apellidos].filter(Boolean).join(' ') || '—',
@@ -1348,6 +1469,7 @@
                     '<button type="button" class="boton-fila boton-ver-diagrama-estados" data-id="' + p.id + '">' + ICONOS_ACCION_.diagrama + 'Ver diagrama de estados</button>' +
                     '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>' +
                     '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>' +
+                    '<button type="button" class="boton-fila boton-anadir-hoja-ruta" data-id="' + p.id + '">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>' +
                     (window.navigator && typeof window.navigator.share === 'function'
                         ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.compartir + 'Compartir</button>'
                         : '') +
@@ -1608,6 +1730,12 @@
             return;
         }
 
+        const botonHojaRuta = ev.target.closest('button.boton-anadir-hoja-ruta');
+        if (botonHojaRuta) {
+            abrirModalAnadirHojaRuta_(pedidos_.find(function (x) { return x.id === botonHojaRuta.dataset.id; }));
+            return;
+        }
+
         const botonCompartir = ev.target.closest('button.boton-compartir-pdf');
         if (botonCompartir) {
             botonCompartir.disabled = true;
@@ -1631,16 +1759,133 @@
                 { incluirMotivo: false, textoBotonConfirmar: 'Continuar' }
             );
             if (!resultadoConfirm) return;
+            const resultadoExtra = await pedirDatosExtraTransicion_(p, nuevoEstado);
+            if (!resultadoExtra.ok) return;
             botonCambiarEstado.disabled = true;
-            const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado, resultadoConfirm.nombreEditor);
+            const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado, resultadoConfirm.nombreEditor, resultadoExtra.extra);
+            botonCambiarEstado.disabled = false;
             if (!resultadoAvance.ok) {
-                botonCambiarEstado.disabled = false;
                 avisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
                 avisoError.classList.add('activo');
+                return;
             }
+            if (resultadoExtra.imprimirEtiquetas) abrirModalEtiquetas_(p);
             return;
         }
     });
+
+    // ── "Añadir a hoja de ruta" (2/12/2026) ──────────────────────────
+    const overlayHojaRuta = document.getElementById('modalHojaRutaOverlay');
+    const contenidoHojaRuta = document.getElementById('modalHojaRutaContenido');
+    overlayHojaRuta.addEventListener('click', function (ev) { if (ev.target === overlayHojaRuta) cerrarModalHojaRuta_(); });
+    function cerrarModalHojaRuta_() { overlayHojaRuta.classList.remove('activo'); }
+
+    function hoyComoFecha_() {
+        const hoy = new Date();
+        return hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+    }
+
+    async function abrirModalAnadirHojaRuta_(p) {
+        const hoyIso = hoyComoFecha_();
+        contenidoHojaRuta.innerHTML =
+            '<button type="button" class="modal-etiquetas__cerrar-x" id="botonCerrarHojaRutaX" aria-label="Cerrar">✕</button>' +
+            '<div class="modal-etiquetas__titulo">Añadir a hoja de ruta</div>' +
+            '<div class="modal-etiquetas__subtitulo">' + escapar_(p.clienteEmpresa || p.clienteNombre) + '</div>' +
+            '<p class="ayuda" id="avisoCargandoHojasRuta">Cargando hojas de ruta…</p>' +
+            '<div id="listaHojasRutaDisponibles"></div>' +
+            '<div class="aviso aviso--error" id="avisoHojaRutaError" style="margin-top:4px;"></div>' +
+            '<div class="aviso aviso--ok" id="avisoHojaRutaOk" style="margin-top:4px;"></div>';
+        document.getElementById('botonCerrarHojaRutaX').addEventListener('click', cerrarModalHojaRuta_);
+        overlayHojaRuta.classList.add('activo');
+
+        const { data: hojas, error } = await cliente.from('hojas_ruta').select('*').gte('fecha', hoyIso).order('fecha', { ascending: true });
+        document.getElementById('avisoCargandoHojasRuta').style.display = 'none';
+        const errorEl = document.getElementById('avisoHojaRutaError');
+        const okEl = document.getElementById('avisoHojaRutaOk');
+        if (error) {
+            errorEl.textContent = 'No se han podido cargar las hojas de ruta: ' + error.message;
+            errorEl.classList.add('activo');
+            return;
+        }
+
+        const listaEl = document.getElementById('listaHojasRutaDisponibles');
+        function pintarOpciones_() {
+            listaEl.innerHTML =
+                (hojas.length
+                    ? hojas.map(function (h) {
+                        const [anio, mes, dia] = h.fecha.split('-').map(Number);
+                        return '<div class="calendario-panel-dia__fila" style="padding:8px 0;">' +
+                            '<div class="calendario-panel-dia__info">' +
+                                '<div class="calendario-panel-dia__cliente">' + dia + '/' + mes + '/' + anio + (h.nombre ? ' — ' + escapar_(h.nombre) : '') + '</div>' +
+                                '<div class="calendario-panel-dia__meta">' + escapar_(h.repartidor_nombre || 'Sin repartidor asignado') + '</div>' +
+                            '</div>' +
+                            '<button type="button" class="boton-fila boton-elegir-hoja-ruta" data-id="' + h.id + '">Añadir aquí</button>' +
+                        '</div>';
+                    }).join('')
+                    : '<p class="ayuda">No hay ninguna hoja de ruta a partir de hoy todavía.</p>') +
+                '<button type="button" class="boton-secundario" id="botonNuevaHojaRutaDesdePedido" style="margin-top:10px;">+ Crear nueva hoja de ruta</button>' +
+                '<div id="formNuevaHojaRutaDesdePedido" style="display:none; margin-top:10px;">' +
+                    '<div class="modal-etiquetas__fila">' +
+                        '<div class="modal-etiquetas__campo"><label>Día</label><input type="date" id="inputNuevaRutaPedidoFecha" value="' + escapar_(p.fecha_estimada_entrega || hoyIso) + '"></div>' +
+                        '<div class="modal-etiquetas__campo"><label>Repartidor</label><input type="text" id="inputNuevaRutaPedidoRepartidor"></div>' +
+                    '</div>' +
+                    '<div class="modal-etiquetas__campo"><label>Nombre de la ruta (opcional)</label><input type="text" id="inputNuevaRutaPedidoNombre"></div>' +
+                    '<button type="button" class="boton-principal" id="botonCrearYAnadirHojaRuta" style="width:auto; margin:0;">Crear y añadir</button>' +
+                '</div>';
+
+            listaEl.querySelectorAll('.boton-elegir-hoja-ruta').forEach(function (boton) {
+                boton.addEventListener('click', function () { anadirPedidoAHojaRuta_(boton.dataset.id, p, errorEl, okEl); });
+            });
+            document.getElementById('botonNuevaHojaRutaDesdePedido').addEventListener('click', function () {
+                document.getElementById('formNuevaHojaRutaDesdePedido').style.display = 'block';
+                this.style.display = 'none';
+            });
+            document.getElementById('botonCrearYAnadirHojaRuta').addEventListener('click', async function () {
+                const fecha = document.getElementById('inputNuevaRutaPedidoFecha').value;
+                if (!fecha) { errorEl.textContent = 'Indica el día de la ruta.'; errorEl.classList.add('activo'); return; }
+                this.disabled = true;
+                const { data: hojaCreada, error: errorCrear } = await cliente.from('hojas_ruta').insert({
+                    fecha: fecha,
+                    nombre: document.getElementById('inputNuevaRutaPedidoNombre').value.trim() || null,
+                    repartidor_nombre: document.getElementById('inputNuevaRutaPedidoRepartidor').value.trim() || null,
+                    creado_por: resultado.sesion.user.id,
+                }).select().single();
+                this.disabled = false;
+                if (errorCrear) { errorEl.textContent = 'No se ha podido crear la hoja de ruta: ' + errorCrear.message; errorEl.classList.add('activo'); return; }
+                await anadirPedidoAHojaRuta_(hojaCreada.id, p, errorEl, okEl);
+            });
+        }
+        pintarOpciones_();
+    }
+
+    async function anadirPedidoAHojaRuta_(hojaRutaId, p, errorEl, okEl) {
+        errorEl.classList.remove('activo');
+        okEl.classList.remove('activo');
+        // Evita duplicar el mismo pedido dos veces en la misma hoja de
+        // ruta si se pulsa "Añadir aquí" más de una vez por error.
+        const { data: yaExiste } = await cliente.from('hoja_ruta_lineas').select('id').eq('hoja_ruta_id', hojaRutaId).eq('pedido_id', p.id).maybeSingle();
+        if (yaExiste) {
+            okEl.textContent = 'Este pedido ya estaba en esa hoja de ruta.';
+            okEl.classList.add('activo');
+            return;
+        }
+        const { count } = await cliente.from('hoja_ruta_lineas').select('id', { count: 'exact', head: true }).eq('hoja_ruta_id', hojaRutaId);
+        const { error } = await cliente.from('hoja_ruta_lineas').insert({
+            hoja_ruta_id: hojaRutaId,
+            orden: count || 0,
+            pedido_id: p.id,
+            bultos: p.bultos || null,
+            cliente_nombre: p.clienteEmpresa || p.clienteNombre,
+            poblacion: p.clientePoblacion || null,
+        });
+        if (error) {
+            errorEl.textContent = 'No se ha podido añadir a la hoja de ruta: ' + error.message;
+            errorEl.classList.add('activo');
+            return;
+        }
+        okEl.textContent = 'Añadido a la hoja de ruta.';
+        okEl.classList.add('activo');
+    }
 
     // ── Modal de etiquetas de bulto ──────────────────────────────────
     const overlayEtiquetas = document.getElementById('modalEtiquetasOverlay');
@@ -1968,6 +2213,7 @@
         accionesHtml += '<button type="button" class="boton-secundario" id="botonChatPedido">' + ICONOS_ACCION_.chat + 'Chat con el cliente</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
+        accionesHtml += '<button type="button" class="boton-secundario" id="botonAnadirHojaRuta">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>';
         if (window.navigator && typeof window.navigator.share === 'function') {
             accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">' + ICONOS_ACCION_.compartir + 'Compartir</button>';
         }
@@ -2257,6 +2503,10 @@
             abrirModalEtiquetas_(p);
         });
 
+        document.getElementById('botonAnadirHojaRuta').addEventListener('click', function () {
+            abrirModalAnadirHojaRuta_(p);
+        });
+
         const botonCompartir = document.getElementById('botonCompartirPdf');
         if (botonCompartir) {
             botonCompartir.addEventListener('click', async function () {
@@ -2544,9 +2794,11 @@
                 if (!resultadoConfirm) return;
                 const nombreManual = resultadoConfirm.nombreEditor;
                 if (!(await confirmarCambioEstadoConSeguimientoPendiente_(nombreManual))) return;
+                const resultadoExtra = await pedirDatosExtraTransicion_(p, nuevoEstado);
+                if (!resultadoExtra.ok) return;
                 botonAvanzar.disabled = true;
                 modalAvisoError.classList.remove('activo');
-                const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado, nombreManual);
+                const resultadoAvance = await avanzarEstadoPedido_(p, nuevoEstado, nombreManual, resultadoExtra.extra);
                 botonAvanzar.disabled = false;
                 if (!resultadoAvance.ok) {
                     modalAvisoError.textContent = 'No se ha podido cambiar el estado: ' + resultadoAvance.error;
@@ -2554,6 +2806,7 @@
                     return;
                 }
                 pintarModal_(p);
+                if (resultadoExtra.imprimirEtiquetas) abrirModalEtiquetas_(p);
             });
         }
 
