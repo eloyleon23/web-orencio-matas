@@ -593,6 +593,9 @@
                     <button type="button" class="chip-filtro" id="botonFiltroOferta">Solo ofertas y promociones</button>
                     <div id="chipsAreas"></div>
                     <button type="button" class="chip-filtro chip-filtro--limpiar" id="botonLimpiarFiltros" style="display:none;">✕ Limpiar filtros</button>
+                    <button type="button" class="chip-filtro" id="botonGenerarFolleto">
+                        <i class="fa-solid fa-file-pdf"></i> Generar folleto
+                    </button>
                 </div>
             </div>
             <div class="filtros-activos" id="filtrosActivos"></div>
@@ -744,6 +747,7 @@
 <script src="assets/notificaciones.js?v=20261130a"></script>
 <script src="assets/tour.js?v=20261130a"></script>
 <script src="assets/ayuda-cliente.js?v=20261130a"></script>
+<script src="assets/folleto-catalogo-pdf.js?v=20261202a"></script>
 <script src="assets/propuesta-cliente.js?v=20261130a"></script>
 <script>
 // URL del mismo Apps Script que usa el sitio público — ver index.html
@@ -1565,7 +1569,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
 
     const { data: datosCliente, error: errorCliente } = await cliente
         .from('clientes')
-        .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo, ver_precios, permite_pedidos_online')
+        .select(
+            'familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo, ver_precios, permite_pedidos_online, ' +
+            'empresa, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos)'
+        )
         .eq('id', miClienteId)
         .single();
 
@@ -1606,6 +1613,16 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         return p;
     }
 
+    // Nombre/dirección del cliente — para el folleto en PDF (Fase 23,
+    // 2/12/2026): deja constancia de que los precios/condiciones del
+    // documento son los de ESTE cliente, no un folleto genérico.
+    const perfilCliente_ = (Array.isArray(datosCliente.profiles) ? datosCliente.profiles[0] : datosCliente.profiles) || {};
+    const datosClienteFolleto_ = {
+        nombre: [perfilCliente_.nombre, perfilCliente_.apellidos].filter(Boolean).join(' ') +
+            (datosCliente.empresa ? ' — ' + datosCliente.empresa : ''),
+        direccion: [datosCliente.direccion_calle, datosCliente.direccion_cp, datosCliente.direccion_poblacion].filter(Boolean).join(', '),
+    };
+
     let productos = [];
     let familiasOrden = {};
     let huboPintadoInicial = false;
@@ -1620,6 +1637,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     let subfamiliasActivas = new Set();
     // Filtro "Solo ofertas/promociones" (a petición de Eloy, 27/11/2026).
     let soloOfertasActivo_ = false;
+    let listaFiltradaActual_ = [];
 
     function debounce_(fn, ms) {
         let temporizador;
@@ -2203,6 +2221,14 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         }
         else if (orden !== 'familia') lista.sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }); // nombre_asc, por defecto
 
+        // Guardada aparte para el folleto en PDF (Fase 23, botón
+        // "Generar folleto") — el folleto siempre parte de los
+        // productos que de verdad se ven ahora mismo con los filtros
+        // activos, igual que los bloques de descubrimiento parten de
+        // poolFiltradoActual_ (aquí ya se reutiliza la lista ya
+        // ordenada, sin tener que recalcular el filtro aparte).
+        listaFiltradaActual_ = lista;
+
         pintar_(lista, orden);
         pintarFiltrosActivos_();
         // Bug real reportado (27/11/2026): "si aplico un filtro no se
@@ -2249,6 +2275,11 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
                 soloOfertasActivo_ = !soloOfertasActivo_;
                 aplicarFiltros_();
             });
+            // Fase 23 (2/12/2026): el folleto está activo también en
+            // simulación — a diferencia de "Añadir al pedido", generar
+            // un folleto no actúa en nombre del cliente, solo exporta
+            // lo que ya se está viendo con sus precios y condiciones.
+            document.getElementById('botonGenerarFolleto').addEventListener('click', generarFolletoCatalogo_);
 
             // Solo tiene efecto visual en móvil (ver @media en el
             // <style>) — en escritorio el botón ni se muestra.
@@ -2504,6 +2535,78 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const d = destacadoVigentePara_(p.ref);
         if (!d) return false;
         return !!(d.tipoDestacado || d.textoPromocion || calcularPrecioMayorDestacado_(p, d).promoMayor !== null);
+    }
+
+    // ── Folleto en PDF (Fase 23, 2/12/2026) ──────────────────────────
+    // Mismo cálculo de precio que crearTarjetaProducto_ (precio de
+    // mayor + promoción de destacado vigente + descuento del cliente),
+    // pero devuelto como datos en vez de HTML — así el folleto PDF
+    // nunca puede mostrar un precio distinto al que ya se ve en la
+    // tarjeta de ese mismo producto.
+    const ETIQUETA_DESTACADO_TEXTO_FOLLETO_ = { oferta: 'OFERTA', oportunidad: 'OPORTUNIDAD', liquidacion: 'LIQUIDACIÓN' };
+    function fechaPromoLegible_(d) {
+        if (!d || !d.fechaFin) return null;
+        const f = new Date(d.fechaFin);
+        return isNaN(f.getTime()) ? null : f.toLocaleDateString('es-ES');
+    }
+    function calcularPrecioFolletoProducto_(p) {
+        const hayPrecioMayor = p.precio_mayor_con !== undefined && p.precio_mayor_con !== null && p.precio_mayor_con !== '';
+        let precioConBase = numeroDesdePrecio_(p.precio_mayor_con);
+        let precioSinBase = numeroDesdePrecio_(p.precio_mayor_sin);
+        const destacado = destacadoVigentePara_(p.ref);
+        const precioDestacado = destacado ? calcularPrecioMayorDestacado_(p, destacado) : null;
+        const hayPromoDestacado = !!(precioDestacado && precioDestacado.promoMayor !== null);
+        const hayAlgoDestacado = !!(destacado && (destacado.tipoDestacado || destacado.textoPromocion || hayPromoDestacado));
+        if (hayPromoDestacado) {
+            precioConBase = precioDestacado.promoMayor;
+            precioSinBase = precioDestacado.promoMayorSin;
+        }
+        const etiqueta = hayAlgoDestacado && destacado.tipoDestacado ? ETIQUETA_DESTACADO_TEXTO_FOLLETO_[destacado.tipoDestacado] : null;
+        const promoTexto = hayAlgoDestacado && destacado.textoPromocion ? destacado.textoPromocion : null;
+        const fechaPromo = hayAlgoDestacado ? fechaPromoLegible_(destacado) : null;
+        if (p.mostrar_precio === false || !hayPrecioMayor || precioConBase === null) {
+            return { tienePrecio: false, sin: null, con: null, etiqueta: etiqueta, promoTexto: promoTexto, fechaPromo: fechaPromo };
+        }
+        const precioConFinal = descuentoPct > 0 ? (precioConBase * (1 - descuentoPct / 100)) : precioConBase;
+        const precioSinFinal = (precioSinBase !== null && descuentoPct > 0) ? (precioSinBase * (1 - descuentoPct / 100)) : precioSinBase;
+        return { tienePrecio: true, sin: precioSinFinal, con: precioConFinal, etiqueta: etiqueta, promoTexto: promoTexto, fechaPromo: fechaPromo };
+    }
+
+    async function generarFolletoCatalogo_() {
+        const boton = document.getElementById('botonGenerarFolleto');
+        if (!listaFiltradaActual_.length) {
+            avisoError.textContent = 'No hay productos con los filtros actuales para generar el folleto.';
+            avisoError.classList.add('activo');
+            return;
+        }
+        avisoError.classList.remove('activo');
+        const textoOriginal = boton.innerHTML;
+        boton.disabled = true;
+        boton.innerHTML = '<span class="cargando-spinner" style="border-color:rgba(15,23,42,0.15); border-top-color:var(--blue);"></span> Generando folleto…';
+        try {
+            const filas = listaFiltradaActual_.map(function (p) {
+                const precio = calcularPrecioFolletoProducto_(p);
+                return {
+                    nombre: p.nombre, ref: p.ref, familia: p.familia || '—',
+                    precioSin: precio.sin, precioCon: precio.con,
+                    etiqueta: precio.etiqueta, promoTexto: precio.promoTexto, fechaPromo: precio.fechaPromo,
+                };
+            });
+            const doc = await window.generarFolletoCatalogoPdf_({ filas: filas, cliente: datosClienteFolleto_ });
+            if (!doc) {
+                avisoError.textContent = 'No se ha podido generar el folleto. Comprueba tu conexión e inténtalo de nuevo.';
+                avisoError.classList.add('activo');
+                return;
+            }
+            doc.save('folleto-productos-' + new Date().toLocaleDateString('es-ES').replace(/\//g, '-') + '.pdf');
+        } catch (e) {
+            console.error('Error generando el folleto en PDF:', e);
+            avisoError.textContent = 'No se ha podido generar el folleto. Inténtalo de nuevo en unos segundos.';
+            avisoError.classList.add('activo');
+        } finally {
+            boton.disabled = false;
+            boton.innerHTML = textoOriginal;
+        }
     }
 
     // ── Destacados y ofertas ──────────────────────────────────────────
