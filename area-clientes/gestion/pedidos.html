@@ -1798,7 +1798,7 @@
         document.getElementById('botonCerrarHojaRutaX').addEventListener('click', cerrarModalHojaRuta_);
         overlayHojaRuta.classList.add('activo');
 
-        const { data: hojas, error } = await cliente.from('hojas_ruta').select('*').gte('fecha', hoyIso).order('fecha', { ascending: true });
+        const { data: hojas, error } = await cliente.from('hojas_ruta').select('*').eq('activo', true).gte('fecha', hoyIso).order('fecha', { ascending: true });
         document.getElementById('avisoCargandoHojasRuta').style.display = 'none';
         const errorEl = document.getElementById('avisoHojaRutaError');
         const okEl = document.getElementById('avisoHojaRutaOk');
@@ -1858,6 +1858,30 @@
         pintarOpciones_();
     }
 
+    // Tras un alta con éxito (o si el pedido ya estaba en esa hoja) se
+    // deja la modal en un estado "terminado": los botones de elegir/
+    // crear se deshabilitan (ya no tiene sentido volver a pulsarlos
+    // sobre el mismo pedido) y aparece un enlace directo a esa hoja de
+    // ruta en el calendario — a petición de Eloy, 2/12/2026.
+    function mostrarExitoAnadidoHojaRuta_(hojaRutaId, mensaje, errorEl, okEl) {
+        errorEl.classList.remove('activo');
+        okEl.textContent = mensaje;
+        okEl.classList.add('activo');
+        contenidoHojaRuta.querySelectorAll('button').forEach(function (b) {
+            if (b.id !== 'botonCerrarHojaRutaX') b.disabled = true;
+        });
+        let verHojaBtn = document.getElementById('botonVerHojaRutaCreada');
+        if (!verHojaBtn) {
+            verHojaBtn = document.createElement('a');
+            verHojaBtn.id = 'botonVerHojaRutaCreada';
+            verHojaBtn.className = 'boton-principal';
+            verHojaBtn.style.cssText = 'display:inline-block; width:auto; margin-top:10px; padding:9px 16px; text-decoration:none; text-align:center;';
+            okEl.insertAdjacentElement('afterend', verHojaBtn);
+        }
+        verHojaBtn.textContent = 'Ver hoja de ruta';
+        verHojaBtn.href = 'calendario.html?hoja=' + hojaRutaId;
+    }
+
     async function anadirPedidoAHojaRuta_(hojaRutaId, p, errorEl, okEl) {
         errorEl.classList.remove('activo');
         okEl.classList.remove('activo');
@@ -1865,8 +1889,7 @@
         // ruta si se pulsa "Añadir aquí" más de una vez por error.
         const { data: yaExiste } = await cliente.from('hoja_ruta_lineas').select('id').eq('hoja_ruta_id', hojaRutaId).eq('pedido_id', p.id).maybeSingle();
         if (yaExiste) {
-            okEl.textContent = 'Este pedido ya estaba en esa hoja de ruta.';
-            okEl.classList.add('activo');
+            mostrarExitoAnadidoHojaRuta_(hojaRutaId, 'Este pedido ya estaba en esa hoja de ruta.', errorEl, okEl);
             return;
         }
         const { count } = await cliente.from('hoja_ruta_lineas').select('id', { count: 'exact', head: true }).eq('hoja_ruta_id', hojaRutaId);
@@ -1883,8 +1906,7 @@
             errorEl.classList.add('activo');
             return;
         }
-        okEl.textContent = 'Añadido a la hoja de ruta.';
-        okEl.classList.add('activo');
+        mostrarExitoAnadidoHojaRuta_(hojaRutaId, 'Añadido a la hoja de ruta.', errorEl, okEl);
     }
 
     // ── Modal de etiquetas de bulto ──────────────────────────────────
