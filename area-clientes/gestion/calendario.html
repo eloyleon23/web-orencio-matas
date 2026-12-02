@@ -69,8 +69,15 @@
     }
     .calendario-cabecera__nav button:hover { background: var(--light); }
     .calendario-cabecera__nav button svg { width: 17px; height: 17px; flex: none; }
-    .calendario-cabecera__hoy { width: auto; margin: 0; }
-    .calendario-cabecera__hoy svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
+    /* ".boton-secundario" de base es "display:inline-block" pensado
+       para un botón a ancho completo (formularios) — aquí, metido en
+       la fila de navegación, eso dejaba el icono y el texto sin
+       centrar de verdad dentro del propio botón. "inline-flex" los
+       centra siempre, sea cual sea el ancho que acabe teniendo. */
+    .calendario-cabecera__hoy {
+        width: auto; margin: 0; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+    }
+    .calendario-cabecera__hoy svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; flex: none; }
 
     .calendario-grid {
         display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
@@ -150,13 +157,31 @@
     }
     .calendario-dia__chip-ruta svg { width: 10px; height: 10px; flex: none; }
 
-    .modal-hoja-ruta { max-width: 960px; }
-    .hoja-ruta__cabecera-campos {
-        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px;
+    /* La cabecera (datos de la ruta) y el pie (botones) quedan FIJOS;
+       solo el contenido de en medio (líneas + añadir línea) hace
+       scroll — a petición de Eloy, para no perder de vista ni los
+       datos de la ruta ni los botones al desplazar una hoja larga.
+       ".modal-dia" ya es "position:relative" (de ahí que el aspa de
+       cerrar, ahora "position:absolute" en vez de "sticky", siga
+       colocada en la esquina). */
+    .modal-hoja-ruta {
+        max-width: 960px; display: flex; flex-direction: column; max-height: 85vh; overflow: hidden;
     }
-    .hoja-ruta__campo { display: flex; flex-direction: column; gap: 4px; }
-    .hoja-ruta__campo label { font-size: 0.78rem; color: var(--muted); }
-    .hoja-ruta__campo input, .hoja-ruta__campo select { margin: 0; }
+    .modal-hoja-ruta .modal-dia__cerrar-x { position: absolute; top: 14px; right: 14px; margin: 0; float: none; }
+    .hoja-ruta__cabecera-fija { flex: none; }
+    .hoja-ruta__contenido-scroll { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-right: 2px; }
+    .hoja-ruta__pie-fijo { flex: none; padding-top: 12px; margin-top: 10px; border-top: 1px solid var(--border); }
+    /* Campos de cabecera más bajos (menos alto = más hueco para las
+       líneas de abajo) — se mantiene el font-size de 16px en los
+       inputs (nunca menos: por debajo, Safari/iOS hace zoom al
+       enfocar) y se reduce solo el padding vertical y los márgenes
+       alrededor. */
+    .hoja-ruta__cabecera-campos {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px;
+    }
+    .hoja-ruta__campo { display: flex; flex-direction: column; gap: 2px; }
+    .hoja-ruta__campo label { font-size: 0.74rem; color: var(--muted); }
+    .hoja-ruta__campo input, .hoja-ruta__campo select { margin: 0; padding: 6px 10px; }
 
     .hoja-ruta__tabla { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-bottom: 14px; }
     .hoja-ruta__tabla th { text-align: left; font-size: 0.72rem; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--border); }
@@ -212,6 +237,10 @@
     .modal-seleccion-ruta__opcion:hover { border-color: var(--blue); }
     .modal-seleccion-ruta__opcion strong { display: block; }
     .modal-seleccion-ruta__opcion small { color: var(--muted); }
+    /* Sin esto, el SVG del icono "ver" (sin width/height propios, solo
+       viewBox) se pinta a su tamaño intrínseco por defecto del
+       navegador — gigante — en vez de a los 18px que debería medir. */
+    .modal-seleccion-ruta__opcion svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
 
     /* Listado "Ver hojas de ruta" */
     .lista-hojas-ruta__filtros { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -299,7 +328,10 @@
                         <button type="button" id="botonMesSiguiente" aria-label="Mes siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
                         <button type="button" class="boton-secundario calendario-cabecera__hoy" id="botonHoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>Hoy</button>
                     </div>
-                    <button type="button" class="boton-principal calendario-cabecera__nueva-ruta" id="botonVerHojasRuta" style="width:auto; margin:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>Ver hojas de ruta</button>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="boton-secundario" id="botonExportarMes" style="width:auto; margin:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>Exportar mes</button>
+                        <button type="button" class="boton-principal calendario-cabecera__nueva-ruta" id="botonVerHojasRuta" style="width:auto; margin:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>Ver hojas de ruta</button>
+                    </div>
                 </div>
 
                 <div class="calendario-grid" id="calendarioGrid"></div>
@@ -337,12 +369,17 @@
     </div>
 </div>
 
-<!-- Crear/editar hoja de ruta (2/12/2026) -->
+<!-- Crear/editar hoja de ruta (2/12/2026) — cabecera y pie fijos,
+     scroll solo en el contenido de en medio (ver CSS .modal-hoja-ruta). -->
 <div class="modal-dia-overlay" id="modalHojaRutaOverlay">
     <div class="modal-dia modal-hoja-ruta">
         <button type="button" class="modal-dia__cerrar-x" id="botonCerrarModalHojaRutaX" aria-label="Cerrar">✕</button>
-        <h2 style="margin:0 0 14px;">Hoja de ruta</h2>
-        <div id="contenidoModalHojaRuta"></div>
+        <div class="hoja-ruta__cabecera-fija">
+            <h2 style="margin:0 0 10px;">Hoja de ruta</h2>
+            <div id="cabeceraModalHojaRuta"></div>
+        </div>
+        <div id="contenidoModalHojaRuta" class="hoja-ruta__contenido-scroll"></div>
+        <div id="pieModalHojaRuta" class="hoja-ruta__pie-fijo"></div>
     </div>
 </div>
 
@@ -354,6 +391,7 @@
 <script src="../assets/tour.js?v=20261130a"></script>
 <script src="../assets/ayuda-gestion.js?v=20261202a"></script>
 <script src="../assets/hoja-ruta-pdf.js?v=20261202b"></script>
+<script src="../assets/calendario-mes-pdf.js?v=20261202a"></script>
 <script>
 (async function () {
     window.aplicarCacheRolSidebar_();
@@ -802,6 +840,52 @@
     }
     document.getElementById('botonVerHojasRuta').addEventListener('click', abrirListaHojasRuta_);
 
+    // ── Exportar el mes mostrado a PDF (apaisado) ────────────────────
+    // Pedidos y hojas de ruta de cada día del mes en pantalla (respeta
+    // los filtros de comercial/cliente activos para los pedidos; las
+    // hojas de ruta, como el resto de la página, no se filtran por
+    // comercial/cliente) — a petición de Eloy, 2/12/2026.
+    document.getElementById('botonExportarMes').addEventListener('click', async function () {
+        const boton = this;
+        boton.disabled = true;
+        try {
+            const diasConDatosMapa_ = {};
+            function diaDe_(clave) {
+                if (!diasConDatosMapa_[clave]) diasConDatosMapa_[clave] = { fecha: clave, pedidos: [], rutas: [] };
+                return diasConDatosMapa_[clave];
+            }
+            pedidosFiltrados_().forEach(function (p) {
+                const [anioP, mesP] = p.claveFecha.split('-').map(Number);
+                if (anioP !== anioActual_ || mesP - 1 !== mesActual_) return;
+                diaDe_(p.claveFecha).pedidos.push({
+                    clienteNombre: p.clienteNombre, estadoLabel: ESTADOS_LABEL_[p.estado] || p.estado,
+                    transportista: p.transportista, bultos: p.bultos,
+                });
+            });
+            hojasRuta_.forEach(function (h) {
+                const [anioH, mesH] = h.claveFecha.split('-').map(Number);
+                if (anioH !== anioActual_ || mesH - 1 !== mesActual_) return;
+                diaDe_(h.claveFecha).rutas.push({
+                    nombre: h.nombre, repartidor_nombre: h.repartidor_nombre, vehiculo: h.vehiculo,
+                    lineas: lineasPorHoja_[h.id] || [],
+                });
+            });
+            const dias = Object.keys(diasConDatosMapa_).sort().map(function (clave) {
+                const dia = diasConDatosMapa_[clave];
+                const [anioD, mesD, diaD] = clave.split('-').map(Number);
+                dia.diaSemana = NOMBRES_DIASEMANA_[(new Date(anioD, mesD - 1, diaD).getDay() + 6) % 7];
+                return dia;
+            });
+            const doc = await window.generarCalendarioMesPdf_({ tituloMes: tituloMes.textContent, dias: dias });
+            doc.save('calendario-' + anioActual_ + '-' + String(mesActual_ + 1).padStart(2, '0') + '.pdf');
+        } catch (e) {
+            console.error(e);
+            alert('No se ha podido generar el PDF del mes.');
+        } finally {
+            boton.disabled = false;
+        }
+    });
+
     function pintarListaHojasRuta_(desde, hasta) {
         const filtradas = hojasRuta_.filter(function (h) {
             if (desde && h.fecha < desde) return false;
@@ -898,7 +982,12 @@
     modalListaHojasRutaOverlay.querySelector('.modal-dia').addEventListener('scroll', cerrarMenusListaHojasRuta_);
 
     // ── Crear hoja de ruta ───────────────────────────────────────────
+    // Formulario corto — todo junto en la zona central (no hace falta
+    // repartir cabecera/pie fijos aquí, solo en la edición de una ya
+    // existente, con sus líneas, que sí puede ser larga).
     function abrirFormularioNuevaHojaRuta_(claveFechaSugerida) {
+        document.getElementById('cabeceraModalHojaRuta').innerHTML = '';
+        document.getElementById('pieModalHojaRuta').innerHTML = '';
         document.getElementById('contenidoModalHojaRuta').innerHTML =
             '<div class="hoja-ruta__cabecera-campos">' +
                 '<div class="hoja-ruta__campo"><label for="inputNuevaRutaFecha">Día de la ruta</label><input type="date" id="inputNuevaRutaFecha" value="' + escapar_(claveFechaSugerida || claveFecha_(hoy)) + '"></div>' +
@@ -977,13 +1066,15 @@
 
         const pedidosDisponibles = pedidos_.filter(function (p) { return !lineas.some(function (l) { return l.pedido_id === p.id; }); });
 
-        document.getElementById('contenidoModalHojaRuta').innerHTML =
+        document.getElementById('cabeceraModalHojaRuta').innerHTML =
             '<div class="hoja-ruta__cabecera-campos">' +
                 '<div class="hoja-ruta__campo"><label for="inputRutaFecha">Día de la ruta</label><input type="date" id="inputRutaFecha" value="' + escapar_(h.fecha) + '"></div>' +
                 '<div class="hoja-ruta__campo"><label for="inputRutaNombre">Nombre de la ruta</label><input type="text" id="inputRutaNombre" value="' + escapar_(h.nombre || '') + '" placeholder="Opcional"></div>' +
                 '<div class="hoja-ruta__campo"><label for="inputRutaRepartidor">Repartidor</label><input type="text" id="inputRutaRepartidor" value="' + escapar_(h.repartidor_nombre || '') + '"></div>' +
                 '<div class="hoja-ruta__campo"><label for="inputRutaVehiculo">Vehículo</label><input type="text" id="inputRutaVehiculo" value="' + escapar_(h.vehiculo || '') + '"></div>' +
-            '</div>' +
+            '</div>';
+
+        document.getElementById('contenidoModalHojaRuta').innerHTML =
             (lineas.length
                 ? '<table class="hoja-ruta__tabla"><thead><tr><th>Bultos</th><th>Cliente</th><th>Población</th><th>Nº Fra/Alb.</th><th>Cobro</th><th>Recogida</th><th></th></tr></thead><tbody>' + filasHtml + '</tbody></table>'
                 : '<p class="hoja-ruta__sin-lineas">Todavía no hay entregas en esta hoja de ruta — añade una abajo.</p>') +
@@ -1010,7 +1101,9 @@
                     '<button type="button" class="boton-secundario" id="botonAnadirLineaManual" style="width:auto; margin:0;">+ Añadir línea</button>' +
                 '</div>' +
             '</div>' +
-            '<div class="aviso aviso--error" id="avisoModalHojaRuta" style="margin-bottom:10px;"></div>' +
+            '<div class="aviso aviso--error" id="avisoModalHojaRuta" style="margin-bottom:10px;"></div>';
+
+        document.getElementById('pieModalHojaRuta').innerHTML =
             '<div class="hoja-ruta__pie">' +
                 '<div class="hoja-ruta__pie-izq">' +
                     '<button type="button" class="boton-secundario" id="botonEliminarHojaRuta" style="color:var(--danger); border-color:var(--danger);">' + ICONO_PAPELERA_ + 'Eliminar hoja de ruta</button>' +

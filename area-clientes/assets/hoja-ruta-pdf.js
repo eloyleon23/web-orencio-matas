@@ -135,12 +135,15 @@ window.generarHojaRutaPdf_ = async function (hoja) {
 
         const yInicioFila = y;
         const yTexto = y + 14;
-        doc.text(l.bultos ? String(l.bultos) : '—', xColumna[0] + PADDING_CELDA_X_, yTexto);
+        // Campo vacío = celda en blanco (nunca un "—") — a petición de
+        // Eloy: la rejilla ya marca dónde escribir a mano si hace
+        // falta, un guion ahí solo estorba.
+        if (l.bultos) doc.text(String(l.bultos), xColumna[0] + PADDING_CELDA_X_, yTexto);
         doc.text(lineasCliente, xColumna[1] + PADDING_CELDA_X_, yTexto);
-        doc.text(l.poblacion || '—', xColumna[2] + PADDING_CELDA_X_, yTexto);
-        doc.text(l.numero_fra_alb || '—', xColumna[3] + PADDING_CELDA_X_, yTexto);
-        doc.text(l.cobro || '—', xColumna[4] + PADDING_CELDA_X_, yTexto);
-        doc.text(l.recogida || '—', xColumna[5] + PADDING_CELDA_X_, yTexto);
+        if (l.poblacion) doc.text(l.poblacion, xColumna[2] + PADDING_CELDA_X_, yTexto);
+        if (l.numero_fra_alb) doc.text(l.numero_fra_alb, xColumna[3] + PADDING_CELDA_X_, yTexto);
+        if (l.cobro) doc.text(l.cobro, xColumna[4] + PADDING_CELDA_X_, yTexto);
+        if (l.recogida) doc.text(l.recogida, xColumna[5] + PADDING_CELDA_X_, yTexto);
         y += alturaFila;
         doc.setDrawColor(170, 170, 170);
         doc.line(margen, y, margen + anchoUtil, y);
