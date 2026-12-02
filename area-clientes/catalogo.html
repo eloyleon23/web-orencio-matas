@@ -7,9 +7,19 @@
 <link rel="icon" type="image/x-icon" href="assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logos/favicon-16x16.png">
+<!-- Fase 26 (rendimiento, 2/12/2026) — candidatos de preconnect que
+     señalaba el propio informe de Lighthouse: adelanta la conexión
+     (DNS+TLS) a los orígenes de terceros que de verdad se usan en esta
+     página (imágenes de producto y catálogo en vivo vía Apps Script,
+     Supabase, fuentes, jsPDF para el folleto), antes de que el navegador
+     descubra la primera petición real a cada uno. -->
+<link rel="preconnect" href="https://lh3.googleusercontent.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<link rel="preconnect" href="https://ptuwaqfrphmsmaadedta.supabase.co">
 <link rel="stylesheet" href="assets/estilos.css?v=20261130a">
-<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"></noscript>
 <style>
     body { display: block; }
 
@@ -218,6 +228,15 @@
         display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
         gap: 18px;
     }
+    /* Fase 26 (rendimiento, 2/12/2026): la rejilla principal se pinta
+       por lotes (ver iniciarPintadoPaginado_/cargarMasProductos_) —
+       con catálogos de cientos/miles de productos, pintarlos TODOS de
+       golpe era buena parte de los 9s de TBT y del CLS del informe de
+       Lighthouse (la rejilla cambiaba de alto de golpe en cada
+       filtrado). Este botón pinta el siguiente lote bajo demanda. */
+    .boton-cargar-mas-productos {
+        display: block; width: auto; margin: 22px auto 0; padding: 10px 22px;
+    }
     .producto-tarjeta {
         background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
         padding: 0 0 16px; text-align: center; overflow: hidden;
@@ -233,7 +252,7 @@
     /* Logo de reserva (sin foto propia) — mismo criterio que
        sin-imagen-fabricante-logo en la web pública: difuminado, nunca
        a toda opacidad, para que no se confunda con una foto real. */
-    img[src*="logo_transparente.png"] { opacity: 0.4; }
+    img[src*="placeholder-producto.png"] { opacity: 0.4; }
     .insignia-oferta {
         position: absolute; top: 8px; left: 8px;
         background: var(--danger); color: white; font-size: 0.65rem; font-weight: 800;
@@ -258,8 +277,20 @@
         line-height: 1; padding: 2px 4px; border-radius: 4px; opacity: 0.6; flex: none;
     }
     .producto-tarjeta__ref-copiar svg { width: 13px; height: 13px; }
+    /* Iconos SVG en línea (Fase 26, rendimiento) — mismo tamaño que
+       tenía el icono de Font Awesome que sustituyen: 1em, relativo al
+       tamaño de letra de cada sitio donde se usan (igual que ya hacía
+       la fuente de iconos). */
+    .icono-fa { display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em; flex: none; }
     .producto-tarjeta__ref-copiar:hover { opacity: 1; background: var(--light); }
-    .producto-tarjeta__precios { margin-top: auto; }
+    /* min-height — a petición de Eloy (informe de Lighthouse: CLS de
+       0.736, casi todo atribuido a #rejilla): el bloque de precio
+       pasa de "Calculando precio…" (1 línea) al precio final (hasta
+       4 líneas con etiqueta/original tachado/sin IVA/insignia de
+       descuento) — sin esta reserva, cada tarjeta cambia de alto al
+       llegar el precio real y arrastra consigo TODA la rejilla de
+       debajo en cada pintado. */
+    .producto-tarjeta__precios { margin-top: auto; min-height: 64px; display: flex; flex-direction: column; justify-content: flex-end; }
     .producto-tarjeta__etiqueta-precio {
         font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
         color: var(--muted); margin-bottom: 2px;
@@ -647,7 +678,7 @@
 <!-- Botón flotante "subir arriba" — mismo estilo que la web pública
      (ver #btn-subir-arriba en index.html). -->
 <button id="btnSubirArriba" title="Subir arriba" aria-label="Subir arriba">
-    <i class="fa-solid fa-arrow-up"></i>
+    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>
 </button>
 
 <!-- Botón flotante "Mi pedido" (Fase 4) — oculto hasta saber si hay
@@ -657,7 +688,7 @@
      clics — propuesta.html se conserva igual para quien llegue desde
      "Mis pedidos". -->
 <button type="button" id="btnMiPedido" title="Ver mi pedido">
-    <i class="fa-solid fa-cart-shopping"></i>
+    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
     <span>Mi pedido</span>
     <span id="btnMiPedido__contador" style="display:none;">0</span>
 </button>
@@ -695,7 +726,7 @@
                     <div id="chipsAreas"></div>
                     <button type="button" class="chip-filtro chip-filtro--limpiar" id="botonLimpiarFiltros" style="display:none;">✕ Limpiar filtros</button>
                     <button type="button" class="chip-filtro" id="botonGenerarFolleto">
-                        <i class="fa-solid fa-file-pdf"></i> Generar folleto
+                        <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg> Generar folleto
                     </button>
                 </div>
             </div>
@@ -709,7 +740,7 @@
             <div id="bloqueSigueExplorando" class="modulo-descubrimiento" style="display:none;">
                 <div class="modulo-descubrimiento__cabecera">
                     <p class="modulo-descubrimiento__titulo">
-                        <span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--azul"><i class="fa-solid fa-layer-group"></i></span>
+                        <span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--azul"><svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></span>
                         Sigue explorando
                     </p>
                 </div>
@@ -719,7 +750,7 @@
         </div>
 
         <div class="banner-modo-folleto" id="bannerModoFolleto">
-            <i class="fa-solid fa-circle-info"></i>
+            <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
             <span>Modo folleto: marca el check de cada producto para añadirlo al folleto. Ver detalle, chat y pedido quedan desactivados mientras tanto.</span>
         </div>
         <div class="rejilla-productos" id="rejilla"></div>
@@ -749,7 +780,7 @@
                 <div class="modal-detalle__meta" id="modalDetalleMeta"></div>
                 <div class="modal-detalle__precio-bloque" id="modalDetallePrecio"></div>
                 <button type="button" class="boton-carrito-anadir boton-carrito-anadir--detalle" id="modalDetalleBotonCarrito" style="display:none;">
-                    <i class="fa-solid fa-cart-shopping"></i>
+                    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
                     <span class="modal-detalle__boton-carrito-texto">Añadir al pedido</span>
                     <span class="boton-carrito-anadir__mas">+</span>
                 </button>
@@ -851,9 +882,9 @@
      los filtros mientras decide qué productos incluir. -->
 <div class="panel-folleto" id="panelFolleto">
     <div class="panel-folleto__cabecera">
-        <h3><i class="fa-solid fa-file-pdf"></i> Generar folleto <span class="panel-folleto__badge" id="badgeContadorFolleto">0</span></h3>
+        <h3><svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg> Generar folleto <span class="panel-folleto__badge" id="badgeContadorFolleto">0</span></h3>
         <div class="panel-folleto__cabecera-botones">
-            <button type="button" class="panel-folleto__plegar" id="botonPlegarPanelFolleto" title="Minimizar panel" aria-label="Minimizar panel"><i class="fa-solid fa-chevron-down"></i></button>
+            <button type="button" class="panel-folleto__plegar" id="botonPlegarPanelFolleto" title="Minimizar panel" aria-label="Minimizar panel"><svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
             <button type="button" class="panel-folleto__cerrar" id="botonCerrarPanelFolleto" title="Cancelar y salir" aria-label="Cancelar y salir">✕</button>
         </div>
     </div>
@@ -882,10 +913,10 @@
         <div id="botonesPanelFolleto">
             <div class="panel-folleto__botones-generar">
                 <button type="button" class="boton-secundario" id="botonGenerarFolletoListado" disabled>
-                    <i class="fa-solid fa-table-list"></i> Folleto listado
+                    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg> Folleto listado
                 </button>
                 <button type="button" class="boton-secundario" id="botonGenerarFolletoImagenes" disabled>
-                    <i class="fa-solid fa-images"></i> Folleto con imágenes
+                    <svg class="icono-fa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg> Folleto con imágenes
                 </button>
             </div>
             <button type="button" class="boton-secundario panel-folleto__cancelar" id="botonCancelarFolleto">Cancelar</button>
@@ -928,14 +959,49 @@ const CATALOGO_ESTATICO_URL_ = '../data/productos.json';
 // index.html): nunca dejar un hueco en blanco, siempre algo de marca.
 // Logo SIN texto (igual que LOGO_EMPRESA en index.html) — a petición
 // de Eloy, no el logo con el nombre de la empresa que se usaba antes.
-// Se pinta difuminado vía CSS (img[src*="logo_transparente.png"]).
-const PLACEHOLDER_IMG_ = '../assets/logos/logo_transparente.png';
+// Se pinta difuminado vía CSS (img[src*="placeholder-producto.png"]).
+// Fase 26 (rendimiento, 2/12/2026): el logo compartido con la web
+// pública (logo_transparente.png) pesa 128 KiB a 458x545 — bastante
+// para un simple "sin imagen" que puede salir cientos de veces por
+// página. assets/placeholder-producto.png es el mismo icono, propio
+// del área de clientes, reducido a 160x160 y con paleta de 32 colores
+// (1,8 KiB).
+const PLACEHOLDER_IMG_ = 'assets/placeholder-producto.png';
 
 // Icono de "copiar" (dos cuadrados superpuestos, el habitual) en vez
 // del portapapeles anterior — reutilizado por el botón de la tarjeta
 // del grid y por el del modal de detalle.
 const ICONO_COPIAR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
 const ICONO_COPIADO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>';
+
+// Fase 26 (rendimiento, 2/12/2026): Font Awesome (CDN) se cargaba
+// entero para esta página — 18,5 KiB de CSS (del que el informe de
+// Lighthouse decía que no se usaba casi nada) más 153 KiB de la
+// fuente de iconos, solo para un puñado de iconos sueltos. Se
+// sustituye por SVG en línea (mismo criterio que ICONO_COPIAR_, ya
+// usado en esta página) — sin fuente ni CSS externos que cargar.
+const RUTAS_ICONO_FA_ = {
+    'arrow-up': '<path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path>',
+    'cart-shopping': '<circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>',
+    'file-pdf': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>',
+    'layer-group': '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
+    'circle-info': '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>',
+    'chevron-down': '<polyline points="6 9 12 15 18 9"></polyline>',
+    'chevron-up': '<polyline points="18 15 12 9 6 15"></polyline>',
+    'chevron-right': '<polyline points="9 18 15 12 9 6"></polyline>',
+    'table-list': '<line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>',
+    'images': '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline>',
+    'magnifying-glass': '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+    'xmark': '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+    'fire': '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
+    'snowflake': '<line x1="12" y1="2" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="19.07" y2="4.93"></line>',
+    'box-open': '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
+    'clock-rotate-left': '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+    'trash': '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
+};
+function iconoFA_(nombre, claseExtra) {
+    return '<svg class="icono-fa' + (claseExtra ? ' ' + claseExtra : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (RUTAS_ICONO_FA_[nombre] || '') + '</svg>';
+}
 
 function urlImagenProducto_(p, tamano) {
     if (!p.img) return PLACEHOLDER_IMG_;
@@ -1630,7 +1696,14 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     const promesaCatalogoEstatico_ = fetch(CATALOGO_ESTATICO_URL_, { cache: 'default' });
     const promesaCatalogoEnVivo_ = fetch(CATALOGO_URL_ + '&token_cliente=' + encodeURIComponent(sesion.access_token), { cache: 'no-store' });
 
-    const { data: perfil } = await cliente.from('profiles').select('nombre, apellidos, rol').eq('id', sesion.user.id).single();
+    // Fase 26 (2/12/2026, rendimiento): "cliente_id" va en el MISMO
+    // select que el perfil — antes era una segunda consulta aparte
+    // (obtenerMiClienteId_), y encima SEGUIDA, no en paralelo, de todo
+    // lo que viene después. El informe de Lighthouse marcaba esa
+    // cadena de peticiones secuenciales como la causa principal del
+    // LCP tan alto — cada vuelta a Supabase que se pueda ahorrar o
+    // solapar con otra cuenta aquí.
+    const { data: perfil } = await cliente.from('profiles').select('nombre, apellidos, rol, cliente_id').eq('id', sesion.user.id).single();
     if (!enSimulacion && perfil && perfil.rol !== 'cliente') {
         // Comercial/oficina/administrador viendo esta URL directamente
         // (no es su pantalla) van al listado de clientes; almacén (que
@@ -1641,18 +1714,14 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // La empresa (clientes.id), no el usuario — varios usuarios de la
     // misma empresa comparten ficha/catálogo/descuento/pedidos/chat
     // (Fase 15).
-    const miClienteId = await window.obtenerMiClienteId_(cliente, sesion.user.id);
+    const miClienteId = perfil.cliente_id;
 
     if (perfil && perfil.nombre) {
+        // El nombre de la empresa ("— Empresa SL") ya no se pide aquí
+        // en una consulta aparte (clienteFicha) — llega con
+        // datosCliente, más abajo, y se añade al saludo en cuanto esa
+        // consulta resuelva.
         document.getElementById('saludo').textContent = 'Hola, ' + perfil.nombre;
-        // Además del nombre del usuario, se muestra el nombre del
-        // cliente (empresa) al que pertenece esa cuenta — útil para
-        // comerciales simulando o cuentas con varios usuarios de la
-        // misma empresa.
-        const { data: clienteFicha } = await cliente.from('clientes').select('empresa').eq('id', miClienteId).maybeSingle();
-        if (clienteFicha && clienteFicha.empresa) {
-            document.getElementById('saludo').textContent += ' — ' + clienteFicha.empresa;
-        }
     }
 
     // Registro de "último acceso" para que comercial/administrador lo
@@ -1692,40 +1761,52 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     if (enSimulacion) {
         document.getElementById('enlaceMisPedidos').href = 'mis-pedidos.html?simulacion=1';
         document.querySelector('a[href="perfil.html"]').href = 'perfil.html?simulacion=1';
-        document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
-        const { data: borradorExistente } = await cliente
-            .from('propuestas_pedido')
-            .select('id')
-            .eq('cliente_id', miClienteId)
-            .eq('estado', 'borrador')
-            .limit(1)
-            .maybeSingle();
-        if (borradorExistente) {
-            window.propuestaBorradorId_ = borradorExistente.id;
-            await window.refrescarLineasEnPedido_();
-        }
-    } else {
-        document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
-        const { data: borrador } = await window.obtenerOCrearBorradorPropuesta_();
-        if (borrador) {
-            window.propuestaBorradorId_ = borrador.id;
-            await window.refrescarLineasEnPedido_();
-        }
-        // Fase 9: chat con el comercial — tampoco en simulación ("solo
-        // visualización, no se puede actuar en nombre del cliente").
-        window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
-        // Fase 11: campana de notificaciones (cambios de estado de sus
-        // pedidos + mensajes de chat) — mismo motivo, nunca en
-        // simulación (marcar un aviso como leído sí sería actuar en
-        // nombre del cliente).
-        window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
     }
+    document.getElementById('enlaceMisPedidos').style.display = 'inline-block';
+
+    // Fase 26 (rendimiento): el borrador del pedido (+ sus líneas) no
+    // depende en nada de "datosCliente" (la ficha de personalización
+    // del catálogo, justo debajo) — antes se esperaba uno DETRÁS del
+    // otro sin motivo. Se lanza aquí como una promesa propia y se
+    // espera junto a datosCliente con Promise.all, no antes.
+    const promesaBorrador_ = (async function () {
+        if (enSimulacion) {
+            const { data: borradorExistente } = await cliente
+                .from('propuestas_pedido')
+                .select('id')
+                .eq('cliente_id', miClienteId)
+                .eq('estado', 'borrador')
+                .limit(1)
+                .maybeSingle();
+            if (borradorExistente) {
+                window.propuestaBorradorId_ = borradorExistente.id;
+                await window.refrescarLineasEnPedido_();
+            }
+        } else {
+            const { data: borrador } = await window.obtenerOCrearBorradorPropuesta_();
+            if (borrador) {
+                window.propuestaBorradorId_ = borrador.id;
+                await window.refrescarLineasEnPedido_();
+            }
+            // Fase 9: chat con el comercial — tampoco en simulación
+            // ("solo visualización, no se puede actuar en nombre del
+            // cliente"). Ninguna de las dos se espera (igual que
+            // antes): arrancan su propia carga en segundo plano, sin
+            // bloquear el resto de la página.
+            window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
+            // Fase 11: campana de notificaciones (cambios de estado de
+            // sus pedidos + mensajes de chat) — mismo motivo, nunca en
+            // simulación (marcar un aviso como leído sí sería actuar
+            // en nombre del cliente).
+            window.iniciarNotificaciones_(cliente, sesion.user.id, sesion.access_token);
+        }
+    })();
 
     // Ayuda (Fase A, 30/11/2026) — información estática, sin riesgo de
     // "actuar en nombre del cliente": visible también en simulación.
     window.iniciarAyudaCliente_();
 
-    const { data: datosCliente, error: errorCliente } = await cliente
+    const promesaDatosCliente_ = cliente
         .from('clientes')
         .select(
             'familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo, ver_precios, permite_pedidos_online, ' +
@@ -1733,6 +1814,12 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         )
         .eq('id', miClienteId)
         .single();
+
+    const [resultadoDatosCliente_] = await Promise.all([promesaDatosCliente_, promesaBorrador_]);
+    const { data: datosCliente, error: errorCliente } = resultadoDatosCliente_;
+    if (datosCliente && datosCliente.empresa && perfil && perfil.nombre) {
+        document.getElementById('saludo').textContent += ' — ' + datosCliente.empresa;
+    }
 
     if (errorCliente || !datosCliente) {
         document.getElementById('cargando').style.display = 'none';
@@ -1796,6 +1883,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // Filtro "Solo ofertas/promociones" (a petición de Eloy, 27/11/2026).
     let soloOfertasActivo_ = false;
     let listaFiltradaActual_ = [];
+    // Pintado por lotes de la rejilla principal (Fase 26, rendimiento).
+    const TAMANO_LOTE_REJILLA_ = 60;
+    let itemsPendientesRejilla_ = [];
+    let filaFamiliaActualElemento_ = null;
     // Modo selección de folleto (Fase 24, 2/12/2026).
     let modoFolletoActivo_ = false;
     let seleccionFolletoMapa_ = new Map(); // ref -> producto
@@ -1992,7 +2083,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             cont.innerHTML = lista.map(function (s) {
                 const resto = s.texto.slice(q.length);
                 return '<div class="sugerencia-item" data-texto="' + escapeHtml(s.texto) + '">' +
-                    '<i class="fa-solid fa-magnifying-glass"></i>' +
+                    iconoFA_('magnifying-glass') +
                     '<span>' + escapeHtml(q) + '<strong>' + escapeHtml(resto) + '</strong></span>' +
                 '</div>';
             }).join('');
@@ -2048,7 +2139,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         boton.dataset.ref = p.ref;
         boton.title = 'Añadir al pedido';
         boton.setAttribute('aria-label', 'Añadir al pedido');
-        boton.innerHTML = '<i class="fa-solid fa-cart-shopping"></i><span class="boton-carrito-anadir__mas">+</span>';
+        boton.innerHTML = iconoFA_('cart-shopping') + '<span class="boton-carrito-anadir__mas">+</span>';
         if (window.lineasEnPedido_[p.ref]) boton.classList.add('boton-carrito-anadir--en-pedido');
         boton.addEventListener('click', function (ev) {
             ev.stopPropagation(); // no abrir el detalle
@@ -2142,7 +2233,13 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         tarjeta.innerHTML =
             '<div class="producto-tarjeta__img-envoltorio">' +
                 chipsEsquina +
-                '<img src="' + urlImagenProducto_(p) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">' +
+                // Fase 26 (rendimiento): la tarjeta nunca muestra la
+                // imagen a más de ~200px de ancho (CSS: height:120px,
+                // object-fit:contain) — pedirla a w300 (el tamaño por
+                // defecto, pensado para la vista de detalle ampliada)
+                // descargaba de media 2-3x más peso del que hacía
+                // falta, multiplicado por cientos de productos.
+                '<img src="' + urlImagenProducto_(p, 200) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">' +
             '</div>' +
             '<div class="producto-tarjeta__cuerpo">' +
                 '<div class="producto-tarjeta__nombre" title="' + p.nombre.replace(/"/g, '&quot;') + '">' + p.nombre + '</div>' +
@@ -2191,16 +2288,12 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // Pinta una lista de productos dentro de CUALQUIER contenedor
     // (por defecto, la rejilla principal) — generalizada para poder
     // reutilizarla también en la modal "ver todos" de cada temporada.
+    // Usado solo por la modal "ver todos" de una temporada (listas
+    // mucho más cortas, nunca el catálogo entero) — la rejilla
+    // principal usa el pintado por lotes de más abajo.
     function pintar_(lista, orden, contenedorDestino) {
         const destino = contenedorDestino || rejilla;
         destino.innerHTML = '';
-        if (destino === rejilla) {
-            sinResultados.style.display = lista.length ? 'none' : 'block';
-            if (!lista.length) {
-                document.getElementById('sinResultadosCargando').style.display = catalogoProvisional_ ? 'block' : 'none';
-                document.getElementById('sinResultadosTexto').style.display = catalogoProvisional_ ? 'none' : 'block';
-            }
-        }
 
         if (orden === 'familia') {
             const familias = Array.from(new Set(lista.map(function (p) { return p.familia || '(sin familia)'; })))
@@ -2223,6 +2316,84 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             if (!destino.classList.contains('rejilla-productos')) destino.classList.add('rejilla-productos');
             lista.forEach(function (p) { destino.appendChild(crearTarjetaProducto_(p)); });
         }
+    }
+
+    // ── Pintado por lotes de la rejilla principal (Fase 26, rendimiento) ──
+    // Aplana la lista ya ordenada/agrupada en una secuencia de "items"
+    // (título de familia | producto) y la va consumiendo de
+    // TAMANO_LOTE_REJILLA_ en TAMANO_LOTE_REJILLA_ — nunca pinta de
+    // golpe un catálogo entero de cientos/miles de productos (era gran
+    // parte del TBT y del CLS del informe de Lighthouse). La función
+    // es idéntica en resultado final a la "pintar_" de arriba, solo
+    // que repartida en el tiempo y bajo demanda ("Mostrar más").
+    function construirItemsRenderizadoRejilla_(lista, orden) {
+        if (orden !== 'familia') {
+            return lista.map(function (p) { return { tipo: 'producto', producto: p }; });
+        }
+        const items = [];
+        const familias = Array.from(new Set(lista.map(function (p) { return p.familia || '(sin familia)'; })))
+            .sort(function (a, b) { return ordenFamilia_(a) - ordenFamilia_(b); });
+        familias.forEach(function (familia) {
+            items.push({ tipo: 'titulo', familia: familia });
+            lista.filter(function (p) { return (p.familia || '(sin familia)') === familia; })
+                .sort(function (a, b) { return a.nombre.localeCompare(b.nombre); })
+                .forEach(function (p) { items.push({ tipo: 'producto', producto: p }); });
+        });
+        return items;
+    }
+
+    function actualizarBotonCargarMasProductos_() {
+        let boton = document.getElementById('botonCargarMasProductos');
+        const pendientes = itemsPendientesRejilla_.filter(function (i) { return i.tipo === 'producto'; }).length;
+        if (!pendientes) {
+            if (boton) boton.remove();
+            return;
+        }
+        if (!boton) {
+            boton = document.createElement('button');
+            boton.type = 'button';
+            boton.id = 'botonCargarMasProductos';
+            boton.className = 'boton-secundario boton-cargar-mas-productos';
+            boton.addEventListener('click', cargarMasProductosRejilla_);
+        }
+        boton.textContent = 'Mostrar más productos (' + pendientes + ' más)';
+        rejilla.parentNode.insertBefore(boton, rejilla.nextSibling);
+    }
+
+    function cargarMasProductosRejilla_() {
+        const lote = itemsPendientesRejilla_.splice(0, TAMANO_LOTE_REJILLA_);
+        lote.forEach(function (item) {
+            if (item.tipo === 'titulo') {
+                const titulo = document.createElement('div');
+                titulo.className = 'grupo-familia__titulo';
+                titulo.textContent = item.familia;
+                rejilla.appendChild(titulo);
+                filaFamiliaActualElemento_ = document.createElement('div');
+                filaFamiliaActualElemento_.className = 'rejilla-productos';
+                filaFamiliaActualElemento_.style.marginBottom = '6px';
+                rejilla.appendChild(filaFamiliaActualElemento_);
+            } else {
+                const tarjeta = crearTarjetaProducto_(item.producto);
+                (filaFamiliaActualElemento_ || rejilla).appendChild(tarjeta);
+            }
+        });
+        actualizarBotonCargarMasProductos_();
+    }
+
+    function pintarRejillaPaginada_(lista, orden) {
+        rejilla.innerHTML = '';
+        filaFamiliaActualElemento_ = null;
+        if (orden === 'familia') rejilla.classList.remove('rejilla-productos');
+        else rejilla.classList.add('rejilla-productos');
+
+        sinResultados.style.display = lista.length ? 'none' : 'block';
+        if (!lista.length) {
+            document.getElementById('sinResultadosCargando').style.display = catalogoProvisional_ ? 'block' : 'none';
+            document.getElementById('sinResultadosTexto').style.display = catalogoProvisional_ ? 'none' : 'block';
+        }
+
+        itemsPendientesRejilla_ = construirItemsRenderizadoRejilla_(lista, orden);
+        cargarMasProductosRejilla_();
     }
 
     // ── Selector múltiple con buscador interno, reutilizado para
@@ -2413,7 +2584,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         listaFiltradaActual_ = lista;
         actualizarAvisoCatalogo_();
 
-        pintar_(lista, orden);
+        pintarRejillaPaginada_(lista, orden);
         pintarFiltrosActivos_();
         // Si se está en modo selección de folleto, el contador de
         // "añadir todos los visibles" también depende del filtro.
@@ -2807,11 +2978,11 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const panel = document.getElementById('panelFolleto');
         panel.style.display = 'flex';
         panel.classList.remove('panel-folleto--plegado');
-        document.getElementById('botonPlegarPanelFolleto').innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
+        document.getElementById('botonPlegarPanelFolleto').innerHTML = iconoFA_('chevron-down');
         document.getElementById('confirmacionPanelFolleto').style.display = 'none';
         document.getElementById('botonesPanelFolleto').style.display = 'block';
         document.getElementById('progresoPanelFolleto').style.display = 'none';
-        document.getElementById('botonGenerarFolleto').innerHTML = '<i class="fa-solid fa-xmark"></i> Salir del modo folleto';
+        document.getElementById('botonGenerarFolleto').innerHTML = iconoFA_('xmark') + ' Salir del modo folleto';
         aplicarFiltros_(); // repinta la rejilla ya con los checks
         actualizarPanelFolleto_();
     }
@@ -2824,7 +2995,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const botonChat = document.querySelector('.boton-chat-flotante');
         if (botonChat && !window.enSimulacionAreaClientes_) botonChat.style.display = '';
         document.getElementById('panelFolleto').style.display = 'none';
-        document.getElementById('botonGenerarFolleto').innerHTML = '<i class="fa-solid fa-file-pdf"></i> Generar folleto';
+        document.getElementById('botonGenerarFolleto').innerHTML = iconoFA_('file-pdf') + ' Generar folleto';
         aplicarFiltros_();
     }
 
@@ -2836,7 +3007,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         panelFolletoPlegado_ = !panelFolletoPlegado_;
         document.getElementById('panelFolleto').classList.toggle('panel-folleto--plegado', panelFolletoPlegado_);
         document.getElementById('botonPlegarPanelFolleto').innerHTML = panelFolletoPlegado_
-            ? '<i class="fa-solid fa-chevron-up"></i>' : '<i class="fa-solid fa-chevron-down"></i>';
+            ? iconoFA_('chevron-up') : iconoFA_('chevron-down');
     }
 
     // Refleja en cada tarjeta ya pintada el estado real de la
@@ -3013,7 +3184,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             .map(function (d) { return porRef[d.referencia]; });
         renderFilaHorizontal_(
             'bloqueDestacados',
-            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--rojo"><i class="fa-solid fa-fire"></i></span> Destacados',
+            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--rojo">' + iconoFA_('fire') + '</span> Destacados',
             lista
         );
     }
@@ -3055,9 +3226,9 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             bloque.innerHTML =
                 '<div class="modulo-descubrimiento__cabecera">' +
                     '<p class="modulo-descubrimiento__titulo modulo-descubrimiento__titulo-clicable">' +
-                        '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--azul">' + (temporada.emoji ? temporada.emoji.replace(/</g, '&lt;') : '<i class="fa-solid fa-snowflake"></i>') + '</span> ' +
+                        '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--azul">' + (temporada.emoji ? temporada.emoji.replace(/</g, '&lt;') : iconoFA_('snowflake')) + '</span> ' +
                         temporada.nombre.replace(/</g, '&lt;') +
-                        ' <i class="fa-solid fa-chevron-right modulo-descubrimiento__flecha"></i>' +
+                        ' ' + iconoFA_('chevron-right', 'modulo-descubrimiento__flecha') +
                     '</p>' +
                 '</div>' +
                 '<div class="modulo-descubrimiento__fila"></div>';
@@ -3152,7 +3323,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const visibles = barajar_(novedadesCandidatos_).slice(0, MAX_TARJETAS_NOVEDADES_);
         renderFilaHorizontal_(
             'bloqueNovedades',
-            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--verde"><i class="fa-solid fa-box-open"></i></span> Novedades',
+            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--verde">' + iconoFA_('box-open') + '</span> Novedades',
             visibles
         );
         if (novedadesCandidatos_.length > MAX_TARJETAS_NOVEDADES_) {
@@ -3207,7 +3378,8 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         item.type = 'button';
         item.className = 'categoria-bloque__item';
         item.title = p.nombre;
-        item.innerHTML = '<img src="' + urlImagenProducto_(p) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">';
+        // Miniatura 2x2 — todavía más pequeña que la tarjeta normal.
+        item.innerHTML = '<img src="' + urlImagenProducto_(p, 150) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">';
         item.addEventListener('click', function (ev) {
             ev.stopPropagation();
             window.abrirDetalleProducto_ && window.abrirDetalleProducto_(p, descuentoPct);
@@ -3251,7 +3423,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             const grid = document.createElement('div');
             grid.className = 'categoria-bloque__grid';
             barajar_(candidatos).slice(0, PRODUCTOS_POR_BLOQUE_CATEGORIA_).forEach(function (p) { grid.appendChild(crearItemBloqueCategoria_(p)); });
-            bloque.innerHTML = '<span class="categoria-bloque__lupa"><i class="fa-solid fa-magnifying-glass"></i></span>';
+            bloque.innerHTML = '<span class="categoria-bloque__lupa">' + iconoFA_('magnifying-glass') + '</span>';
             bloque.appendChild(titulo);
             bloque.appendChild(grid);
             carrusel.appendChild(bloque);
@@ -3285,10 +3457,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         const lista = refs.map(function (ref) { return pool.find(function (p) { return p.ref === ref; }); }).filter(Boolean);
         renderFilaHorizontal_(
             'bloqueUltimosVistos',
-            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--gris"><i class="fa-solid fa-clock-rotate-left"></i></span> Últimos productos vistos',
+            '<span class="modulo-descubrimiento__icono modulo-descubrimiento__icono--gris">' + iconoFA_('clock-rotate-left') + '</span> Últimos productos vistos',
             lista,
             {
-                botonCabecera: lista.length ? '<button type="button" class="modulo-descubrimiento__boton-cabecera" title="Borrar historial" aria-label="Borrar historial"><i class="fa-solid fa-trash"></i> Borrar historial</button>' : '',
+                botonCabecera: lista.length ? '<button type="button" class="modulo-descubrimiento__boton-cabecera" title="Borrar historial" aria-label="Borrar historial">' + iconoFA_('trash') + ' Borrar historial</button>' : '',
                 alClicarBoton: function () {
                     guardarUltimosVistos_([]);
                     repintarUltimosVistos_();
