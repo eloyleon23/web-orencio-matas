@@ -1515,10 +1515,14 @@ window.repintarModalPedido_ = async function () {
 };
 
 document.getElementById('btnMiPedido').addEventListener('click', async function () {
+    // Fase 26 (rendimiento): el icono dejó de ser un <i> de Font
+    // Awesome (sustituido por SVG en línea) — este handler seguía
+    // buscando "i", así que boton.querySelector('i') daba null y
+    // rompía el clic entero (botón "Ver mi pedido" sin reaccionar).
     const boton = this;
-    const iconoOriginal = boton.querySelector('i').outerHTML;
+    const iconoOriginal = boton.querySelector('svg').outerHTML;
     boton.disabled = true;
-    boton.querySelector('i').outerHTML = '<span class="cargando-spinner"></span>';
+    boton.querySelector('svg').outerHTML = '<span class="cargando-spinner"></span>';
     try {
         await window.abrirModalPedido_();
     } finally {
