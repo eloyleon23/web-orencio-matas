@@ -218,6 +218,15 @@
         display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
         gap: 18px;
     }
+    /* Fase 26 (rendimiento, 2/12/2026): la rejilla principal se pinta
+       por lotes (ver iniciarPintadoPaginado_/cargarMasProductos_) —
+       con catálogos de cientos/miles de productos, pintarlos TODOS de
+       golpe era buena parte de los 9s de TBT y del CLS del informe de
+       Lighthouse (la rejilla cambiaba de alto de golpe en cada
+       filtrado). Este botón pinta el siguiente lote bajo demanda. */
+    .boton-cargar-mas-productos {
+        display: block; width: auto; margin: 22px auto 0; padding: 10px 22px;
+    }
     .producto-tarjeta {
         background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
         padding: 0 0 16px; text-align: center; overflow: hidden;
@@ -1830,6 +1839,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // Filtro "Solo ofertas/promociones" (a petición de Eloy, 27/11/2026).
     let soloOfertasActivo_ = false;
     let listaFiltradaActual_ = [];
+    // Pintado por lotes de la rejilla principal (Fase 26, rendimiento).
+    const TAMANO_LOTE_REJILLA_ = 60;
+    let itemsPendientesRejilla_ = [];
+    let filaFamiliaActualElemento_ = null;
     // Modo selección de folleto (Fase 24, 2/12/2026).
     let modoFolletoActivo_ = false;
     let seleccionFolletoMapa_ = new Map(); // ref -> producto
@@ -2231,16 +2244,12 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // Pinta una lista de productos dentro de CUALQUIER contenedor
     // (por defecto, la rejilla principal) — generalizada para poder
     // reutilizarla también en la modal "ver todos" de cada temporada.
+    // Usado solo por la modal "ver todos" de una temporada (listas
+    // mucho más cortas, nunca el catálogo entero) — la rejilla
+    // principal usa el pintado por lotes de más abajo.
     function pintar_(lista, orden, contenedorDestino) {
         const destino = contenedorDestino || rejilla;
         destino.innerHTML = '';
-        if (destino === rejilla) {
-            sinResultados.style.display = lista.length ? 'none' : 'block';
-            if (!lista.length) {
-                document.getElementById('sinResultadosCargando').style.display = catalogoProvisional_ ? 'block' : 'none';
-                document.getElementById('sinResultadosTexto').style.display = catalogoProvisional_ ? 'none' : 'block';
-            }
-        }
 
         if (orden === 'familia') {
             const familias = Array.from(new Set(lista.map(function (p) { return p.familia || '(sin familia)'; })))
@@ -2263,6 +2272,84 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             if (!destino.classList.contains('rejilla-productos')) destino.classList.add('rejilla-productos');
             lista.forEach(function (p) { destino.appendChild(crearTarjetaProducto_(p)); });
         }
+    }
+
+    // ── Pintado por lotes de la rejilla principal (Fase 26, rendimiento) ──
+    // Aplana la lista ya ordenada/agrupada en una secuencia de "items"
+    // (título de familia | producto) y la va consumiendo de
+    // TAMANO_LOTE_REJILLA_ en TAMANO_LOTE_REJILLA_ — nunca pinta de
+    // golpe un catálogo entero de cientos/miles de productos (era gran
+    // parte del TBT y del CLS del informe de Lighthouse). La función
+    // es idéntica en resultado final a la "pintar_" de arriba, solo
+    // que repartida en el tiempo y bajo demanda ("Mostrar más").
+    function construirItemsRenderizadoRejilla_(lista, orden) {
+        if (orden !== 'familia') {
+            return lista.map(function (p) { return { tipo: 'producto', producto: p }; });
+        }
+        const items = [];
+        const familias = Array.from(new Set(lista.map(function (p) { return p.familia || '(sin familia)'; })))
+            .sort(function (a, b) { return ordenFamilia_(a) - ordenFamilia_(b); });
+        familias.forEach(function (familia) {
+            items.push({ tipo: 'titulo', familia: familia });
+            lista.filter(function (p) { return (p.familia || '(sin familia)') === familia; })
+                .sort(function (a, b) { return a.nombre.localeCompare(b.nombre); })
+                .forEach(function (p) { items.push({ tipo: 'producto', producto: p }); });
+        });
+        return items;
+    }
+
+    function actualizarBotonCargarMasProductos_() {
+        let boton = document.getElementById('botonCargarMasProductos');
+        const pendientes = itemsPendientesRejilla_.filter(function (i) { return i.tipo === 'producto'; }).length;
+        if (!pendientes) {
+            if (boton) boton.remove();
+            return;
+        }
+        if (!boton) {
+            boton = document.createElement('button');
+            boton.type = 'button';
+            boton.id = 'botonCargarMasProductos';
+            boton.className = 'boton-secundario boton-cargar-mas-productos';
+            boton.addEventListener('click', cargarMasProductosRejilla_);
+        }
+        boton.textContent = 'Mostrar más productos (' + pendientes + ' más)';
+        rejilla.parentNode.insertBefore(boton, rejilla.nextSibling);
+    }
+
+    function cargarMasProductosRejilla_() {
+        const lote = itemsPendientesRejilla_.splice(0, TAMANO_LOTE_REJILLA_);
+        lote.forEach(function (item) {
+            if (item.tipo === 'titulo') {
+                const titulo = document.createElement('div');
+                titulo.className = 'grupo-familia__titulo';
+                titulo.textContent = item.familia;
+                rejilla.appendChild(titulo);
+                filaFamiliaActualElemento_ = document.createElement('div');
+                filaFamiliaActualElemento_.className = 'rejilla-productos';
+                filaFamiliaActualElemento_.style.marginBottom = '6px';
+                rejilla.appendChild(filaFamiliaActualElemento_);
+            } else {
+                const tarjeta = crearTarjetaProducto_(item.producto);
+                (filaFamiliaActualElemento_ || rejilla).appendChild(tarjeta);
+            }
+        });
+        actualizarBotonCargarMasProductos_();
+    }
+
+    function pintarRejillaPaginada_(lista, orden) {
+        rejilla.innerHTML = '';
+        filaFamiliaActualElemento_ = null;
+        if (orden === 'familia') rejilla.classList.remove('rejilla-productos');
+        else rejilla.classList.add('rejilla-productos');
+
+        sinResultados.style.display = lista.length ? 'none' : 'block';
+        if (!lista.length) {
+            document.getElementById('sinResultadosCargando').style.display = catalogoProvisional_ ? 'block' : 'none';
+            document.getElementById('sinResultadosTexto').style.display = catalogoProvisional_ ? 'none' : 'block';
+        }
+
+        itemsPendientesRejilla_ = construirItemsRenderizadoRejilla_(lista, orden);
+        cargarMasProductosRejilla_();
     }
 
     // ── Selector múltiple con buscador interno, reutilizado para
@@ -2453,7 +2540,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         listaFiltradaActual_ = lista;
         actualizarAvisoCatalogo_();
 
-        pintar_(lista, orden);
+        pintarRejillaPaginada_(lista, orden);
         pintarFiltrosActivos_();
         // Si se está en modo selección de folleto, el contador de
         // "añadir todos los visibles" también depende del filtro.
