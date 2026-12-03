@@ -200,15 +200,13 @@
         .calendario-cabecera__acciones { width: 100%; flex-direction: column; }
         .calendario-cabecera__acciones button { width: 100%; }
 
-        /* Pie de la modal de hoja de ruta: 4 botones (Eliminar,
-           Descargar PDF, Imprimir, Guardar cambios) con icono+texto no
-           cabían uno junto a otro en una pantalla de móvil — a ancho
-           completo y apilados, uno por fila, se vuelven a leer y tocar
-           bien. */
-        .hoja-ruta__pie { flex-direction: column; align-items: stretch; }
-        .hoja-ruta__pie-izq, .hoja-ruta__pie-der { flex-direction: column; width: 100%; }
-        .hoja-ruta__pie button { width: 100%; justify-content: center; }
-
+        /* Pie de la modal de hoja de ruta: apilar los 4 botones a
+           ancho completo (intento anterior) se comía casi toda la
+           altura de la modal, dejando apenas sitio para las líneas de
+           pedido — a petición de Eloy (3/12/2026) se vuelve al ajuste
+           natural por filas (más compacto); más pequeños y sin icono
+           de texto largo, caben dos por fila sin problema. */
+        .hoja-ruta__pie button { padding: 8px 12px; font-size: 0.8rem; }
     }
 
     /* ── Hojas de ruta (2/12/2026) ───────────────────────────────── */
@@ -256,7 +254,20 @@
     .hoja-ruta__cabecera-campos {
         display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px;
     }
-    .hoja-ruta__campo { display: flex; flex-direction: column; gap: 2px; }
+    .hoja-ruta__campo {
+        display: flex; flex-direction: column; gap: 2px; min-width: 0;
+        /* "min-width: 0" es la pieza que de verdad faltaba (no forzar
+           una sola columna, como el intento anterior): un elemento de
+           grid tiene "min-width: auto" por defecto — el ancho mínimo
+           de su contenido sin partir. El "<input type=date>" nativo
+           de iOS tiene uno bastante amplio por su propio diseño (el
+           textito "3 dic 2026" más su icono/chrome), suficiente para
+           que ESA columna del grid (y el campo entero) se saliera del
+           ancho de la modal aunque "minmax(150px, 1fr)" quisiera
+           limitarla a 150px — el mínimo del contenido siempre gana al
+           mínimo del "minmax" si no se anula aquí. Con esto el campo
+           sí se encoge de verdad a las dos columnas que caben. */
+    }
     .hoja-ruta__campo label { font-size: 0.74rem; color: var(--muted); }
     .hoja-ruta__campo input, .hoja-ruta__campo select { margin: 0; padding: 6px 10px; }
 
@@ -293,23 +304,8 @@
     .hoja-ruta__anadir-panel { display: none; }
     .hoja-ruta__anadir-panel.activo { display: block; }
     .hoja-ruta__anadir-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 10px; }
-    .hoja-ruta__anadir-grid input, .hoja-ruta__anadir-grid select { margin: 0; }
+    .hoja-ruta__anadir-grid input, .hoja-ruta__anadir-grid select { margin: 0; min-width: 0; }
 
-    /* En móvil los campos de la cabecera (día/nombre/repartidor/
-       vehículo) y los de "entrada suelta" se seguían superponiendo
-       pese a la regla de arriba (grid-template-columns: repeat(auto-
-       fit, minmax(…, 1fr))): "auto-fit" cabía justo dos columnas en
-       el ancho de la modal, un ajuste tan justo que un campo invadía
-       el de al lado. Este override va DESPUÉS de esa regla a
-       propósito — puesto antes (como en el primer intento, dentro
-       del primer "@media" de más arriba) la regla base, sin
-       condición, le ganaba por venir después en la hoja de estilos,
-       pese a estar la media query más cerca del principio: misma
-       especificidad, gana quien va último en el CSS, esté o no en una
-       media query. */
-    @media (max-width: 640px) {
-        .hoja-ruta__cabecera-campos, .hoja-ruta__anadir-grid { grid-template-columns: 1fr; }
-    }
     .hoja-ruta__buscador-pedido-lista {
         max-height: 160px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px;
     }
