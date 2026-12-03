@@ -272,7 +272,7 @@
        enfocar) y se reduce solo el padding vertical y los márgenes
        alrededor. */
     .hoja-ruta__cabecera-campos {
-        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px;
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-bottom: 6px;
     }
     .hoja-ruta__campo {
         display: flex; flex-direction: column; gap: 2px; min-width: 0;
@@ -289,7 +289,14 @@
            sí se encoge de verdad a las dos columnas que caben. */
     }
     .hoja-ruta__campo label { font-size: 0.74rem; color: var(--muted); }
-    .hoja-ruta__campo input, .hoja-ruta__campo select { margin: 0; padding: 6px 10px; }
+    /* "height" explícita (en vez de solo "padding") porque el
+       "<input type=date>" nativo de iOS impone su propia altura
+       mínima por el chrome interno de su control — con solo padding,
+       esa caja salía más alta que la de los demás campos (texto y
+       selects). Fijando la misma altura para todos quedan
+       exactamente igual de grandes. Line-height centra el texto en
+       los que no son de tipo fecha. */
+    .hoja-ruta__campo input, .hoja-ruta__campo select { margin: 0; padding: 0 10px; height: 34px; line-height: 34px; }
 
     /* En móvil, un solo campo por fila — a petición de Eloy
        (3/12/2026): a dos columnas, el "<input type=date>" nativo de
@@ -301,7 +308,7 @@
        regla base de arriba a propósito (misma especificidad: gana
        quien va último en el CSS, esté o no en una media query). */
     @media (max-width: 640px) {
-        .hoja-ruta__cabecera-campos { grid-template-columns: 1fr; gap: 10px; }
+        .hoja-ruta__cabecera-campos { grid-template-columns: 1fr; gap: 6px; }
     }
 
     .hoja-ruta__tabla { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-bottom: 14px; }
