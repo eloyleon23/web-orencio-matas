@@ -105,6 +105,38 @@ function construirEmailProfesional_(contenidoHtml: string, boton: { texto: strin
   );
 }
 
+// Preferencias finas de notificaciones (Fase 21) — ver el mismo bloque
+// en notificar-pedido/index.ts, duplicado aquí a propósito.
+type PerfilConPreferencias_ = {
+  notificaciones_email?: boolean | null;
+  notificaciones_email_detalle?: Record<string, boolean> | null;
+} | null | undefined;
+function permiteAviso_(perfil: PerfilConPreferencias_, accion: string): boolean {
+  if (!perfil) return false;
+  if (perfil.notificaciones_email === false) return false;
+  return (perfil.notificaciones_email_detalle || {})[accion] !== false;
+}
+type ConfigNotificaciones_ = {
+  notificaciones_email: boolean;
+  notificaciones_email_detalle: Record<string, boolean>;
+  notificaciones_clientes_habilitadas: boolean;
+};
+const CONFIG_NOTIFICACIONES_POR_DEFECTO_: ConfigNotificaciones_ = {
+  notificaciones_email: true, notificaciones_email_detalle: {}, notificaciones_clientes_habilitadas: true,
+};
+async function obtenerConfigNotificaciones_(admin: ReturnType<typeof createClient>): Promise<ConfigNotificaciones_> {
+  const { data } = await admin
+    .from('configuracion_notificaciones')
+    .select('notificaciones_email, notificaciones_email_detalle, notificaciones_clientes_habilitadas')
+    .eq('id', 1)
+    .maybeSingle();
+  return (data as ConfigNotificaciones_) || CONFIG_NOTIFICACIONES_POR_DEFECTO_;
+}
+function permiteAvisoEmpresa_(config: ConfigNotificaciones_, accion: string): boolean {
+  if (config.notificaciones_email === false) return false;
+  return (config.notificaciones_email_detalle || {})[accion] !== false;
+}
+
 const TIPOS_VALIDOS = [
   'en_revision', 'confirmada', 'rechazada',
   'en_preparacion', 'lista_para_enviar', 'en_reparto', 'entregada', 'solicitud_factura',
@@ -175,7 +207,11 @@ Deno.serve(async (req) => {
     return responder({ error: 'Falta propuesta_id o "tipo" no es válido' }, 400);
   }
 
-  const { data: perfilLlamante } = await admin.from('profiles').select('rol').eq('id', llamanteId).single();
+  const { data: perfilLlamante } = await admin
+    .from('profiles')
+    .select('rol, email, nombre, apellidos, activo, notificaciones_email, notificaciones_email_detalle')
+    .eq('id', llamanteId)
+    .single();
   const esCliente = tipo === 'solicitud_factura';
   if (esCliente) {
     // Solo el propio cliente puede pedir la copia de SU factura.
@@ -191,7 +227,7 @@ Deno.serve(async (req) => {
   // chequeo de rol de arriba ya decide si puede avisar o no.
   let consultaPropuesta = admin
     .from('propuestas_pedido')
-    .select('id, cliente_id, estado, transportista, numero_seguimiento, albaran, factura, clientes(empresa, profiles!clientes_id_fkey(nombre, apellidos, email))')
+    .select('id, cliente_id, estado, transportista, numero_seguimiento, albaran, factura, clientes(empresa, comercial_id, profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email, notificaciones_email_detalle))')
     .eq('id', propuestaId);
   if (esCliente) consultaPropuesta = consultaPropuesta.eq('cliente_id', llamanteId);
   const { data: propuesta, error: errorPropuesta } = await consultaPropuesta.maybeSingle();
@@ -208,12 +244,50 @@ Deno.serve(async (req) => {
   const nombreCliente = [profileAnidado?.nombre, profileAnidado?.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
   const emailCliente = profileAnidado?.email || '';
   const empresaAnidada = clienteAnidado?.empresa || null;
+  const comercialId = clienteAnidado?.comercial_id || null;
 
   const remitente = { name: 'Orencio Matas y Hnos — Área de Clientes', email: EMAIL_REMITENTE };
   const botonCliente = AREA_CLIENTES_URL ? { texto: 'Ir a mi pedido', url: AREA_CLIENTES_URL + '/mis-pedidos.html' } : null;
   const botonInterno = AREA_CLIENTES_URL ? { texto: 'Ver pedidos', url: AREA_CLIENTES_URL + '/gestion/pedidos.html' } : null;
+  const configNotif = await obtenerConfigNotificaciones_(admin);
+
+  // El comercial asignado a este cliente y quien realiza la acción —
+  // a petición de Eloy (3/12/2026): hasta ahora, cualquier cambio de
+  // estado solo avisaba a un puñado de roles fijos (almacén/oficina/
+  // administrador según el tipo) o al cliente, pero NUNCA al comercial
+  // concreto de ESE cliente si no encajaba en esos roles (el caso
+  // normal: un comercial no es ni almacén ni oficina), ni a quien
+  // acababa de hacer el cambio (para que le quede constancia por
+  // correo de lo que acaba de hacer). Se añaden como destinatarios
+  // EXTRA en todas las ramas de abajo, cada uno respetando sus propias
+  // preferencias de notificación (nunca "porque sí").
+  const { data: perfilComercial } = comercialId
+    ? await admin.from('profiles').select('email, nombre, activo, notificaciones_email, notificaciones_email_detalle').eq('id', comercialId).maybeSingle()
+    : { data: null };
+  // El propio cliente NUNCA entra por aquí como "quien realiza la
+  // acción" — para 'solicitud_factura' el que llama ES el cliente
+  // (único tipo que puede disparar un cliente, ver QUIEN_AVISA/esCliente
+  // más arriba), y ya recibe su propio aviso por otro lado si toca;
+  // añadirlo aquí le mandaría el correo PARA EL EQUIPO hablando de él
+  // en tercera persona, dirigido a él mismo.
+  const perfilActorStaff_ = perfilLlamante && perfilLlamante.rol !== 'cliente' ? perfilLlamante : null;
+  function destinatariosExtra_(claveAviso: string, yaIncluidos: string[]): { email: string; name?: string }[] {
+    const vistos = new Set(yaIncluidos.map((e) => e.toLowerCase()));
+    const extra: { email: string; name?: string }[] = [];
+    [perfilComercial, perfilActorStaff_].forEach((u) => {
+      const email = (u?.email || '').trim();
+      if (!email || vistos.has(email.toLowerCase())) return;
+      if (!u?.activo || !permiteAviso_(u, claveAviso)) return;
+      vistos.add(email.toLowerCase());
+      extra.push({ email, name: u?.nombre || undefined });
+    });
+    return extra;
+  }
 
   if (tipo === 'solicitud_factura') {
+    if (!permiteAvisoEmpresa_(configNotif, 'solicitud_factura')) {
+      return responder({ success: true, resultado: { ok: false, detalle: 'El aviso de "solicitud de factura" al correo general está desactivado en Configuración' } });
+    }
     if (!EMAIL_DESTINO) return responder({ error: 'PEDIDOS_EMAIL_DESTINO no configurado — no hay a quién avisar' }, 500);
     const html = construirEmailProfesional_(
       '<h2 style="margin:0 0 8px; font-size:19px;">Solicitud de copia de factura</h2>' +
@@ -224,7 +298,9 @@ Deno.serve(async (req) => {
       '.</p>',
       botonInterno
     );
-    const resultado = await enviarCorreoBrevo_(BREVO_API_KEY, remitente, listaDestinatarios_(EMAIL_DESTINO), 'Solicitud de copia de factura — ' + nombreCliente, html);
+    const destinatariosFactura = listaDestinatarios_(EMAIL_DESTINO);
+    destinatariosFactura.push(...destinatariosExtra_('solicitud_factura', destinatariosFactura.map((d) => d.email)));
+    const resultado = await enviarCorreoBrevo_(BREVO_API_KEY, remitente, destinatariosFactura, 'Solicitud de copia de factura — ' + nombreCliente, html);
     return responder({ success: true, resultado });
   }
 
@@ -232,15 +308,26 @@ Deno.serve(async (req) => {
   // sigue con el pedido en la fase siguiente (no al cliente).
   if (tipo === 'en_preparacion' || tipo === 'lista_para_enviar') {
     const rolesDestino = tipo === 'en_preparacion' ? ['almacen', 'administrador'] : ['oficina', 'administrador'];
+    const claveAviso = 'estado_' + tipo;
     const { data: destinatariosInternos } = await admin
       .from('profiles')
-      .select('email, nombre')
+      .select('email, nombre, notificaciones_email, notificaciones_email_detalle')
       .in('rol', rolesDestino)
       .eq('activo', true)
       .not('email', 'is', null);
     const destinatarios = (destinatariosInternos || [])
+      .filter((u) => permiteAviso_(u, claveAviso))
       .map((u) => ({ email: (u.email || '').trim(), name: u.nombre || undefined }))
       .filter((d) => d.email);
+    // Comercial del cliente + quien hace el cambio — y el correo
+    // general (si la empresa lo tiene activado para este aviso) —
+    // además de los roles de arriba (a petición de Eloy, 3/12/2026).
+    destinatarios.push(...destinatariosExtra_(claveAviso, destinatarios.map((d) => d.email)));
+    if (EMAIL_DESTINO && permiteAvisoEmpresa_(configNotif, claveAviso)) {
+      listaDestinatarios_(EMAIL_DESTINO).forEach((d) => {
+        if (!destinatarios.some((x) => x.email.toLowerCase() === d.email.toLowerCase())) destinatarios.push(d);
+      });
+    }
     if (!destinatarios.length) {
       return responder({ success: true, resultado: { ok: false, detalle: 'No hay ningún usuario ' + rolesDestino.join('/') + ' con email para avisar' } });
     }
@@ -300,16 +387,48 @@ Deno.serve(async (req) => {
   const { asunto, html: contenido } = CONTENIDO_POR_TIPO[tipo];
 
   const html = construirEmailProfesional_(contenido, botonCliente);
-  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? emailCliente : (EMAIL_PRUEBA_CLIENTE || '')).trim();
+  const clienteQuiereAvisos = configNotif.notificaciones_clientes_habilitadas !== false && permiteAviso_(profileAnidado, 'estado_' + tipo);
+  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (clienteQuiereAvisos ? emailCliente : '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
   if (!destinoCliente) {
     return responder({
       success: true,
-      resultado: { ok: false, detalle: ACTIVAR_CLIENTES_REALES ? 'El cliente no tiene email en su perfil' : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado' },
+      resultado: {
+        ok: false,
+        detalle: ACTIVAR_CLIENTES_REALES
+          ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado este aviso, o está desactivado para todos los clientes en Configuración')
+          : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
+      },
     });
   }
   const resultado = await enviarCorreoBrevo_(
     BREVO_API_KEY, remitente, [{ email: destinoCliente, name: ACTIVAR_CLIENTES_REALES ? nombreCliente : undefined }],
     asunto, html
   );
+
+  // Copia para el equipo (comercial del cliente + quien ha hecho el
+  // cambio + correo general) — a petición de Eloy (3/12/2026): antes
+  // este aviso de cambio de estado solo llegaba al cliente, nadie del
+  // equipo se enteraba por correo. Envío aparte (nunca mezclado con el
+  // "to" del cliente): ni el cliente ve las direcciones del equipo ni
+  // al revés, y el texto puede hablar del cliente en tercera persona
+  // en vez de "tu pedido". No bloquea ni cambia el resultado de
+  // arriba si falla — es un aviso adicional, no el principal.
+  const claveAvisoEquipo = 'estado_' + tipo;
+  const destinatariosEquipo = destinatariosExtra_(claveAvisoEquipo, []);
+  if (EMAIL_DESTINO && permiteAvisoEmpresa_(configNotif, claveAvisoEquipo)) {
+    listaDestinatarios_(EMAIL_DESTINO).forEach((d) => {
+      if (!destinatariosEquipo.some((x) => x.email.toLowerCase() === d.email.toLowerCase())) destinatariosEquipo.push(d);
+    });
+  }
+  if (destinatariosEquipo.length) {
+    const htmlEquipo = construirEmailProfesional_(
+      '<h2 style="margin:0 0 8px; font-size:19px;">' + escapeHtml_(asunto.replace('Tu pedido', 'Pedido de ' + nombreCliente)) + '</h2>' +
+      '<p style="margin:0 0 4px; color:#475569;"><strong>Cliente:</strong> ' + escapeHtml_(nombreCliente) +
+      (empresaAnidada ? ' — ' + escapeHtml_(empresaAnidada) : '') + '</p>',
+      botonInterno
+    );
+    await enviarCorreoBrevo_(BREVO_API_KEY, remitente, destinatariosEquipo, 'Aviso: ' + asunto.replace('Tu pedido', 'pedido de ' + nombreCliente), htmlEquipo);
+  }
+
   return responder({ success: true, resultado });
 });

@@ -84,6 +84,19 @@
             background: var(--light);
             font-family: 'Inter', sans-serif;
             line-height: 1.6;
+            /* Sin esto, cualquier elemento que se pase por poco del
+               ancho del viewport (un hijo de grid sin min-width:0, una
+               fila de scroll horizontal interno que no se encoge del
+               todo...) hace scrollable TODA la página en horizontal en
+               vez de quedarse contenido — en una tablet, al arrastrar
+               con el dedo, eso se nota mucho más que con ratón: toda la
+               web "se desplaza" como si estuviera mal dimensionada. Bug
+               real reportado por Eloy en vista tablet, 3/12/2026. Mismo
+               criterio que ya se aplicó en el Área de Clientes para el
+               mismo tipo de problema. No afecta al "position:sticky"
+               vertical de .filtros/#toolbar-buscador-pc (eso depende
+               del overflow-Y de los antecesores, nunca del X). */
+            overflow-x: hidden;
         }
         a { color: inherit; }
 

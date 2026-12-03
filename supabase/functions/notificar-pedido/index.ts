@@ -107,6 +107,49 @@ function escapeHtml_(valor: unknown): string {
   return String(valor ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+// Preferencias finas de notificaciones (Fase 21, 1/12/2026) — además
+// del interruptor general "notificaciones_email" (el más restrictivo:
+// en false, ni se mira el detalle), cada usuario puede deshabilitar
+// avisos concretos por clave de acción en
+// "notificaciones_email_detalle" (ausente = habilitado). Duplicado en
+// cada Edge Function a propósito, mismo criterio que el resto de
+// helpers de este archivo — cada función queda independiente.
+type PerfilConPreferencias_ = {
+  notificaciones_email?: boolean | null;
+  notificaciones_email_detalle?: Record<string, boolean> | null;
+} | null | undefined;
+function permiteAviso_(perfil: PerfilConPreferencias_, accion: string): boolean {
+  if (!perfil) return false;
+  if (perfil.notificaciones_email === false) return false;
+  return (perfil.notificaciones_email_detalle || {})[accion] !== false;
+}
+
+type ConfigNotificaciones_ = {
+  notificaciones_email: boolean;
+  notificaciones_email_detalle: Record<string, boolean>;
+  notificaciones_clientes_habilitadas: boolean;
+};
+const CONFIG_NOTIFICACIONES_POR_DEFECTO_: ConfigNotificaciones_ = {
+  notificaciones_email: true, notificaciones_email_detalle: {}, notificaciones_clientes_habilitadas: true,
+};
+// Fila única (id=1) con la configuración a nivel de empresa — si no
+// existiera todavía (SQL de la Fase 21 sin aplicar aún), se asume
+// todo habilitado por defecto, igual que un usuario sin preferencias
+// guardadas: nunca bloquea avisos por culpa de una migración
+// pendiente.
+async function obtenerConfigNotificaciones_(admin: ReturnType<typeof createClient>): Promise<ConfigNotificaciones_> {
+  const { data } = await admin
+    .from('configuracion_notificaciones')
+    .select('notificaciones_email, notificaciones_email_detalle, notificaciones_clientes_habilitadas')
+    .eq('id', 1)
+    .maybeSingle();
+  return (data as ConfigNotificaciones_) || CONFIG_NOTIFICACIONES_POR_DEFECTO_;
+}
+function permiteAvisoEmpresa_(config: ConfigNotificaciones_, accion: string): boolean {
+  if (config.notificaciones_email === false) return false;
+  return (config.notificaciones_email_detalle || {})[accion] !== false;
+}
+
 function formatearEuros_(n: number): string {
   return n.toFixed(2).replace('.', ',') + ' €';
 }
@@ -256,7 +299,7 @@ Deno.serve(async (req) => {
   // borrador ajeno ni uno que todavía no se ha enviado de verdad.
   const { data: propuesta, error: errorPropuesta } = await admin
     .from('propuestas_pedido')
-    .select('id, cliente_id, estado, notas, clientes(empresa, comercial_id, profiles!clientes_id_fkey(nombre, apellidos, email))')
+    .select('id, cliente_id, estado, notas, clientes(empresa, comercial_id, profiles!clientes_id_fkey(nombre, apellidos, email, notificaciones_email, notificaciones_email_detalle))')
     .eq('id', propuestaId)
     .eq('cliente_id', clienteId)
     .eq('estado', 'recibida')
@@ -289,6 +332,7 @@ Deno.serve(async (req) => {
 
   const remitente = { name: 'Orencio Matas y Hnos — Área de Clientes', email: EMAIL_REMITENTE };
   const resultados: Record<string, unknown> = {};
+  const configNotif = await obtenerConfigNotificaciones_(admin);
 
   const notasGenerales = (propuesta as any).notas || null;
 
@@ -307,7 +351,9 @@ Deno.serve(async (req) => {
     botonInterno
   );
 
-  if (EMAIL_DESTINO) {
+  if (!permiteAvisoEmpresa_(configNotif, 'pedido_nuevo')) {
+    resultados.interno = { ok: false, detalle: 'El aviso de "pedido nuevo" al correo general está desactivado en Configuración' };
+  } else if (EMAIL_DESTINO) {
     resultados.interno = await enviarCorreoBrevo_(BREVO_API_KEY, remitente, listaDestinatarios_(EMAIL_DESTINO), asuntoInterno, htmlInterno);
   } else {
     resultados.interno = { ok: false, detalle: 'PEDIDOS_EMAIL_DESTINO no configurado' };
@@ -317,14 +363,20 @@ Deno.serve(async (req) => {
   // cliente recibe su propia copia — es quien de verdad tiene que
   // confirmarlo, no solo el buzón general.
   if (comercialId) {
-    const { data: perfilComercial } = await admin.from('profiles').select('email, nombre, activo').eq('id', comercialId).maybeSingle();
-    const emailComercial = (perfilComercial?.activo && perfilComercial?.email) ? perfilComercial.email.trim() : '';
+    const { data: perfilComercial } = await admin.from('profiles').select('email, nombre, activo, notificaciones_email, notificaciones_email_detalle').eq('id', comercialId).maybeSingle();
+    const comercialQuiereAviso = Boolean(perfilComercial?.activo) && permiteAviso_(perfilComercial, 'pedido_nuevo');
+    const emailComercial = (comercialQuiereAviso && perfilComercial?.email) ? perfilComercial.email.trim() : '';
     if (emailComercial) {
       resultados.comercial = await enviarCorreoBrevo_(
         BREVO_API_KEY, remitente, [{ email: emailComercial, name: perfilComercial?.nombre || undefined }], asuntoInterno, htmlInterno
       );
     } else {
-      resultados.comercial = { ok: false, detalle: 'El comercial asignado no tiene email activo' };
+      resultados.comercial = {
+        ok: false,
+        detalle: !perfilComercial?.activo
+          ? 'El comercial asignado no tiene email activo'
+          : 'El comercial ha desactivado este aviso (pedido nuevo)',
+      };
     }
   } else {
     resultados.comercial = { ok: false, detalle: 'El cliente no tiene comercial asignado' };
@@ -334,7 +386,11 @@ Deno.serve(async (req) => {
   // único que decide PEDIDOS_ACTIVAR_CLIENTES_REALES es a quién: al
   // cliente real, o (mientras se prueba) a un correo de pruebas que
   // simula exactamente lo mismo sin arriesgarse a avisar a uno real.
-  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? emailCliente : (EMAIL_PRUEBA_CLIENTE || '')).trim();
+  // El kill-switch de empresa ("notificaciones_clientes_habilitadas")
+  // manda por encima de la preferencia de este cliente en concreto —
+  // es el más restrictivo de todos (ver Configuración, Fase 21).
+  const clienteQuiereAvisos = configNotif.notificaciones_clientes_habilitadas !== false && permiteAviso_(profileAnidado, 'pedido_recibido');
+  const destinoCliente = (ACTIVAR_CLIENTES_REALES ? (clienteQuiereAvisos ? emailCliente : '') : (EMAIL_PRUEBA_CLIENTE || '')).trim();
   if (destinoCliente) {
     const htmlCliente = construirEmailProfesional_(
       construirHtmlPedido_(nombreCliente, emailCliente, empresaAnidada || null, notasGenerales, lineas || [], total, true),
@@ -347,7 +403,9 @@ Deno.serve(async (req) => {
   } else {
     resultados.cliente = {
       ok: false,
-      detalle: ACTIVAR_CLIENTES_REALES ? 'El cliente no tiene email en su perfil' : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
+      detalle: ACTIVAR_CLIENTES_REALES
+        ? (clienteQuiereAvisos ? 'El cliente no tiene email en su perfil' : 'El cliente ha desactivado este aviso, o está desactivado para todos los clientes en Configuración')
+        : 'PEDIDOS_EMAIL_PRUEBA_CLIENTE no configurado',
     };
   }
 

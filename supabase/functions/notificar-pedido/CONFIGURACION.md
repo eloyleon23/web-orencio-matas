@@ -66,6 +66,12 @@ PEDIDOS_ACTIVAR_CLIENTES_REALES=true
 siempre; lo único que cambia es que la copia de confirmación pasa a
 llegar al email real de cada cliente en vez de al de pruebas.)
 
+Desde el 3/12/2026, en producción `PEDIDOS_EMAIL_REMITENTE` y
+`PEDIDOS_EMAIL_DESTINO` valen los dos `pedidos@clientes.orenciomatas.es`
+— buzón dedicado al Área de Clientes, ya verificado como remitente en
+Brevo, separado del `correo@orenciomatas.es` que sigue usando solo la
+web principal (Apps Script/formulario de contacto).
+
 ## Cómo poner los secretos
 
 Panel de Supabase → el proyecto → **Edge Functions** → **Secrets** →

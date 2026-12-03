@@ -47,33 +47,27 @@ pasa con los de demo en `area-clientes/assets/supabase-client.js`.
       fallado por faltarle el permiso de lectura de Edge Functions al
       primer token, ya corregido).
 
-## Pendiente antes de pasar a producción (añadido 30/11/2026, tras los Bloques 1-8 de endurecimiento)
+## Ronda del 30/11–1/12/2026 (Bloques 1-8 de endurecimiento + ayuda + diagrama de estados) — ✅ en producción
 
-Desde el volcado del 28/11/2026, en demo (`ptuwaqfrphmsmaadedta`, ya
-verificado y en uso real) se han aplicado 5 migraciones más que este
-proyecto de producción todavía no tiene, más 4 Edge Functions
-modificadas. Nada de esto se ha tocado aún aquí — lo hace Eloy cuando
-decida pasar esta ronda de cambios a producción, tras su propia batida
-de validaciones en demo.
+Desde el volcado del 28/11/2026 se habían acumulado en demo
+(`ptuwaqfrphmsmaadedta`) 5 migraciones más, 4 Edge Functions
+modificadas y toda la ronda de cambios de esta conversación (ayuda
+guiada, protección de cambios sin guardar en el flujo de estados,
+multi-select de estados, calendario con modal e iconos por estado,
+diagrama de estados del pedido, vista previa de etiquetas…). Tras la
+validación de Eloy en demo, pasado a producción el 1/12/2026:
 
-- [ ] **SQL pendiente** — pegar en el SQL Editor de este proyecto,
-      en este orden exacto (cada uno es idempotente, igual que los ya
-      aplicados):
-      1. `area_clientes_schema_fase14_notas_internas.sql`
-      2. `area_clientes_schema_fase15_multiusuario_cliente.sql`
-      3. `area_clientes_schema_fase16_personalizacion_comercial.sql`
-      4. `area_clientes_schema_fase17_chat_ampliado.sql`
-      5. `area_clientes_schema_fase18_seguridad_accesos.sql`
-- [ ] **Re-desplegar las Edge Functions** — lanzar de nuevo (a mano,
-      igual que la primera vez) el workflow "Desplegar Edge Functions
-      de Supabase (Área de Clientes) — PRODUCCIÓN": despliega TODAS las
-      funciones desde `feature/area-clientes`, así que basta con
-      relanzarlo entero (no hace falta ir función por función). Hay 4
-      con cambios desde el 28/11: `anadir-usuario-cliente`,
-      `editar-cliente`, `notificar-cambio-estado`, `simular-acceso`.
-- [ ] **Frontend a IONOS** — una vez lo anterior esté hecho y
-      verificado, seguir el checklist de la sección siguiente
-      ("Preparar release…" + "Desplegar release…").
+- [x] **SQL** — las 5 migraciones pendientes, aplicadas por Eloy a
+      mano en el SQL Editor de este proyecto (fase14 a fase18).
+- [x] **Edge Functions re-desplegadas** — workflow "Desplegar Edge
+      Functions de Supabase (Área de Clientes) — PRODUCCIÓN" relanzado
+      el 1/12/2026 desde `feature/area-clientes`, `conclusion: success`.
+- [x] **Frontend a IONOS** — "Preparar release del Área de Clientes
+      para IONOS" + "Desplegar release del Área de Clientes en IONOS
+      (SFTP)", ambos `conclusion: success` el 1/12/2026. Verificado
+      `https://clientes.orenciomatas.es/` (login visible, sin errores
+      de consola, `assets/entorno.js` apuntando al proyecto de
+      producción).
 
 No hace falta ningún secreto ni token nuevo para esto — los de este
 proyecto (SQL, Edge Functions, SFTP) ya están puestos desde el primer
@@ -112,3 +106,44 @@ normal de la web la borraría entera sin querer).
 - [ ] Lanzar "Preparar release del Área de Clientes para IONOS".
 - [ ] Lanzar "Desplegar release del Área de Clientes en IONOS (SFTP)".
 - [ ] Comprobar `https://clientes.orenciomatas.es/` en el navegador.
+
+## ⚠️ Pendiente urgente (3/12/2026): SMTP personalizado en Auth
+
+Error visto en producción al dar de alta un usuario interno: **"No se
+ha podido crear el usuario: email rate limit exceeded"**.
+
+Causa: `alta-cliente`, `alta-usuario-interno`, `anadir-usuario-cliente`
+e `importar-clientes` usan `admin.auth.admin.inviteUserByEmail(...)` —
+y `clientes.html`/`usuarios.html` usan `auth.resetPasswordForEmail(...)`
+para "olvidé mi contraseña". Los dos pasan por el envío de correo
+**integrado de Supabase Auth (GoTrue)**, que es un servicio compartido
+entre todos los proyectos de Supabase pensado solo para pruebas — límite
+de pocas unidades por hora, muy por debajo de lo que necesita un alta
+real de usuarios. Esto es independiente de Brevo/`PEDIDOS_EMAIL_*`: esos
+secretos solo los usa el aviso interno (`avisarAltaUsuario_`/
+`avisarAltaCliente_`), nunca el correo de invitación/recuperación en sí,
+que siempre sale por el servicio integrado de Supabase mientras no se
+configure lo de abajo.
+
+**Solución: dar de alta un SMTP personalizado en Auth** (quita el límite
+por completo), en AMBOS proyectos — demo/preprod (`ptuwaqfrphmsmaadedta`)
+y producción (`xexdfyvrtrbctzcioogs`):
+
+1. Panel de Supabase del proyecto → **Authentication → Settings → SMTP
+   Settings** (a veces aparece como "Enable Custom SMTP").
+2. Activar y rellenar con las credenciales **SMTP** de Brevo (OJO: no es
+   la misma `BREVO_API_KEY` de las Edge Functions — es la clave SMTP, en
+   Brevo: **Configuración de la cuenta → SMTP y API → pestaña SMTP**):
+   - **Host:** `smtp-relay.brevo.com`
+   - **Port:** `587`
+   - **Username:** el login SMTP que muestra Brevo (normalmente el email
+     de la cuenta de Brevo).
+   - **Password:** la clave SMTP de Brevo (se genera/ve en esa misma
+     pantalla, distinta de la API key).
+   - **Sender email:** `pedidos@clientes.orenciomatas.es` (ya verificado
+     en Brevo el 3/12/2026) — en demo puede ser esa misma u otra que
+     también esté verificada.
+   - **Sender name:** `Orencio Matas y Hnos — Área de Clientes`.
+3. Guardar. No hace falta redesplegar nada — Auth lo usa de inmediato
+   para cualquier `inviteUserByEmail`/`resetPasswordForEmail` posterior.
+4. Repetir los pasos 1-3 en el otro proyecto.
