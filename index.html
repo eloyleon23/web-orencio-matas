@@ -78,24 +78,34 @@
             --border: #e2e8f0;
         }
         * { box-sizing: border-box; }
+        /* "overflow-x: hidden" en el body NO basta por sí solo: el
+           panel del menú hamburguesa en móvil/tablet (nav.navbar__nav)
+           es "position: fixed" y se deja colocado fuera de la pantalla
+           a la derecha mientras está cerrado — un elemento "fixed"
+           fuera del viewport sigue contando para el ancho scrollable
+           del DOCUMENTO aunque el body tenga overflow-x:hidden (ese
+           recorte no afecta a los "fixed", que escapan al bloque
+           contenedor de body). Comprobado contra producción: antes de
+           este cambio, document.documentElement.scrollWidth daba 1716px
+           con un viewport real de 1376px (iPad Pro, los 340px exactos
+           del ancho del panel) — por eso el fix de solo el body (commit
+           anterior, 3/12/2026) no se notaba al arrastrar con el dedo en
+           tablet, seguía reportado por Eloy. Puesto también en "html"
+           (el elemento que de verdad hace de scroller del documento en
+           casi todos los navegadores) para que recorte ESE overflow
+           directamente, sin depender de que el navegador "propague" el
+           overflow del body al viewport (esa propagación no cubre a los
+           "fixed"). Mismo criterio que ya se aplicó en el Área de
+           Clientes para este tipo de problema. No afecta al
+           "position:sticky" vertical de .filtros/#toolbar-buscador-pc
+           (eso depende del overflow-Y de los antecesores, nunca del X). */
+        html { overflow-x: hidden; }
         body {
             margin: 0;
             color: var(--dark);
             background: var(--light);
             font-family: 'Inter', sans-serif;
             line-height: 1.6;
-            /* Sin esto, cualquier elemento que se pase por poco del
-               ancho del viewport (un hijo de grid sin min-width:0, una
-               fila de scroll horizontal interno que no se encoge del
-               todo...) hace scrollable TODA la página en horizontal en
-               vez de quedarse contenido — en una tablet, al arrastrar
-               con el dedo, eso se nota mucho más que con ratón: toda la
-               web "se desplaza" como si estuviera mal dimensionada. Bug
-               real reportado por Eloy en vista tablet, 3/12/2026. Mismo
-               criterio que ya se aplicó en el Área de Clientes para el
-               mismo tipo de problema. No afecta al "position:sticky"
-               vertical de .filtros/#toolbar-buscador-pc (eso depende
-               del overflow-Y de los antecesores, nunca del X). */
             overflow-x: hidden;
         }
         a { color: inherit; }
