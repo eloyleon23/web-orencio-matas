@@ -202,18 +202,25 @@
 
         /* Pie de la modal de hoja de ruta, en móvil: los 4 botones
            (Eliminar, Descargar PDF, Imprimir, Guardar cambios) quedan
-           SOLO con su icono, los 4 en paralelo en una única fila — a
-           petición de Eloy (3/12/2026), para ganar el máximo sitio
-           posible para las líneas de pedido justo encima.
-           "display: contents" en los dos envoltorios (pie-izq/-der)
-           les quita su propia caja — sus botones pasan a ser hijos
-           flex DIRECTOS de ".hoja-ruta__pie", los 4 a la vez, en vez
-           de ir cada grupo por su lado con "justify-content:
-           space-between" entre ambos (que dejaba al de la izquierda,
-           uno solo, mucho más ancho que cada uno de los tres de la
-           derecha). */
+           SOLO con su icono, los 4 iguales y en una única fila que
+           ocupa todo el ancho — a petición de Eloy (3/12/2026), para
+           ganar el máximo sitio posible para las líneas de pedido
+           justo encima.
+           El primer intento usaba "display: contents" en los dos
+           envoltorios (pie-izq/-der) para que sus botones pasaran a
+           ser hijos flex DIRECTOS de ".hoja-ruta__pie" — se queda
+           fuera: es un valor de "display" que Safari/iOS no siempre
+           trata igual que el resto de navegadores, y aquí volvía a
+           dejar un botón (el de "Eliminar", solo en su grupo) más
+           grande que los otros tres. En su lugar, cada ENVOLTORIO
+           reparte su hueco con la misma proporción que botones
+           lleva dentro (1 el de la izquierda, 3 el de la derecha) —
+           así el reparto interno de cada grupo (a partes iguales
+           entre sus propios botones) acaba dándole a los 4 el mismo
+           ancho, sin depender de que "display: contents" funcione. */
         .hoja-ruta__pie { flex-wrap: nowrap; gap: 6px; }
-        .hoja-ruta__pie-izq, .hoja-ruta__pie-der { display: contents; }
+        .hoja-ruta__pie-izq { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; }
+        .hoja-ruta__pie-der { flex: 3 1 0; min-width: 0; flex-wrap: nowrap; }
         .hoja-ruta__pie-texto { display: none; }
         .hoja-ruta__pie button {
             flex: 1 1 0; width: auto; padding: 10px 0; min-width: 0;
@@ -284,14 +291,17 @@
     .hoja-ruta__campo label { font-size: 0.74rem; color: var(--muted); }
     .hoja-ruta__campo input, .hoja-ruta__campo select { margin: 0; padding: 6px 10px; }
 
-    /* En móvil, "Día de la ruta" y "Nombre de la ruta" a dos columnas
-       EXACTAS e iguales (en vez de dejar que "auto-fit" decida) — a
-       petición de Eloy (3/12/2026), para que ninguna le quite sitio a
-       la otra ni se noten pegadas. Este override va DESPUÉS de la
+    /* En móvil, un solo campo por fila — a petición de Eloy
+       (3/12/2026): a dos columnas, el "<input type=date>" nativo de
+       iOS seguía sin encajar bien pese al "min-width:0" (su chrome
+       interno necesita más ancho del que le tocaba a media fila).
+       Con el pie de la modal ahora reducido a una sola fila de solo
+       iconos, hay margen de sobra para que esto no vuelva a dejar sin
+       sitio a las líneas de pedido. Este override va DESPUÉS de la
        regla base de arriba a propósito (misma especificidad: gana
        quien va último en el CSS, esté o no en una media query). */
     @media (max-width: 640px) {
-        .hoja-ruta__cabecera-campos { grid-template-columns: 1fr 1fr; gap: 10px; }
+        .hoja-ruta__cabecera-campos { grid-template-columns: 1fr; gap: 10px; }
     }
 
     .hoja-ruta__tabla { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-bottom: 14px; }
