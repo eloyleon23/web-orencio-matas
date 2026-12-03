@@ -172,17 +172,30 @@
            columnas del propio calendario. Aquí cada botón pasa a
            ocupar toda la fila (apilados) y el título dejar de tener
            un mínimo fijo tan ancho.
-           "overflow-x: hidden" en el bloque entero es el cinturón y
-           tirantes: aunque algo se desborde un poco por redondeos, la
-           PÁGINA nunca debe poder desplazarse en horizontal — eso es
-           siempre un síntoma de que algo dentro se pasa de ancho, no
-           algo que quepa "arreglar" dejando scrollear. */
-        #bloqueCalendario { overflow-x: hidden; max-width: 100%; }
+           Un "overflow-x: hidden" puesto en "#bloqueCalendario" (sin
+           alto propio) parecía el cinturón y tirantes obvio, pero
+           convertía a ese div en un contenedor de scroll él mismo
+           (hidden en un eje obliga al otro a "auto") — en iOS eso
+           bastaba para que un toque/arrastre dentro se quedara
+           "atrapado" ahí en vez de desplazar la página, sensación de
+           calendario "pegado". El límite real va en el <body>, que ya
+           es el que de verdad desplaza la página entera — así nunca
+           se crea un contenedor de scroll de más. */
+        body { overflow-x: hidden; }
         .calendario-cabecera { justify-content: center; }
         .calendario-cabecera__nav { flex-wrap: wrap; justify-content: center; }
         .calendario-cabecera__titulo { min-width: 0; }
         .calendario-cabecera__acciones { width: 100%; flex-direction: column; }
         .calendario-cabecera__acciones button { width: 100%; }
+
+        /* Pie de la modal de hoja de ruta: 4 botones (Eliminar,
+           Descargar PDF, Imprimir, Guardar cambios) con icono+texto no
+           cabían uno junto a otro en una pantalla de móvil — a ancho
+           completo y apilados, uno por fila, se vuelven a leer y tocar
+           bien. */
+        .hoja-ruta__pie { flex-direction: column; align-items: stretch; }
+        .hoja-ruta__pie-izq, .hoja-ruta__pie-der { flex-direction: column; width: 100%; }
+        .hoja-ruta__pie button { width: 100%; justify-content: center; }
     }
 
     /* ── Hojas de ruta (2/12/2026) ───────────────────────────────── */
