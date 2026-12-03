@@ -396,6 +396,7 @@
                         <th data-campo="albaran">Albarán <span class="icono-orden">▾</span></th>
                         <th data-campo="factura">Factura <span class="icono-orden">▾</span></th>
                         <th data-campo="bultos">Bultos <span class="icono-orden">▾</span></th>
+                        <th data-campo="hojaRutaFecha">Hoja de ruta <span class="icono-orden">▾</span></th>
                         <th data-campo="actualizado_en">Última edición <span class="icono-orden">▾</span></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
@@ -1263,19 +1264,44 @@
         }
     }
 
+    // Pedido → hoja de ruta ACTIVA en la que ya está metido (si
+    // alguna) — a petición de Eloy (3/12/2026): un pedido solo puede
+    // estar en una hoja de ruta a la vez, y hay que poder verlo desde
+    // el propio listado de pedidos (columna + botón "Ver hoja de
+    // ruta" en vez de "Añadir"). "hojas_ruta!inner" + "eq(...activo)"
+    // deja fuera las líneas que sean de una hoja ya eliminada (baja
+    // lógica) — ese pedido debe verse libre otra vez.
+    async function obtenerAsociacionesHojaRuta_() {
+        const { data, error } = await cliente
+            .from('hoja_ruta_lineas')
+            .select('pedido_id, hoja_ruta_id, hojas_ruta!inner(fecha, nombre, activo)')
+            .not('pedido_id', 'is', null)
+            .eq('hojas_ruta.activo', true);
+        if (error || !data) return {};
+        const mapa = {};
+        data.forEach(function (l) {
+            const hoja = desenvolver_(l.hojas_ruta) || {};
+            mapa[l.pedido_id] = { hojaRutaId: l.hoja_ruta_id, fecha: hoja.fecha || '', nombre: hoja.nombre || '' };
+        });
+        return mapa;
+    }
+
     // En una función aparte para poder repetir exactamente la misma
     // carga desde el botón "Recargar".
     async function obtenerPedidosPreparados_() {
-        const { data: pedidosBrutos, error } = await cliente
-            .from('propuestas_pedido')
-            .select(
-                'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, ' +
-                'clientes(empresa, crm_id, comercial_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
-                'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
-                'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
-            )
-            .neq('estado', 'borrador')
-            .order('enviado_en', { ascending: false });
+        const [{ data: pedidosBrutos, error }, asociacionesHojaRuta] = await Promise.all([
+            cliente
+                .from('propuestas_pedido')
+                .select(
+                    'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, ' +
+                    'clientes(empresa, crm_id, comercial_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
+                    'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
+                    'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
+                )
+                .neq('estado', 'borrador')
+                .order('enviado_en', { ascending: false }),
+            obtenerAsociacionesHojaRuta_(),
+        ]);
 
         if (error) return { ok: false, error: error.message };
 
@@ -1289,8 +1315,12 @@
                 return acc + (l.precio_unitario !== null ? cantidadAFacturar_(l) * Number(l.precio_unitario) : 0);
             }, 0);
             const fechaInicio = p.enviado_en || p.creado_en;
+            const hojaRuta = asociacionesHojaRuta[p.id] || null;
             return {
                 id: p.id, clienteId: p.cliente_id, estado: p.estado, notas: p.notas, creado_en: p.creado_en,
+                hojaRutaId: hojaRuta ? hojaRuta.hojaRutaId : null,
+                hojaRutaFecha: hojaRuta ? hojaRuta.fecha : '',
+                hojaRutaNombre: hojaRuta ? hojaRuta.nombre : '',
                 enviado_en: p.enviado_en, entregado_en: p.entregado_en, actualizado_en: p.actualizado_en,
                 editadoPorNombre: p.editado_por_nombre || '',
                 transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
@@ -1417,7 +1447,7 @@
     // Comparador genérico para el clic en cabeceras — texto sin
     // mayúsculas/acentos raros con localeCompare, fechas y números tal
     // cual (undefined/null quedan siempre al final, da igual el orden).
-    const CAMPOS_FECHA_ = ['fechaInicio', 'actualizado_en'];
+    const CAMPOS_FECHA_ = ['fechaInicio', 'actualizado_en', 'hojaRutaFecha'];
     const CAMPOS_NUMERO_ = ['dias', 'numLineas', 'totalImporte'];
     function comparar_(a, b, campo) {
         if (CAMPOS_FECHA_.includes(campo)) {
@@ -1486,7 +1516,15 @@
                     '<button type="button" class="boton-fila boton-ver-diagrama-estados" data-id="' + p.id + '">' + ICONOS_ACCION_.diagrama + 'Ver diagrama de estados</button>' +
                     '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>' +
                     '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>' +
-                    '<button type="button" class="boton-fila boton-anadir-hoja-ruta" data-id="' + p.id + '">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>' +
+                    // Si el pedido ya está en una hoja de ruta activa,
+                    // el botón lleva directo a verla en vez de abrir
+                    // la modal de añadir — a petición de Eloy
+                    // (3/12/2026): un pedido solo puede estar en una
+                    // hoja de ruta a la vez, así que "añadir" ya no
+                    // tiene sentido aquí.
+                    (p.hojaRutaId
+                        ? '<a class="boton-fila" href="calendario.html?hoja=' + p.hojaRutaId + '">' + ICONOS_ACCION_.ruta + 'Ver hoja de ruta</a>'
+                        : '<button type="button" class="boton-fila boton-anadir-hoja-ruta" data-id="' + p.id + '">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>') +
                     (window.navigator && typeof window.navigator.share === 'function'
                         ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.compartir + 'Compartir</button>'
                         : '') +
@@ -1506,6 +1544,9 @@
             '<td>' + (p.albaran ? escapar_(p.albaran) : '—') + '</td>' +
             '<td>' + (p.factura ? escapar_(p.factura) : '—') + '</td>' +
             '<td>' + (p.bultos ? p.bultos : '—') + '</td>' +
+            '<td>' + (p.hojaRutaId
+                ? '<a href="calendario.html?hoja=' + p.hojaRutaId + '">' + formatearFecha_(p.hojaRutaFecha) + (p.hojaRutaNombre ? ' — ' + escapar_(p.hojaRutaNombre) : '') + '</a>'
+                : '—') + '</td>' +
             '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>';
         return fila;
     }
@@ -2252,7 +2293,12 @@
         accionesHtml += '<button type="button" class="boton-secundario" id="botonChatPedido">' + ICONOS_ACCION_.chat + 'Chat con el cliente</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
-        accionesHtml += '<button type="button" class="boton-secundario" id="botonAnadirHojaRuta">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>';
+        // Si ya está en una hoja de ruta activa, lleva directo a ella
+        // en vez de ofrecer "añadir" — un pedido solo puede estar en
+        // una a la vez (a petición de Eloy, 3/12/2026).
+        accionesHtml += p.hojaRutaId
+            ? '<a class="boton-secundario" href="calendario.html?hoja=' + p.hojaRutaId + '">' + ICONOS_ACCION_.ruta + 'Ver hoja de ruta</a>'
+            : '<button type="button" class="boton-secundario" id="botonAnadirHojaRuta">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>';
         if (window.navigator && typeof window.navigator.share === 'function') {
             accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">' + ICONOS_ACCION_.compartir + 'Compartir</button>';
         }
@@ -2542,9 +2588,12 @@
             abrirModalEtiquetas_(p);
         });
 
-        document.getElementById('botonAnadirHojaRuta').addEventListener('click', function () {
-            abrirModalAnadirHojaRuta_(p);
-        });
+        const botonAnadirHojaRutaDetalle = document.getElementById('botonAnadirHojaRuta');
+        if (botonAnadirHojaRutaDetalle) {
+            botonAnadirHojaRutaDetalle.addEventListener('click', function () {
+                abrirModalAnadirHojaRuta_(p);
+            });
+        }
 
         const botonCompartir = document.getElementById('botonCompartirPdf');
         if (botonCompartir) {
