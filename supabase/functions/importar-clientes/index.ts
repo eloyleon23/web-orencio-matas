@@ -173,9 +173,24 @@ Deno.serve(async (req) => {
       direccion_poblacion: direccionPoblacion,
     });
 
+    // "profiles.cliente_id" (Fase 15, multiusuario) — mismo motivo que
+    // en alta-cliente/index.ts: para el contacto original de una
+    // empresa nueva vale lo mismo que su propio id, pero ese id no
+    // existe hasta que "inviteUserByEmail" lo genera, así que hace
+    // falta este UPDATE aparte (bug real visto en producción el
+    // 3/12/2026: sin él, el cliente importado nunca podía cargar su
+    // propio catálogo). Solo si la ficha de "clientes" se guardó bien.
+    let errorClienteId: { message: string } | null = null;
+    if (!errorClientes) {
+      const resultadoUpdate = await admin.from('profiles').update({ cliente_id: altaAuth.user.id }).eq('id', altaAuth.user.id);
+      errorClienteId = resultadoUpdate.error;
+    }
+
     resultados.push(
       errorClientes
         ? { fila: numeroFila, email, estado: 'error', detalle: 'Usuario creado pero sin ficha de cliente: ' + errorClientes.message }
+        : errorClienteId
+        ? { fila: numeroFila, email, estado: 'error', detalle: 'Usuario y ficha creados pero no se ha podido enlazar el perfil: ' + errorClienteId.message }
         : { fila: numeroFila, email, estado: 'creado' }
     );
   }
