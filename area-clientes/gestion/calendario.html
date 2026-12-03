@@ -209,15 +209,6 @@
         .hoja-ruta__pie-izq, .hoja-ruta__pie-der { flex-direction: column; width: 100%; }
         .hoja-ruta__pie button { width: 100%; justify-content: center; }
 
-        /* Los campos de la cabecera (día/nombre/repartidor/vehículo)
-           y los de "entrada suelta" se superponían en móvil: con
-           "repeat(auto-fit, minmax(…, 1fr))" caben justo dos columnas
-           en el ancho de la modal, y ese ajuste tan justo (sin margen
-           de sobra) es frágil — cualquier diferencia de medio píxel
-           entre navegadores, o el icono nativo del selector de fecha,
-           bastaba para que un campo invadiera el de al lado. Una sola
-           columna en móvil no deja ese margen tan justo. */
-        .hoja-ruta__cabecera-campos, .hoja-ruta__anadir-grid { grid-template-columns: 1fr; }
     }
 
     /* ── Hojas de ruta (2/12/2026) ───────────────────────────────── */
@@ -225,7 +216,14 @@
     .calendario-dia__chip-ruta {
         display: inline-flex; align-items: center; gap: 3px; font-size: 0.68rem; font-weight: 700;
         padding: 1px 5px; border-radius: 4px; background: rgba(15, 118, 110, 0.14); color: #0f766e;
-        border: none; cursor: pointer; width: auto; margin: 0; white-space: nowrap;
+        border: none; cursor: pointer; width: auto; max-width: 100%; margin: 0; white-space: nowrap;
+        /* Le faltaba esto (vuelve a desbordar la celda, 3/12/2026):
+           a diferencia de ".calendario-dia__chip", este chip no tenía
+           "overflow:hidden" — sin él, su mínimo automático como hijo
+           flex sigue siendo el de su contenido SIN partir, así que en
+           vez de encogerse, el texto se salía por fuera del borde de
+           la celda. */
+        overflow: hidden; text-overflow: ellipsis;
     }
     .calendario-dia__chip-ruta svg { width: 10px; height: 10px; flex: none; }
 
@@ -296,6 +294,22 @@
     .hoja-ruta__anadir-panel.activo { display: block; }
     .hoja-ruta__anadir-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 10px; }
     .hoja-ruta__anadir-grid input, .hoja-ruta__anadir-grid select { margin: 0; }
+
+    /* En móvil los campos de la cabecera (día/nombre/repartidor/
+       vehículo) y los de "entrada suelta" se seguían superponiendo
+       pese a la regla de arriba (grid-template-columns: repeat(auto-
+       fit, minmax(…, 1fr))): "auto-fit" cabía justo dos columnas en
+       el ancho de la modal, un ajuste tan justo que un campo invadía
+       el de al lado. Este override va DESPUÉS de esa regla a
+       propósito — puesto antes (como en el primer intento, dentro
+       del primer "@media" de más arriba) la regla base, sin
+       condición, le ganaba por venir después en la hoja de estilos,
+       pese a estar la media query más cerca del principio: misma
+       especificidad, gana quien va último en el CSS, esté o no en una
+       media query. */
+    @media (max-width: 640px) {
+        .hoja-ruta__cabecera-campos, .hoja-ruta__anadir-grid { grid-template-columns: 1fr; }
+    }
     .hoja-ruta__buscador-pedido-lista {
         max-height: 160px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px;
     }
