@@ -239,33 +239,42 @@
             });
 
             const inputCantidad = fila.querySelector('.linea-pedido__cantidad');
-            let temporizador = null;
-            inputCantidad.addEventListener('change', function () {
-                clearTimeout(temporizador);
+            // Antes había un "setTimeout" de 50ms aquí entre el evento
+            // "change" (que ya solo salta UNA vez, al perder el foco —
+            // no hacía falta ningún debounce de verdad) y el guardado
+            // — bug real visto en producción el 3/12/2026: si en esos
+            // 50ms se añadía otro producto (que también repinta la
+            // lista entera con lo que hay en la base de datos en ESE
+            // momento), esa foto se tomaba ANTES de que la cantidad
+            // editada llegara a guardarse, y el repintado posterior de
+            // la cantidad llegaba demasiado tarde — en la pantalla
+            // quedaba la cantidad vieja aunque sí se hubiera guardado
+            // bien en la base de datos. Guardando ya mismo, sin
+            // ninguna espera artificial de por medio, la ventana para
+            // que pase esto se reduce a la ida y vuelta de red mínima.
+            inputCantidad.addEventListener('change', async function () {
                 const nuevoValor = Math.max(0, parseInt(inputCantidad.value, 10) || 0);
-                temporizador = setTimeout(async function () {
-                    inputCantidad.disabled = true;
-                    const porEnvase = (l.envase_cantidad && Number(l.envase_cantidad) > 0) ? Number(l.envase_cantidad) : 1;
-                    const nuevaCantidadTotal = enModoEnvase ? nuevoValor * porEnvase : nuevoValor;
-                    const { error: errorCantidad } = await window.establecerCantidadLinea_(
-                        borrador.id,
-                        {
-                            ref: l.ref, nombre: l.nombre, precio_unitario: l.precio_unitario,
-                            envase_cantidad: l.envase_cantidad, envase_unidad: l.envase_unidad, envase_tipo: l.envase_tipo,
-                        },
-                        nuevaCantidadTotal,
-                        l.modo_compra,
-                        enModoEnvase ? nuevoValor : null
-                    );
-                    inputCantidad.disabled = false;
-                    if (errorCantidad) {
-                        avisoError.textContent = 'No se ha podido actualizar la cantidad: ' + errorCantidad;
-                        avisoError.classList.add('activo');
-                        return;
-                    }
-                    await repintar_();
-                    if (window.actualizarContadorPedido_) { window.propuestaBorradorId_ = borrador.id; await window.actualizarContadorPedido_(); }
-                }, 50);
+                inputCantidad.disabled = true;
+                const porEnvase = (l.envase_cantidad && Number(l.envase_cantidad) > 0) ? Number(l.envase_cantidad) : 1;
+                const nuevaCantidadTotal = enModoEnvase ? nuevoValor * porEnvase : nuevoValor;
+                const { error: errorCantidad } = await window.establecerCantidadLinea_(
+                    borrador.id,
+                    {
+                        ref: l.ref, nombre: l.nombre, precio_unitario: l.precio_unitario,
+                        envase_cantidad: l.envase_cantidad, envase_unidad: l.envase_unidad, envase_tipo: l.envase_tipo,
+                    },
+                    nuevaCantidadTotal,
+                    l.modo_compra,
+                    enModoEnvase ? nuevoValor : null
+                );
+                inputCantidad.disabled = false;
+                if (errorCantidad) {
+                    avisoError.textContent = 'No se ha podido actualizar la cantidad: ' + errorCantidad;
+                    avisoError.classList.add('activo');
+                    return;
+                }
+                await repintar_();
+                if (window.actualizarContadorPedido_) { window.propuestaBorradorId_ = borrador.id; await window.actualizarContadorPedido_(); }
             });
 
             fila.querySelector('.linea-pedido__quitar').addEventListener('click', async function () {

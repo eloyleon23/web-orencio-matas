@@ -11,7 +11,7 @@
 // Viaja en la respuesta de obtener_productos (ver version_backend) para
 // que buscador.html pueda avisar si lo que ve en vivo no es lo último
 // que se desplegó — ver comprobarVersionBackend_ en buscador.html.
-const VERSION_BACKEND = '2026-11-24-visibilidad-por-perfil';
+const VERSION_BACKEND = '2026-12-03-area-clientes-produccion';
 
 // ── Configuración ──────────────────────────────────────────────────────────
 const GITHUB_TOKEN        = 'TU_GITHUB_TOKEN_AQUI';
@@ -12078,33 +12078,44 @@ function verificarPinProfesional_(pin) {
 // Cliente del Área de Clientes (desarrollo aparte, feature/area-clientes)
 // — a diferencia del PIN de arriba (un valor fijo), aquí SÍ se
 // comprueba de verdad: el "token_cliente" tiene que ser un access_token
-// de sesión real y vigente de Supabase Auth (el mismo proyecto que ya
-// usa la analítica del buscador — ver supabase/schema.sql). Se valida
-// llamando al propio Supabase, no fiándose de nada que llegue del
-// navegador. Si Supabase no responde o el token no es válido/ha
-// caducado, se deniega sin más — nunca se concede el precio mayor "por
-// si acaso".
-const SUPABASE_URL_AREA_CLIENTES_ = 'https://ptuwaqfrphmsmaadedta.supabase.co';
-const SUPABASE_ANON_KEY_AREA_CLIENTES_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0dXdhcWZycGhtc21hYWRlZHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4NzYwOTEsImV4cCI6MjEwNjQ1MjA5MX0.-NgRcVCBe0JGIt7FqGGAXhtgQicsoM2rGsePGdATA1k';
+// de sesión real y vigente de Supabase Auth. Se valida llamando al
+// propio Supabase, no fiándose de nada que llegue del navegador. Si
+// Supabase no responde o el token no es válido/ha caducado, se deniega
+// sin más — nunca se concede el precio mayor "por si acaso".
+//
+// DOS proyectos de Supabase posibles (demo/preprod y producción, ver
+// supabase/PRODUCCION.md) — bug real visto en producción el 3/12/2026:
+// aquí solo se probaba contra demo (ptuwaqfrphmsmaadedta), así que
+// CUALQUIER sesión de producción (xexdfyvrtrbctzcioogs) fallaba la
+// validación sin excepción y se le quitaba el precio de mayor a
+// absolutamente todo el mundo en producción — sin ningún error
+// visible, igual que el incidente de versión descrito arriba en
+// VERSION_BACKEND. Ahora se prueba primero contra demo y, si falla,
+// contra producción — vale el token de cualquiera de los dos.
+const SUPABASE_PROYECTOS_AREA_CLIENTES_ = [
+  { url: 'https://ptuwaqfrphmsmaadedta.supabase.co', anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0dXdhcWZycGhtc21hYWRlZHRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4NzYwOTEsImV4cCI6MjEwNjQ1MjA5MX0.-NgRcVCBe0JGIt7FqGGAXhtgQicsoM2rGsePGdATA1k' }, // demo/preprod
+  { url: 'https://xexdfyvrtrbctzcioogs.supabase.co', anonKey: 'sb_publishable_RC_TURQu-JTW1mTSKkl5iQ_4aZ-DlGM' }, // producción
+];
 
 function verificarTokenAreaClientes_(token) {
   const limpio = (token || '').toString().trim();
   if (!limpio) return false;
-  try {
-    const resp = UrlFetchApp.fetch(SUPABASE_URL_AREA_CLIENTES_ + '/auth/v1/user', {
-      method: 'get',
-      headers: {
-        'Authorization': 'Bearer ' + limpio,
-        'apikey': SUPABASE_ANON_KEY_AREA_CLIENTES_,
-      },
-      muteHttpExceptions: true,
-    });
-    if (resp.getResponseCode() !== 200) return false;
-    const usuario = JSON.parse(resp.getContentText());
-    return !!(usuario && usuario.id && usuario.email);
-  } catch (err) {
-    return false;
+  for (const proyecto of SUPABASE_PROYECTOS_AREA_CLIENTES_) {
+    try {
+      const resp = UrlFetchApp.fetch(proyecto.url + '/auth/v1/user', {
+        method: 'get',
+        headers: {
+          'Authorization': 'Bearer ' + limpio,
+          'apikey': proyecto.anonKey,
+        },
+        muteHttpExceptions: true,
+      });
+      if (resp.getResponseCode() !== 200) continue;
+      const usuario = JSON.parse(resp.getContentText());
+      if (usuario && usuario.id && usuario.email) return true;
+    } catch (err) { /* prueba el siguiente proyecto */ }
   }
+  return false;
 }
 
 // ══════════════════════════════════════════════════════════════════════
