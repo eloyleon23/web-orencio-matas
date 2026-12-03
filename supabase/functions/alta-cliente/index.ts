@@ -205,6 +205,24 @@ Deno.serve(async (req) => {
     }, 500);
   }
 
+  // "profiles.cliente_id" (Fase 15, multiusuario) — para el contacto
+  // ORIGINAL de una empresa nueva vale lo mismo que su propio id (el
+  // de "clientes" de arriba), pero ese id no existe todavía cuando se
+  // llama a "inviteUserByEmail" (lo genera Auth en ese mismo momento),
+  // así que no se puede meter en sus metadatos como si fuera un alta
+  // de usuario ADICIONAL (ver anadir-usuario-cliente, que sí conoce
+  // de antemano el cliente_id de la empresa ya existente). Hace falta
+  // este UPDATE aparte — bug real visto en producción el 3/12/2026:
+  // sin él, "cliente_id" quedaba NULL y el cliente nunca podía cargar
+  // su propio catálogo ("No se ha podido cargar tu ficha de cliente").
+  const { error: errorClienteId } = await admin.from('profiles').update({ cliente_id: nuevoId }).eq('id', nuevoId);
+  if (errorClienteId) {
+    return responder({
+      error: 'Usuario y ficha creados pero no se ha podido enlazar el perfil: ' + errorClienteId.message,
+      id: nuevoId,
+    }, 500);
+  }
+
   await avisarAltaCliente_(admin, { email, nombre, apellidos, empresa, telefono, crmId, comercialId });
 
   return responder({ ok: true, id: nuevoId });

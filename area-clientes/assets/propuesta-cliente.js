@@ -188,11 +188,23 @@ window.vaciarPropuesta_ = async function (propuestaId) {
 
 // Envía el pedido: pasa de 'borrador' a 'recibida'. A partir de aquí es
 // de solo lectura para el cliente (RLS ya no deja más UPDATE/DELETE).
+//
+// Si se está simulando y hay alguien de gestión detrás (ver
+// window.obtenerStaffSimulacion_, supabase-client.js), se deja
+// constancia de quién ha creado el pedido en nombre del cliente —
+// a petición de Eloy (3/12/2026). Nunca se le muestra al cliente,
+// solo al panel de gestión (ver gestion/pedidos.html).
 window.enviarPropuesta_ = async function (propuestaId) {
     const cliente = window.obtenerClienteSupabase_();
+    const cambios = { estado: 'recibida', enviado_en: new Date().toISOString() };
+    const staff = window.obtenerStaffSimulacion_ ? window.obtenerStaffSimulacion_() : null;
+    if (staff && staff.id) {
+        cambios.creado_por_staff = staff.id;
+        cambios.creado_por_staff_nombre = staff.nombre || null;
+    }
     const { error } = await cliente
         .from('propuestas_pedido')
-        .update({ estado: 'recibida', enviado_en: new Date().toISOString() })
+        .update(cambios)
         .eq('id', propuestaId);
     return { error: error ? error.message : null };
 };

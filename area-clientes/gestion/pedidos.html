@@ -7,7 +7,7 @@
 <link rel="icon" type="image/x-icon" href="../assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
-<link rel="stylesheet" href="../assets/estilos.css?v=20261130a">
+<link rel="stylesheet" href="../assets/estilos.css?v=20261202c">
 <style>
     /* Selector múltiple de estados — mismo patrón que Familia/
        Subfamilia en el catálogo del cliente (catalogo.html), a
@@ -51,14 +51,33 @@
     .insignia-estado-pedido--en_reparto { color: #0f766e; background: rgba(15, 118, 110, 0.14); }
     .insignia-estado-pedido--entregada { color: var(--ok); background: var(--ok-soft); }
 
+    /* Enlace a la hoja de ruta en la tabla de pedidos — a petición de
+       Eloy (3/12/2026): en vez de texto con la fecha, un par de
+       iconos (camión + calendario) en una píldora, con el nombre y la
+       fecha de la hoja en el "title" (tooltip nativo al pasar el
+       cursor). Mismo color teal que la insignia de "N rutas"/"Ruta"
+       del calendario, para que se reconozca como lo mismo. */
+    .insignia-hoja-ruta {
+        display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+        background: rgba(15, 118, 110, 0.14); color: #0f766e; text-decoration: none;
+    }
+    .insignia-hoja-ruta:hover { background: rgba(15, 118, 110, 0.24); }
+    .insignia-hoja-ruta svg { width: 15px; height: 15px; flex: none; }
+
     .modal-pedido-gestion-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 200; padding: 16px;
+        /* Sin esto, un dedo que arrastra sobre el fondo oscuro (sin
+           contenido propio que hacer scroll) hace scroll de la PÁGINA
+           de detrás A TRAVÉS del overlay en iOS Safari — da la
+           sensación de que "todo se mueve" al tocar la modal. */
+        touch-action: none;
     }
     .modal-pedido-gestion-overlay.activo { display: flex; }
     .modal-pedido-gestion {
         background: var(--white); border-radius: var(--radius); max-width: 920px; width: 100%;
-        max-height: 90vh; overflow-y: auto; padding: 26px 30px; box-shadow: var(--sombra);
+        max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+        padding: 26px 30px; box-shadow: var(--sombra);
     }
     .modal-pedido-gestion__cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
     .modal-pedido-gestion__cliente { font-weight: 700; font-size: 1.15rem; }
@@ -191,11 +210,20 @@
     .modal-etiquetas-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 210; padding: 16px;
+        /* El fondo oscuro no tiene scroll propio — sin esto, un dedo
+           que arrastra sobre él en móvil hace scroll de la PÁGINA de
+           detrás a través del overlay (típico de iOS Safari con
+           "position:fixed"), dando la sensación de que "todo se
+           mueve" al tocar. Se usa también en el resto de modales de
+           esta misma página (overlay compartido: "modalEtiquetasOverlay",
+           reutilizado para "Añadir a hoja de ruta"). */
+        touch-action: none;
     }
     .modal-etiquetas-overlay.activo { display: flex; }
     .modal-etiquetas {
         background: var(--white); border-radius: var(--radius); max-width: 600px; width: 100%;
-        max-height: 90vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
+        max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+        padding: 24px 26px; box-shadow: var(--sombra); position: relative;
     }
     .modal-etiquetas__titulo { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
     .modal-etiquetas__subtitulo { font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; }
@@ -301,11 +329,13 @@
     .modal-diagrama-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 210; padding: 16px;
+        touch-action: none;
     }
     .modal-diagrama-overlay.activo { display: flex; }
     .modal-diagrama {
         background: var(--white); border-radius: var(--radius); max-width: 900px; width: 100%;
-        max-height: 90vh; overflow-y: auto; padding: 26px 30px; box-shadow: var(--sombra); position: relative;
+        max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+        padding: 26px 30px; box-shadow: var(--sombra); position: relative;
     }
     .modal-diagrama__cerrar-x {
         position: sticky; top: 0; float: right; margin: -10px -14px 0 10px;
@@ -379,6 +409,7 @@
                         <th data-campo="albaran">Albarán <span class="icono-orden">▾</span></th>
                         <th data-campo="factura">Factura <span class="icono-orden">▾</span></th>
                         <th data-campo="bultos">Bultos <span class="icono-orden">▾</span></th>
+                        <th data-campo="hojaRutaFecha">Hoja de ruta <span class="icono-orden">▾</span></th>
                         <th data-campo="actualizado_en">Última edición <span class="icono-orden">▾</span></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
@@ -553,6 +584,7 @@
         cliente: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
         ver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
         ruta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>',
+        calendario: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
     };
 
     // Icono (contenido del <svg>, sin la etiqueta) y color por estado
@@ -1054,10 +1086,26 @@
     // ── Buscador de producto (para sustituir o añadir productos a un
     // pedido) — catálogo estático, el mismo que usa catalogo.html como
     // reserva sin personalizar; de sobra para esta herramienta interna.
+    //
+    // La ruta es "../data/productos.json" (dentro de area-clientes/,
+    // NO el "data/" de la raíz del repositorio) — bug real visto en
+    // producción el 3/12/2026: "../../data/productos.json" asumía que
+    // area-clientes siempre está anidada dos niveles por debajo de un
+    // "data/" compartido con el sitio principal, cierto en el preview
+    // (todo el repo se sirve junto) pero falso en producción, donde
+    // clientes.orenciomatas.es sirve SOLO el contenido de area-clientes/
+    // como su propia raíz — ahí no hay nada por encima que escalar, la
+    // petición daba 404 y el buscador se quedaba siempre sin resultados
+    // (el error se traga en el .catch de abajo, por eso no se veía
+    // ningún aviso). Para que funcione igual en los dos sitios, se
+    // mantiene una copia propia en area-clientes/data/productos.json
+    // (área de clientes, no el sitio principal) — hay que
+    // refrescarla a mano de vez en cuando copiando de nuevo
+    // data/productos.json (raíz del repo) encima; no se actualiza sola.
     let catalogoProductosPromesa_ = null;
     function cargarCatalogoProductos_() {
         if (!catalogoProductosPromesa_) {
-            catalogoProductosPromesa_ = fetch('../../data/productos.json')
+            catalogoProductosPromesa_ = fetch('../data/productos.json')
                 .then(function (r) { return r.json(); })
                 .then(function (data) { return (data && data.productos) || []; })
                 .catch(function () { return []; });
@@ -1246,19 +1294,44 @@
         }
     }
 
+    // Pedido → hoja de ruta ACTIVA en la que ya está metido (si
+    // alguna) — a petición de Eloy (3/12/2026): un pedido solo puede
+    // estar en una hoja de ruta a la vez, y hay que poder verlo desde
+    // el propio listado de pedidos (columna + botón "Ver hoja de
+    // ruta" en vez de "Añadir"). "hojas_ruta!inner" + "eq(...activo)"
+    // deja fuera las líneas que sean de una hoja ya eliminada (baja
+    // lógica) — ese pedido debe verse libre otra vez.
+    async function obtenerAsociacionesHojaRuta_() {
+        const { data, error } = await cliente
+            .from('hoja_ruta_lineas')
+            .select('pedido_id, hoja_ruta_id, hojas_ruta!inner(fecha, nombre, activo)')
+            .not('pedido_id', 'is', null)
+            .eq('hojas_ruta.activo', true);
+        if (error || !data) return {};
+        const mapa = {};
+        data.forEach(function (l) {
+            const hoja = desenvolver_(l.hojas_ruta) || {};
+            mapa[l.pedido_id] = { hojaRutaId: l.hoja_ruta_id, fecha: hoja.fecha || '', nombre: hoja.nombre || '' };
+        });
+        return mapa;
+    }
+
     // En una función aparte para poder repetir exactamente la misma
     // carga desde el botón "Recargar".
     async function obtenerPedidosPreparados_() {
-        const { data: pedidosBrutos, error } = await cliente
-            .from('propuestas_pedido')
-            .select(
-                'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, ' +
-                'clientes(empresa, crm_id, comercial_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
-                'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
-                'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
-            )
-            .neq('estado', 'borrador')
-            .order('enviado_en', { ascending: false });
+        const [{ data: pedidosBrutos, error }, asociacionesHojaRuta] = await Promise.all([
+            cliente
+                .from('propuestas_pedido')
+                .select(
+                    'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, creado_por_staff_nombre, ' +
+                    'clientes(empresa, crm_id, comercial_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
+                    'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
+                    'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
+                )
+                .neq('estado', 'borrador')
+                .order('enviado_en', { ascending: false }),
+            obtenerAsociacionesHojaRuta_(),
+        ]);
 
         if (error) return { ok: false, error: error.message };
 
@@ -1272,14 +1345,19 @@
                 return acc + (l.precio_unitario !== null ? cantidadAFacturar_(l) * Number(l.precio_unitario) : 0);
             }, 0);
             const fechaInicio = p.enviado_en || p.creado_en;
+            const hojaRuta = asociacionesHojaRuta[p.id] || null;
             return {
                 id: p.id, clienteId: p.cliente_id, estado: p.estado, notas: p.notas, creado_en: p.creado_en,
+                hojaRutaId: hojaRuta ? hojaRuta.hojaRutaId : null,
+                hojaRutaFecha: hojaRuta ? hojaRuta.fecha : '',
+                hojaRutaNombre: hojaRuta ? hojaRuta.nombre : '',
                 enviado_en: p.enviado_en, entregado_en: p.entregado_en, actualizado_en: p.actualizado_en,
                 editadoPorNombre: p.editado_por_nombre || '',
                 transportista: p.transportista || 'Reparto propio', numero_seguimiento: p.numero_seguimiento || '',
                 albaran: p.albaran || '', factura: p.factura || '', bultos: p.bultos || null,
                 fecha_estimada_entrega: p.fecha_estimada_entrega || '',
                 comentarioInterno: p.comentario_interno || '',
+                creadoPorStaffNombre: p.creado_por_staff_nombre || '',
                 lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
                 fechaInicio: fechaInicio,
                 clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
@@ -1307,10 +1385,13 @@
         avisoError.classList.add('activo');
         return;
     }
-    if (!cargaInicial_.datos.length) {
-        ayuda.textContent = 'Todavía no hay ningún pedido recibido.';
-        return;
-    }
+    // Ya NO se corta aquí con un "return" cuando no hay pedidos
+    // todavía (mismo bug que en clientes.html, visto en producción el
+    // 3/12/2026): ese "return" salía de esta función antes de llegar
+    // a "bloqueTabla.style.display = 'block'" y de enganchar el resto
+    // de listeners de la cabecera (Recargar, filtros…), que se
+    // quedaban sin pintar y sin funcionar. "repintar_" de abajo ya
+    // distingue este caso para mostrar el mismo aviso de antes.
     const pedidos_ = cargaInicial_.datos;
 
     // Filtro por comercial — solo tiene sentido para quien ve pedidos
@@ -1400,7 +1481,7 @@
     // Comparador genérico para el clic en cabeceras — texto sin
     // mayúsculas/acentos raros con localeCompare, fechas y números tal
     // cual (undefined/null quedan siempre al final, da igual el orden).
-    const CAMPOS_FECHA_ = ['fechaInicio', 'actualizado_en'];
+    const CAMPOS_FECHA_ = ['fechaInicio', 'actualizado_en', 'hojaRutaFecha'];
     const CAMPOS_NUMERO_ = ['dias', 'numLineas', 'totalImporte'];
     function comparar_(a, b, campo) {
         if (CAMPOS_FECHA_.includes(campo)) {
@@ -1468,8 +1549,24 @@
                         : '') +
                     '<button type="button" class="boton-fila boton-ver-diagrama-estados" data-id="' + p.id + '">' + ICONOS_ACCION_.diagrama + 'Ver diagrama de estados</button>' +
                     '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>' +
-                    '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>' +
-                    '<button type="button" class="boton-fila boton-anadir-hoja-ruta" data-id="' + p.id + '">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>' +
+                    // "Imprimir etiquetas" y "Añadir a hoja de ruta"
+                    // no tienen sentido sobre un pedido rechazado —
+                    // nunca va a repartirse — a petición de Eloy
+                    // (3/12/2026).
+                    (p.estado !== 'rechazada'
+                        ? '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>'
+                        : '') +
+                    // Si el pedido ya está en una hoja de ruta activa,
+                    // el botón lleva directo a verla en vez de abrir
+                    // la modal de añadir — a petición de Eloy
+                    // (3/12/2026): un pedido solo puede estar en una
+                    // hoja de ruta a la vez, así que "añadir" ya no
+                    // tiene sentido aquí.
+                    (p.hojaRutaId
+                        ? '<a class="boton-fila" href="calendario.html?hoja=' + p.hojaRutaId + '">' + ICONOS_ACCION_.ruta + 'Ver hoja de ruta</a>'
+                        : (p.estado !== 'rechazada'
+                            ? '<button type="button" class="boton-fila boton-anadir-hoja-ruta" data-id="' + p.id + '">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>'
+                            : '')) +
                     (window.navigator && typeof window.navigator.share === 'function'
                         ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.compartir + 'Compartir</button>'
                         : '') +
@@ -1489,6 +1586,12 @@
             '<td>' + (p.albaran ? escapar_(p.albaran) : '—') + '</td>' +
             '<td>' + (p.factura ? escapar_(p.factura) : '—') + '</td>' +
             '<td>' + (p.bultos ? p.bultos : '—') + '</td>' +
+            '<td>' + (p.hojaRutaId
+                ? '<a class="insignia-hoja-ruta" href="calendario.html?hoja=' + p.hojaRutaId + '" title="' +
+                    escapar_((p.hojaRutaNombre ? p.hojaRutaNombre + ' — ' : '') + formatearFecha_(p.hojaRutaFecha)) + '">' +
+                    ICONOS_ACCION_.ruta + ICONOS_ACCION_.calendario +
+                  '</a>'
+                : '—') + '</td>' +
             '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>';
         return fila;
     }
@@ -1506,7 +1609,9 @@
 
         cuerpo.innerHTML = '';
         pagina.forEach(function (p) { cuerpo.appendChild(pintarFila_(p)); });
-        ayuda.textContent = total + ' pedido(s)' + (total !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
+        ayuda.textContent = pedidos_.length === 0
+            ? 'Todavía no hay ningún pedido recibido.'
+            : total + ' pedido(s)' + (total !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
 
         if (total === 0) {
             paginacionResumen.textContent = 'Sin resultados.';
@@ -1798,7 +1903,7 @@
         document.getElementById('botonCerrarHojaRutaX').addEventListener('click', cerrarModalHojaRuta_);
         overlayHojaRuta.classList.add('activo');
 
-        const { data: hojas, error } = await cliente.from('hojas_ruta').select('*').gte('fecha', hoyIso).order('fecha', { ascending: true });
+        const { data: hojas, error } = await cliente.from('hojas_ruta').select('*').eq('activo', true).gte('fecha', hoyIso).order('fecha', { ascending: true });
         document.getElementById('avisoCargandoHojasRuta').style.display = 'none';
         const errorEl = document.getElementById('avisoHojaRutaError');
         const okEl = document.getElementById('avisoHojaRutaOk');
@@ -1858,6 +1963,30 @@
         pintarOpciones_();
     }
 
+    // Tras un alta con éxito (o si el pedido ya estaba en esa hoja) se
+    // deja la modal en un estado "terminado": los botones de elegir/
+    // crear se deshabilitan (ya no tiene sentido volver a pulsarlos
+    // sobre el mismo pedido) y aparece un enlace directo a esa hoja de
+    // ruta en el calendario — a petición de Eloy, 2/12/2026.
+    function mostrarExitoAnadidoHojaRuta_(hojaRutaId, mensaje, errorEl, okEl) {
+        errorEl.classList.remove('activo');
+        okEl.textContent = mensaje;
+        okEl.classList.add('activo');
+        contenidoHojaRuta.querySelectorAll('button').forEach(function (b) {
+            if (b.id !== 'botonCerrarHojaRutaX') b.disabled = true;
+        });
+        let verHojaBtn = document.getElementById('botonVerHojaRutaCreada');
+        if (!verHojaBtn) {
+            verHojaBtn = document.createElement('a');
+            verHojaBtn.id = 'botonVerHojaRutaCreada';
+            verHojaBtn.className = 'boton-principal';
+            verHojaBtn.style.cssText = 'display:inline-block; width:auto; margin-top:10px; padding:9px 16px; text-decoration:none; text-align:center;';
+            okEl.insertAdjacentElement('afterend', verHojaBtn);
+        }
+        verHojaBtn.textContent = 'Ver hoja de ruta';
+        verHojaBtn.href = 'calendario.html?hoja=' + hojaRutaId;
+    }
+
     async function anadirPedidoAHojaRuta_(hojaRutaId, p, errorEl, okEl) {
         errorEl.classList.remove('activo');
         okEl.classList.remove('activo');
@@ -1865,11 +1994,16 @@
         // ruta si se pulsa "Añadir aquí" más de una vez por error.
         const { data: yaExiste } = await cliente.from('hoja_ruta_lineas').select('id').eq('hoja_ruta_id', hojaRutaId).eq('pedido_id', p.id).maybeSingle();
         if (yaExiste) {
-            okEl.textContent = 'Este pedido ya estaba en esa hoja de ruta.';
-            okEl.classList.add('activo');
+            mostrarExitoAnadidoHojaRuta_(hojaRutaId, 'Este pedido ya estaba en esa hoja de ruta.', errorEl, okEl);
             return;
         }
         const { count } = await cliente.from('hoja_ruta_lineas').select('id', { count: 'exact', head: true }).eq('hoja_ruta_id', hojaRutaId);
+        // Albarán/factura ya informados en el pedido — bug real visto
+        // en producción el 3/12/2026: no se copiaban nunca a la hoja
+        // de ruta, aunque ya estuvieran puestos en el pedido. Si hay
+        // los dos, van juntos ("Alb. X / Fra. Y"); si solo hay uno, ese.
+        const numeroFraAlb_ = [p.albaran ? 'Alb. ' + p.albaran : '', p.factura ? 'Fra. ' + p.factura : '']
+            .filter(Boolean).join(' / ') || null;
         const { error } = await cliente.from('hoja_ruta_lineas').insert({
             hoja_ruta_id: hojaRutaId,
             orden: count || 0,
@@ -1877,14 +2011,14 @@
             bultos: p.bultos || null,
             cliente_nombre: p.clienteEmpresa || p.clienteNombre,
             poblacion: p.clientePoblacion || null,
+            numero_fra_alb: numeroFraAlb_,
         });
         if (error) {
             errorEl.textContent = 'No se ha podido añadir a la hoja de ruta: ' + error.message;
             errorEl.classList.add('activo');
             return;
         }
-        okEl.textContent = 'Añadido a la hoja de ruta.';
-        okEl.classList.add('activo');
+        mostrarExitoAnadidoHojaRuta_(hojaRutaId, 'Añadido a la hoja de ruta.', errorEl, okEl);
     }
 
     // ── Modal de etiquetas de bulto ──────────────────────────────────
@@ -2111,6 +2245,51 @@
     }
 
     function pintarModal_(p) {
+        // Antes de reconstruir el HTML (lo que pasa cada vez que se
+        // sustituye/quita/añade un producto, no solo al pulsar
+        // "Guardar"), se vuelcan a "p.lineas" los valores que el
+        // usuario haya escrito en "Cantidad a servir"/"Motivo" pero
+        // que TODAVÍA no ha guardado — si no, como ese guardado es
+        // manual (un único botón "Guardar" más abajo, no hay
+        // autoguardado al cambiar el campo), repintar por cualquier
+        // otro motivo regeneraba esos inputs desde el último valor
+        // guardado en BBDD y el cambio sin guardar desaparecía sin
+        // avisar. Bug real reportado por Eloy (3/12/2026): editar la
+        // cantidad y, sin guardar, añadir otro producto, perdía la
+        // cantidad editada. Solo puede haber inputs sin guardar si ya
+        // había un modal pintado antes (basta con que "contenido"
+        // tenga filas con ese data-linea-id).
+        if (contenido) {
+            contenido.querySelectorAll('.linea-gestion[data-linea-id]').forEach(function (filaExistente) {
+                const linea = p.lineas.find(function (x) { return String(x.id) === filaExistente.dataset.lineaId; });
+                if (!linea) return;
+                const inputCantidadPrevio = filaExistente.querySelector('.input-cantidad-confirmada');
+                if (inputCantidadPrevio && inputCantidadPrevio.value !== '') {
+                    const valorPrevio = Number(inputCantidadPrevio.value);
+                    if (!Number.isNaN(valorPrevio)) linea.cantidad_confirmada = valorPrevio;
+                }
+                const inputMotivoPrevio = filaExistente.querySelector('.input-motivo-rectificacion');
+                if (inputMotivoPrevio) linea.motivo_rectificacion = inputMotivoPrevio.value || null;
+            });
+            // Mismo problema y mismo arreglo con el bloque de
+            // transportista/albarán/factura/bultos/fecha estimada —
+            // también se guarda a mano con el mismo botón "Guardar".
+            const inputTransportistaPrevio = contenido.querySelector('#inputTransportista');
+            if (inputTransportistaPrevio) p.transportista = (inputTransportistaPrevio.value || '').trim() || 'Reparto propio';
+            const inputSeguimientoPrevio = contenido.querySelector('#inputSeguimiento');
+            if (inputSeguimientoPrevio) p.numero_seguimiento = (inputSeguimientoPrevio.value || '').trim();
+            const inputAlbaranPrevio = contenido.querySelector('#inputAlbaran');
+            if (inputAlbaranPrevio) p.albaran = (inputAlbaranPrevio.value || '').trim();
+            const inputFacturaPrevio = contenido.querySelector('#inputFactura');
+            if (inputFacturaPrevio) p.factura = (inputFacturaPrevio.value || '').trim();
+            const inputBultosPrevio = contenido.querySelector('#inputBultos');
+            if (inputBultosPrevio) {
+                const valorBultosPrevio = (inputBultosPrevio.value || '').trim();
+                p.bultos = valorBultosPrevio ? parseInt(valorBultosPrevio, 10) : null;
+            }
+            const inputFechaEstimadaPrevio = contenido.querySelector('#inputFechaEstimadaEntrega');
+            if (inputFechaEstimadaPrevio) p.fecha_estimada_entrega = inputFechaEstimadaPrevio.value || '';
+        }
         const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && ESTADOS_EDITABLES_LINEAS_.includes(p.estado);
         const siguienteEstado = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
         // Administrador: además de avanzar, puede devolver el pedido a
@@ -2212,8 +2391,20 @@
         }
         accionesHtml += '<button type="button" class="boton-secundario" id="botonChatPedido">' + ICONOS_ACCION_.chat + 'Chat con el cliente</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>';
-        accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
-        accionesHtml += '<button type="button" class="boton-secundario" id="botonAnadirHojaRuta">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>';
+        // "Imprimir etiquetas" y "Añadir a hoja de ruta" no tienen
+        // sentido sobre un pedido rechazado — nunca va a repartirse —
+        // a petición de Eloy (3/12/2026).
+        if (p.estado !== 'rechazada') {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
+        }
+        // Si ya está en una hoja de ruta activa, lleva directo a ella
+        // en vez de ofrecer "añadir" — un pedido solo puede estar en
+        // una a la vez (a petición de Eloy, 3/12/2026).
+        if (p.hojaRutaId) {
+            accionesHtml += '<a class="boton-secundario" href="calendario.html?hoja=' + p.hojaRutaId + '">' + ICONOS_ACCION_.ruta + 'Ver hoja de ruta</a>';
+        } else if (p.estado !== 'rechazada') {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonAnadirHojaRuta">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>';
+        }
         if (window.navigator && typeof window.navigator.share === 'function') {
             accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">' + ICONOS_ACCION_.compartir + 'Compartir</button>';
         }
@@ -2280,6 +2471,13 @@
                 '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
             '</div>' +
             '<div id="contenedorDiagramaEstados">Cargando diagrama de estados…</div>' +
+            // Creado por alguien de gestión EN NOMBRE del cliente
+            // (simulación, 3/12/2026) — nunca visible para el cliente,
+            // solo aquí. Mismo estilo que "notas-generales" para que
+            // destaque igual de claro.
+            (p.creadoPorStaffNombre
+                ? '<div class="modal-pedido-gestion__notas-generales" style="background:var(--blue-soft); color:var(--blue);"><strong>Pedido creado por el equipo:</strong> ' + escapar_(p.creadoPorStaffNombre) + ' (en nombre del cliente, durante una simulación).</div>'
+                : '') +
             (p.notas ? '<div class="modal-pedido-gestion__notas-generales"><strong>Instrucciones generales:</strong> ' + escapar_(p.notas) + '</div>' : '') +
             lineasHtml +
             anadirProductoHtml +
@@ -2499,13 +2697,19 @@
             boton.disabled = false;
         });
 
-        document.getElementById('botonImprimirEtiquetas').addEventListener('click', function () {
-            abrirModalEtiquetas_(p);
-        });
+        const botonImprimirEtiquetasDetalle = document.getElementById('botonImprimirEtiquetas');
+        if (botonImprimirEtiquetasDetalle) {
+            botonImprimirEtiquetasDetalle.addEventListener('click', function () {
+                abrirModalEtiquetas_(p);
+            });
+        }
 
-        document.getElementById('botonAnadirHojaRuta').addEventListener('click', function () {
-            abrirModalAnadirHojaRuta_(p);
-        });
+        const botonAnadirHojaRutaDetalle = document.getElementById('botonAnadirHojaRuta');
+        if (botonAnadirHojaRutaDetalle) {
+            botonAnadirHojaRutaDetalle.addEventListener('click', function () {
+                abrirModalAnadirHojaRuta_(p);
+            });
+        }
 
         const botonCompartir = document.getElementById('botonCompartirPdf');
         if (botonCompartir) {

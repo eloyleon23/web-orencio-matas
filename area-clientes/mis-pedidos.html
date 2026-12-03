@@ -7,7 +7,7 @@
 <link rel="icon" type="image/x-icon" href="assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logos/favicon-16x16.png">
-<link rel="stylesheet" href="assets/estilos.css?v=20261130a">
+<link rel="stylesheet" href="assets/estilos.css?v=20261202c">
 <style>
     .cuerpo-pedidos { max-width: 860px; margin: 0 auto; padding: 26px 20px 60px; }
     .cuerpo-pedidos h1 { margin: 0 0 4px; }
@@ -176,7 +176,7 @@
     if (enSimulacion) {
         const banda = document.createElement('div');
         banda.className = 'banda-simulacion';
-        banda.textContent = 'MODO SIMULACIÓN — solo visualización, no se puede actuar en nombre del cliente';
+        banda.textContent = 'MODO SIMULACIÓN — puedes crear pedidos en nombre del cliente; el resto de acciones (chat, avisos, reutilizar pedido…) sigue bloqueado';
         document.body.prepend(banda);
         document.body.style.paddingTop = '34px';
 
@@ -189,7 +189,15 @@
             return;
         }
         sesion = data.session;
-        document.querySelector('a[href="catalogo.html"]').href = 'catalogo.html?simulacion=1';
+        // "querySelectorAll", no "querySelector" — hay DOS enlaces a
+        // "catalogo.html" en esta página (el de la cabecera y el de
+        // "Ir al catálogo →" cuando no hay ningún pedido todavía), y
+        // con solo el primero se dejaba el segundo sin el parámetro
+        // de simulación: al pulsarlo se perdía la sesión de
+        // simulación y se salía de ella sin querer (bug real visto en
+        // producción el 3/12/2026). "perfil.html" sí tiene un único
+        // enlace en toda la página.
+        document.querySelectorAll('a[href="catalogo.html"]').forEach(function (a) { a.href = 'catalogo.html?simulacion=1'; });
         document.querySelector('a[href="perfil.html"]').href = 'perfil.html?simulacion=1';
         document.getElementById('botonSalir').textContent = 'Salir de la simulación';
         document.getElementById('botonSalir').addEventListener('click', async function () {

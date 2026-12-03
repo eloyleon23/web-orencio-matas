@@ -7,7 +7,7 @@
 <link rel="icon" type="image/x-icon" href="../assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/logos/favicon-16x16.png">
-<link rel="stylesheet" href="../assets/estilos.css?v=20261130a">
+<link rel="stylesheet" href="../assets/estilos.css?v=20261202c">
 </head>
 <body>
 <nav class="navbar-om">
@@ -98,11 +98,13 @@
     .modal-editar-cliente-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 200; padding: 16px;
+        touch-action: none;
     }
     .modal-editar-cliente-overlay.activo { display: flex; }
     .modal-editar-cliente {
         background: var(--white); border-radius: var(--radius); max-width: 480px; width: 100%;
-        max-height: 85vh; overflow-y: auto; padding: 24px 26px; box-shadow: var(--sombra); position: relative;
+        max-height: 85vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+        padding: 24px 26px; box-shadow: var(--sombra); position: relative;
     }
     .modal-editar-cliente__cerrar-x {
         position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%;
@@ -168,6 +170,19 @@
         ['comercial', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
+    // Enlace de simulación con quién la abre incluido (id + nombre del
+    // comercial/oficina/administrador actual) — a petición de Eloy
+    // (3/12/2026): ahora se puede crear un pedido en nombre del
+    // cliente mientras se simula, y hay que poder dejar constancia de
+    // quién lo hizo. simular.html recoge estos dos parámetros y los
+    // guarda en el propio navegador (sessionStorage) antes de entrar
+    // en la simulación — ver ese archivo.
+    function urlSimulacion_(tokenHash) {
+        const nombreStaff = [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ');
+        return '../simular.html?token=' + encodeURIComponent(tokenHash) +
+            '&staff_id=' + encodeURIComponent(resultado.sesion.user.id) +
+            '&staff_nombre=' + encodeURIComponent(nombreStaff);
+    }
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
     window.iniciarAyudaGestion_(resultado.perfil.rol);
     if (resultado.perfil.rol === 'administrador') {
@@ -303,10 +318,16 @@
         avisoError.classList.add('activo');
         return;
     }
-    if (!cargaInicial_.datos.length) {
-        ayuda.textContent = 'Todavía no hay clientes. Puedes dar de alta el primero con el botón "+ Nuevo cliente".';
-        return;
-    }
+    // Ya NO se corta aquí con un "return" cuando no hay clientes
+    // todavía (bug visto en producción, 3/12/2026): ese "return"
+    // salía de esta función antes de llegar a "bloqueTabla.style.display
+    // = 'block'" y de enganchar los listeners de "+ Nuevo cliente"/
+    // "Importar" (más abajo en este mismo bloque) — así que con la
+    // tabla vacía esos dos botones se quedaban sin pintar Y sin
+    // funcionar. Ahora se sigue el flujo normal con un array vacío;
+    // "repintar_" de abajo ya distingue este caso (sin clientes en
+    // absoluto, no solo sin resultados de un filtro) para mostrar el
+    // mismo aviso de bienvenida de antes.
     const clientesPreparados_ = cargaInicial_.datos;
 
     let filtroTexto_ = '';
@@ -425,7 +446,9 @@
         pagina.forEach(function (c) { cuerpo.appendChild(pintarFilaCliente_(c)); });
 
         const haySinFiltrar = total !== clientesPreparados_.length;
-        ayuda.textContent = total + ' cliente(s)' + (haySinFiltrar ? ' (de ' + clientesPreparados_.length + ' en total)' : '') + '.';
+        ayuda.textContent = clientesPreparados_.length === 0
+            ? 'Todavía no hay clientes. Puedes dar de alta el primero con el botón "+ Nuevo cliente".'
+            : total + ' cliente(s)' + (haySinFiltrar ? ' (de ' + clientesPreparados_.length + ' en total)' : '') + '.';
 
         if (total === 0) {
             paginacionResumen.textContent = 'Sin resultados.';
@@ -960,7 +983,7 @@
                             document.getElementById('modalUsuariosClienteAvisoError').classList.add('activo');
                             return;
                         }
-                        window.open('../simular.html?token=' + encodeURIComponent(json.token_hash), '_blank');
+                        window.open(urlSimulacion_(json.token_hash), '_blank');
                     } catch (e) {
                         boton.disabled = false;
                         boton.textContent = 'Simular';
@@ -1108,7 +1131,11 @@
             // avisa de la carga — no hace falta duplicarlo en el botón.
             const overlayExistente = document.getElementById('modalChatOverlay');
             const yaAbierta = !!(overlayExistente && overlayExistente.classList.contains('activo'));
-            const textoOriginal = botonChat.textContent;
+            // "innerHTML", nunca "textContent" — con "textContent" se
+            // perdía el icono del botón para siempre (solo quedaba el
+            // texto "Ver conversación") al restaurarlo tras cerrar el
+            // chat. Bug real visto por Eloy en móvil (2/12/2026).
+            const htmlOriginal = botonChat.innerHTML;
             if (!yaAbierta) {
                 botonChat.disabled = true;
                 botonChat.innerHTML = '<span class="cargando-spinner cargando-spinner--oscuro"></span>';
@@ -1120,7 +1147,7 @@
             function restaurarBotonChat_() {
                 if (!yaAbierta) {
                     botonChat.disabled = false;
-                    botonChat.textContent = textoOriginal;
+                    botonChat.innerHTML = htmlOriginal;
                 }
             }
             try {
@@ -1239,7 +1266,7 @@
                 return;
             }
 
-            window.open('../simular.html?token=' + encodeURIComponent(json.token_hash), '_blank');
+            window.open(urlSimulacion_(json.token_hash), '_blank');
             boton.disabled = false;
             boton.textContent = 'Simular';
         } catch (e) {

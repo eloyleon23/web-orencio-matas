@@ -1,8 +1,24 @@
 <!-- Plantilla "Invite user" — Supabase → Authentication → Emails →
      Templates → Invite user. Pega este HTML entero en el campo
-     "Message body" (sustituye todo el contenido). Variables de
-     Supabase usadas: {{ .ConfirmationURL }}. -->
+     "Message body" (sustituye todo el contenido) — y pon como
+     "Subject heading": Te hemos dado de alta en el Área de Clientes —
+     Orencio Matas. Variables de Supabase usadas: {{ .ConfirmationURL }},
+     {{ .Email }}.
+
+     Revisada el 3/12/2026 a petición de Eloy: la que ya había aquí
+     nunca llegó a pegarse en el panel de producción (seguía saliendo
+     la plantilla en inglés por defecto de Supabase) — se añade
+     además el "preheader" oculto (lo que se ve en la vista previa de
+     la bandeja de entrada antes de abrir el correo) y se muestra el
+     email de destino, para que quien lo reciba pueda comprobar de un
+     vistazo que el alta es para su propia cuenta y no un correo
+     genérico/sospechoso. -->
 <div style="background:#f8fafc; padding:32px 16px; font-family:Arial,Helvetica,sans-serif;">
+  <!-- Preheader: texto oculto que muchos clientes de correo muestran
+       como resumen junto al asunto en la bandeja de entrada. -->
+  <div style="display:none; max-height:0; overflow:hidden; opacity:0;">
+    Pulsa el botón del correo para fijar tu contraseña y entrar por primera vez al Área de Clientes.
+  </div>
   <div style="max-width:480px; margin:0 auto; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0;">
     <div style="background:#1e293b; padding:20px 28px; text-align:center;">
       <img src="https://orenciomatas.es/assets/logos/logo-orencio.png" alt="Orencio Matas" height="34" style="display:inline-block;">
@@ -10,9 +26,12 @@
     <div style="padding:32px 28px;">
       <p style="font-size:12px; font-weight:700; color:#1976D2; text-transform:uppercase; letter-spacing:0.04em; margin:0 0 12px;">Área de Clientes</p>
       <h1 style="font-size:20px; color:#1e293b; margin:0 0 16px;">Te hemos dado de alta</h1>
-      <p style="font-size:15px; line-height:1.6; color:#475569; margin:0 0 24px;">
+      <p style="font-size:15px; line-height:1.6; color:#475569; margin:0 0 20px;">
         Ya tienes acceso al área de clientes de Orencio Matas. Pulsa el botón
         para fijar tu contraseña y entrar por primera vez.
+      </p>
+      <p style="font-size:13px; line-height:1.5; color:#64748b; margin:0 0 24px; padding:10px 14px; background:#f1f5f9; border-radius:8px;">
+        Este acceso es para la cuenta: <strong style="color:#1e293b;">{{ .Email }}</strong>
       </p>
       <div style="text-align:center; margin:28px 0;">
         <a href="{{ .ConfirmationURL }}" style="background:#1976D2; color:#ffffff; text-decoration:none; font-weight:700; font-size:15px; padding:12px 28px; border-radius:8px; display:inline-block;">
@@ -21,7 +40,9 @@
       </div>
       <p style="font-size:13px; line-height:1.5; color:#94a3b8; margin:24px 0 0;">
         Si no esperabas este correo, puedes ignorarlo con tranquilidad: no se
-        ha hecho nada con tu cuenta todavía.
+        ha hecho nada con tu cuenta todavía. El enlace caduca pasadas unas
+        horas por seguridad; si te da error al pulsarlo, pide que te den de
+        alta de nuevo.
       </p>
     </div>
   </div>

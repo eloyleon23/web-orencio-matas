@@ -7,7 +7,7 @@
 <link rel="icon" type="image/x-icon" href="assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logos/favicon-16x16.png">
-<link rel="stylesheet" href="assets/estilos.css?v=20261130a">
+<link rel="stylesheet" href="assets/estilos.css?v=20261202c">
 <style>
     /* El resto de estilos de "línea de pedido" vive en assets/estilos.css
        (compartido con la modal de pedido de catalogo.html). */
@@ -91,7 +91,7 @@
     if (enSimulacion) {
         const banda = document.createElement('div');
         banda.className = 'banda-simulacion';
-        banda.textContent = 'MODO SIMULACIÓN — solo visualización, no se puede actuar en nombre del cliente';
+        banda.textContent = 'MODO SIMULACIÓN — puedes crear pedidos en nombre del cliente; el resto de acciones (chat, avisos, reutilizar pedido…) sigue bloqueado';
         document.body.prepend(banda);
         document.body.style.paddingTop = '34px';
 
@@ -104,7 +104,15 @@
             return;
         }
         sesion = data.session;
-        document.querySelector('a[href="catalogo.html"]').href = 'catalogo.html?simulacion=1';
+        // "querySelectorAll", no "querySelector" — hay DOS enlaces a
+        // "catalogo.html" en esta página (el de la cabecera y el de
+        // "Ir al catálogo →" cuando el pedido está vacío), y con solo
+        // el primero se dejaba el segundo sin el parámetro de
+        // simulación: al pulsarlo se perdía la sesión de simulación y
+        // se salía de ella sin querer (mismo bug real visto en
+        // producción el 3/12/2026, en mis-pedidos.html). "mis-pedidos.html"
+        // y "perfil.html" sí tienen un único enlace cada uno en esta página.
+        document.querySelectorAll('a[href="catalogo.html"]').forEach(function (a) { a.href = 'catalogo.html?simulacion=1'; });
         document.querySelector('a[href="mis-pedidos.html"]').href = 'mis-pedidos.html?simulacion=1';
         document.querySelector('a[href="perfil.html"]').href = 'perfil.html?simulacion=1';
         document.getElementById('botonSalir').textContent = 'Salir de la simulación';
@@ -126,52 +134,35 @@
     // Ayuda (Fase A, 30/11/2026) — también en simulación.
     window.iniciarAyudaCliente_();
 
-    let borrador;
-    if (enSimulacion) {
-        const miClienteIdSim_ = await window.obtenerMiClienteId_(cliente, sesion.user.id);
-        const { data: borradorExistente } = await cliente
-            .from('propuestas_pedido')
-            .select('id, estado, notas, creado_en, actualizado_en')
-            .eq('cliente_id', miClienteIdSim_)
-            .eq('estado', 'borrador')
-            .limit(1)
-            .maybeSingle();
-        if (!borradorExistente) {
-            ayuda.textContent = '';
-            document.getElementById('bloqueVacio').style.display = 'block';
-            return;
-        }
-        borrador = borradorExistente;
-    } else {
-        const { data: borradorPropio, error: errorBorrador } = await window.obtenerOCrearBorradorPropuesta_();
-        if (errorBorrador || !borradorPropio) {
-            ayuda.textContent = '';
-            avisoError.textContent = 'No se ha podido cargar tu pedido: ' + (errorBorrador || 'error desconocido');
-            avisoError.classList.add('activo');
-            return;
-        }
-        borrador = borradorPropio;
+    // Desde el 3/12/2026 (a petición de Eloy) también se crea el
+    // borrador en simulación si todavía no existía — antes aquí solo
+    // se LEÍA uno ya existente, nunca se creaba ("nunca se crea uno
+    // de la nada para el cliente"), porque la simulación era de solo
+    // consulta. Ahora comercial/oficina/administrador pueden crear y
+    // enviar un pedido en nombre del cliente mientras lo simulan.
+    const { data: borrador, error: errorBorrador } = await window.obtenerOCrearBorradorPropuesta_();
+    if (errorBorrador || !borrador) {
+        ayuda.textContent = '';
+        avisoError.textContent = 'No se ha podido cargar tu pedido: ' + (errorBorrador || 'error desconocido');
+        avisoError.classList.add('activo');
+        return;
     }
 
     // Permitir/impedir pedidos online e importe mínimo (Fase 16) — se
     // comprueban también en la base de datos (defensa en profundidad);
     // aquí es solo para dar un mensaje claro sin tener que intentarlo
-    // primero. No hace falta en simulación: ahí ya no hay botón de
-    // enviar de ningún tipo.
-    let permitePedidosOnline_ = true;
-    let pedidoMinimoImporte_ = null;
-    if (enSimulacion) {
-        document.getElementById('botonEnviar').style.display = 'none';
-        document.getElementById('botonVaciar').style.display = 'none';
-    } else {
+    // primero. También se aplican en simulación: son reglas del
+    // cliente, no del cliente "actuando por su cuenta" — si tiene
+    // desactivados los pedidos online, tampoco debería poder creárselo
+    // su comercial desde aquí sin más.
     const miClienteId_ = await window.obtenerMiClienteId_(cliente, sesion.user.id);
     const { data: datosPedidoCliente_ } = await cliente
         .from('clientes')
         .select('permite_pedidos_online, pedido_minimo_importe')
         .eq('id', miClienteId_)
         .maybeSingle();
-    permitePedidosOnline_ = !datosPedidoCliente_ || datosPedidoCliente_.permite_pedidos_online !== false;
-    pedidoMinimoImporte_ = datosPedidoCliente_ ? Number(datosPedidoCliente_.pedido_minimo_importe) || null : null;
+    const permitePedidosOnline_ = !datosPedidoCliente_ || datosPedidoCliente_.permite_pedidos_online !== false;
+    const pedidoMinimoImporte_ = datosPedidoCliente_ ? Number(datosPedidoCliente_.pedido_minimo_importe) || null : null;
     if (!permitePedidosOnline_) {
         document.getElementById('botonEnviar').style.display = 'none';
         avisoError.textContent = 'Tu cuenta no permite enviar pedidos online — contacta con tu comercial para tramitarlo.';
@@ -180,7 +171,6 @@
         const ayudaMinimo = document.getElementById('ayudaPedidoMinimo');
         ayudaMinimo.textContent = 'Importe mínimo de pedido: ' + pedidoMinimoImporte_.toFixed(2).replace('.', ',') + ' €.';
         ayudaMinimo.style.display = 'block';
-    }
     }
 
     function formatearEuros_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
@@ -237,13 +227,6 @@
                 '<textarea class="linea-pedido__notas" placeholder="Información adicional para el comercial sobre este producto (opcional)">' + (l.notas || '') + '</textarea>';
             lista.appendChild(fila);
 
-            if (enSimulacion) {
-                fila.querySelector('.linea-pedido__cantidad').disabled = true;
-                fila.querySelector('.linea-pedido__notas').disabled = true;
-                fila.querySelector('.linea-pedido__quitar').style.display = 'none';
-                return;
-            }
-
             fila.querySelector('.linea-pedido__notas').addEventListener('change', async function () {
                 const textarea = this;
                 textarea.disabled = true;
@@ -256,33 +239,42 @@
             });
 
             const inputCantidad = fila.querySelector('.linea-pedido__cantidad');
-            let temporizador = null;
-            inputCantidad.addEventListener('change', function () {
-                clearTimeout(temporizador);
+            // Antes había un "setTimeout" de 50ms aquí entre el evento
+            // "change" (que ya solo salta UNA vez, al perder el foco —
+            // no hacía falta ningún debounce de verdad) y el guardado
+            // — bug real visto en producción el 3/12/2026: si en esos
+            // 50ms se añadía otro producto (que también repinta la
+            // lista entera con lo que hay en la base de datos en ESE
+            // momento), esa foto se tomaba ANTES de que la cantidad
+            // editada llegara a guardarse, y el repintado posterior de
+            // la cantidad llegaba demasiado tarde — en la pantalla
+            // quedaba la cantidad vieja aunque sí se hubiera guardado
+            // bien en la base de datos. Guardando ya mismo, sin
+            // ninguna espera artificial de por medio, la ventana para
+            // que pase esto se reduce a la ida y vuelta de red mínima.
+            inputCantidad.addEventListener('change', async function () {
                 const nuevoValor = Math.max(0, parseInt(inputCantidad.value, 10) || 0);
-                temporizador = setTimeout(async function () {
-                    inputCantidad.disabled = true;
-                    const porEnvase = (l.envase_cantidad && Number(l.envase_cantidad) > 0) ? Number(l.envase_cantidad) : 1;
-                    const nuevaCantidadTotal = enModoEnvase ? nuevoValor * porEnvase : nuevoValor;
-                    const { error: errorCantidad } = await window.establecerCantidadLinea_(
-                        borrador.id,
-                        {
-                            ref: l.ref, nombre: l.nombre, precio_unitario: l.precio_unitario,
-                            envase_cantidad: l.envase_cantidad, envase_unidad: l.envase_unidad, envase_tipo: l.envase_tipo,
-                        },
-                        nuevaCantidadTotal,
-                        l.modo_compra,
-                        enModoEnvase ? nuevoValor : null
-                    );
-                    inputCantidad.disabled = false;
-                    if (errorCantidad) {
-                        avisoError.textContent = 'No se ha podido actualizar la cantidad: ' + errorCantidad;
-                        avisoError.classList.add('activo');
-                        return;
-                    }
-                    await repintar_();
-                    if (window.actualizarContadorPedido_) { window.propuestaBorradorId_ = borrador.id; await window.actualizarContadorPedido_(); }
-                }, 50);
+                inputCantidad.disabled = true;
+                const porEnvase = (l.envase_cantidad && Number(l.envase_cantidad) > 0) ? Number(l.envase_cantidad) : 1;
+                const nuevaCantidadTotal = enModoEnvase ? nuevoValor * porEnvase : nuevoValor;
+                const { error: errorCantidad } = await window.establecerCantidadLinea_(
+                    borrador.id,
+                    {
+                        ref: l.ref, nombre: l.nombre, precio_unitario: l.precio_unitario,
+                        envase_cantidad: l.envase_cantidad, envase_unidad: l.envase_unidad, envase_tipo: l.envase_tipo,
+                    },
+                    nuevaCantidadTotal,
+                    l.modo_compra,
+                    enModoEnvase ? nuevoValor : null
+                );
+                inputCantidad.disabled = false;
+                if (errorCantidad) {
+                    avisoError.textContent = 'No se ha podido actualizar la cantidad: ' + errorCantidad;
+                    avisoError.classList.add('activo');
+                    return;
+                }
+                await repintar_();
+                if (window.actualizarContadorPedido_) { window.propuestaBorradorId_ = borrador.id; await window.actualizarContadorPedido_(); }
             });
 
             fila.querySelector('.linea-pedido__quitar').addEventListener('click', async function () {
@@ -309,7 +301,6 @@
 
     const notasGeneralTextarea = document.getElementById('notasPedidoGeneral');
     notasGeneralTextarea.value = borrador.notas || '';
-    notasGeneralTextarea.disabled = enSimulacion;
     notasGeneralTextarea.addEventListener('change', async function () {
         notasGeneralTextarea.disabled = true;
         const { error: errorNotasGenerales } = await window.actualizarNotasPedido_(borrador.id, notasGeneralTextarea.value.trim());
@@ -377,7 +368,7 @@
         window.notificarPedidoPorCorreo_(borrador.id).then(function (resultado) {
             if (resultado.error) console.warn('Aviso por correo del pedido no enviado:', resultado.error);
         });
-        setTimeout(function () { window.location.href = 'mis-pedidos.html'; }, 1200);
+        setTimeout(function () { window.location.href = enSimulacion ? 'mis-pedidos.html?simulacion=1' : 'mis-pedidos.html'; }, 1200);
     });
 })();
 </script>
