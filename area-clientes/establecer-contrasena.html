@@ -88,6 +88,18 @@
             return;
         }
 
+        // Esta es la primera vez de verdad que la cuenta entra — fijar
+        // la contraseña por primera vez (invitación) o restablecerla
+        // tras pedirlo. Sin esto, "primer_acceso_en" se quedaba en
+        // NULL para siempre: esta página redirige directo a app.html,
+        // nunca pasa por el formulario de login de index.html (el
+        // único otro sitio que llama a esta función) — así que la
+        // cuenta seguía marcada "Pendiente de activar" en
+        // gestion/usuarios.html aunque ya estuviera entrando y usando
+        // la aplicación con normalidad. Bug real visto en producción
+        // (3/12/2026). Nunca crítico: si falla, no bloquea la entrada.
+        try { await cliente.rpc('registrar_acceso_'); } catch (e) { /* no crítico */ }
+
         window.location.href = 'app.html';
     });
 })();
