@@ -104,7 +104,15 @@
             return;
         }
         sesion = data.session;
-        document.querySelector('a[href="catalogo.html"]').href = 'catalogo.html?simulacion=1';
+        // "querySelectorAll", no "querySelector" — hay DOS enlaces a
+        // "catalogo.html" en esta página (el de la cabecera y el de
+        // "Ir al catálogo →" cuando el pedido está vacío), y con solo
+        // el primero se dejaba el segundo sin el parámetro de
+        // simulación: al pulsarlo se perdía la sesión de simulación y
+        // se salía de ella sin querer (mismo bug real visto en
+        // producción el 3/12/2026, en mis-pedidos.html). "mis-pedidos.html"
+        // y "perfil.html" sí tienen un único enlace cada uno en esta página.
+        document.querySelectorAll('a[href="catalogo.html"]').forEach(function (a) { a.href = 'catalogo.html?simulacion=1'; });
         document.querySelector('a[href="mis-pedidos.html"]').href = 'mis-pedidos.html?simulacion=1';
         document.querySelector('a[href="perfil.html"]').href = 'perfil.html?simulacion=1';
         document.getElementById('botonSalir').textContent = 'Salir de la simulación';
