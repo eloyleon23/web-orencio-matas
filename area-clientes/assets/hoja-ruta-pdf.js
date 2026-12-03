@@ -73,6 +73,41 @@ window.generarHojaRutaPdf_ = async function (hoja) {
     });
     y += 6;
 
+    // Recuadro "Salida" / "Llegada" (hora + km), a rellenar a mano
+    // durante el reparto — mismo campo que ya trae la hoja en papel
+    // (ahí solo para "Llegada"; aquí se añade también "Salida", a
+    // petición de Eloy, 3/12/2026).
+    (function pintarCajaSalidaLlegada_() {
+        const anchoMitad = anchoUtil / 2;
+        const alturaCabeceraCaja = 16;
+        const alturaFilaCaja = 20;
+        const alturaCaja = alturaCabeceraCaja + alturaFilaCaja * 2;
+        saltoDePaginaSiHaceFalta_(alturaCaja + 12);
+        const yInicio = y;
+
+        doc.setDrawColor(120, 120, 120);
+        doc.rect(margen, yInicio, anchoUtil, alturaCaja);
+        doc.line(margen + anchoMitad, yInicio, margen + anchoMitad, yInicio + alturaCaja);
+        doc.line(margen, yInicio + alturaCabeceraCaja, margen + anchoUtil, yInicio + alturaCabeceraCaja);
+        doc.line(margen, yInicio + alturaCabeceraCaja + alturaFilaCaja, margen + anchoUtil, yInicio + alturaCabeceraCaja + alturaFilaCaja);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('SALIDA', margen + 6, yInicio + 11);
+        doc.text('LLEGADA', margen + anchoMitad + 6, yInicio + 11);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        const yHora = yInicio + alturaCabeceraCaja + 14;
+        const yKm = yInicio + alturaCabeceraCaja + alturaFilaCaja + 14;
+        doc.text('Hora:', margen + 6, yHora);
+        doc.text('Hora:', margen + anchoMitad + 6, yHora);
+        doc.text('Km.:', margen + 6, yKm);
+        doc.text('Km.:', margen + anchoMitad + 6, yKm);
+
+        y = yInicio + alturaCaja + 12;
+    })();
+
     doc.setDrawColor(190, 190, 190);
     doc.line(margen, y, margen + anchoUtil, y);
     y += 18;
