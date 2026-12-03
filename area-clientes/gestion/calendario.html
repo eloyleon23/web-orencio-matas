@@ -200,13 +200,26 @@
         .calendario-cabecera__acciones { width: 100%; flex-direction: column; }
         .calendario-cabecera__acciones button { width: 100%; }
 
-        /* Pie de la modal de hoja de ruta: apilar los 4 botones a
-           ancho completo (intento anterior) se comía casi toda la
-           altura de la modal, dejando apenas sitio para las líneas de
-           pedido — a petición de Eloy (3/12/2026) se vuelve al ajuste
-           natural por filas (más compacto); más pequeños y sin icono
-           de texto largo, caben dos por fila sin problema. */
-        .hoja-ruta__pie button { padding: 8px 12px; font-size: 0.8rem; }
+        /* Pie de la modal de hoja de ruta, en móvil: los 4 botones
+           (Eliminar, Descargar PDF, Imprimir, Guardar cambios) quedan
+           SOLO con su icono, los 4 en paralelo en una única fila — a
+           petición de Eloy (3/12/2026), para ganar el máximo sitio
+           posible para las líneas de pedido justo encima.
+           "display: contents" en los dos envoltorios (pie-izq/-der)
+           les quita su propia caja — sus botones pasan a ser hijos
+           flex DIRECTOS de ".hoja-ruta__pie", los 4 a la vez, en vez
+           de ir cada grupo por su lado con "justify-content:
+           space-between" entre ambos (que dejaba al de la izquierda,
+           uno solo, mucho más ancho que cada uno de los tres de la
+           derecha). */
+        .hoja-ruta__pie { flex-wrap: nowrap; gap: 6px; }
+        .hoja-ruta__pie-izq, .hoja-ruta__pie-der { display: contents; }
+        .hoja-ruta__pie-texto { display: none; }
+        .hoja-ruta__pie button {
+            flex: 1 1 0; width: auto; padding: 10px 0; min-width: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .hoja-ruta__pie svg { margin-right: 0; width: 16px; height: 16px; }
     }
 
     /* ── Hojas de ruta (2/12/2026) ───────────────────────────────── */
@@ -270,6 +283,16 @@
     }
     .hoja-ruta__campo label { font-size: 0.74rem; color: var(--muted); }
     .hoja-ruta__campo input, .hoja-ruta__campo select { margin: 0; padding: 6px 10px; }
+
+    /* En móvil, "Día de la ruta" y "Nombre de la ruta" a dos columnas
+       EXACTAS e iguales (en vez de dejar que "auto-fit" decida) — a
+       petición de Eloy (3/12/2026), para que ninguna le quite sitio a
+       la otra ni se noten pegadas. Este override va DESPUÉS de la
+       regla base de arriba a propósito (misma especificidad: gana
+       quien va último en el CSS, esté o no en una media query). */
+    @media (max-width: 640px) {
+        .hoja-ruta__cabecera-campos { grid-template-columns: 1fr 1fr; gap: 10px; }
+    }
 
     .hoja-ruta__tabla { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-bottom: 14px; }
     .hoja-ruta__tabla th { text-align: left; font-size: 0.72rem; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--border); }
@@ -723,6 +746,8 @@
     const ICONO_BAJAR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
     const ICONO_PAPELERA_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
     const ICONO_PDF_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
+    const ICONO_IMPRIMIR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>';
+    const ICONO_GUARDAR_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>';
 
     function cerrarModalDia_() { modalDiaOverlay.classList.remove('activo'); }
     modalDiaOverlay.addEventListener('click', function (ev) { if (ev.target === modalDiaOverlay) cerrarModalDia_(); });
@@ -1192,15 +1217,20 @@
             '</div>' +
             '<div class="aviso aviso--error" id="avisoModalHojaRuta" style="margin-bottom:10px;"></div>';
 
+        // Cada botón lleva su texto en un <span> aparte (y el icono
+        // SIEMPRE, "Guardar cambios" incluido, que antes no tenía) —
+        // a petición de Eloy (3/12/2026): en móvil el texto se oculta
+        // y los 4 quedan en una sola fila, solo con el icono, para
+        // dejarle sitio de verdad a las líneas de pedido debajo.
         document.getElementById('pieModalHojaRuta').innerHTML =
             '<div class="hoja-ruta__pie">' +
                 '<div class="hoja-ruta__pie-izq">' +
-                    '<button type="button" class="boton-secundario" id="botonEliminarHojaRuta" style="color:var(--danger); border-color:var(--danger);">' + ICONO_PAPELERA_ + 'Eliminar hoja de ruta</button>' +
+                    '<button type="button" class="boton-secundario" id="botonEliminarHojaRuta" title="Eliminar hoja de ruta" style="color:var(--danger); border-color:var(--danger);">' + ICONO_PAPELERA_ + '<span class="hoja-ruta__pie-texto">Eliminar hoja de ruta</span></button>' +
                 '</div>' +
                 '<div class="hoja-ruta__pie-der">' +
-                    '<button type="button" class="boton-secundario" id="botonDescargarHojaRuta">' + ICONO_PDF_ + 'Descargar PDF</button>' +
-                    '<button type="button" class="boton-secundario" id="botonImprimirHojaRuta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px; height:14px; vertical-align:-2px; margin-right:5px;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Imprimir</button>' +
-                    '<button type="button" class="boton-principal" id="botonGuardarHojaRuta">Guardar cambios</button>' +
+                    '<button type="button" class="boton-secundario" id="botonDescargarHojaRuta" title="Descargar PDF">' + ICONO_PDF_ + '<span class="hoja-ruta__pie-texto">Descargar PDF</span></button>' +
+                    '<button type="button" class="boton-secundario" id="botonImprimirHojaRuta" title="Imprimir">' + ICONO_IMPRIMIR_ + '<span class="hoja-ruta__pie-texto">Imprimir</span></button>' +
+                    '<button type="button" class="boton-principal" id="botonGuardarHojaRuta" title="Guardar cambios">' + ICONO_GUARDAR_ + '<span class="hoja-ruta__pie-texto">Guardar cambios</span></button>' +
                 '</div>' +
             '</div>';
 
