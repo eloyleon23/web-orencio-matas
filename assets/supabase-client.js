@@ -42,6 +42,23 @@ window.obtenerClienteSupabase_ = function (simulacion) {
     return window[clave];
 };
 
+// Quién ha abierto la simulación en curso en ESTA pestaña (id +
+// nombre del comercial/oficina/administrador) — lo deja en
+// sessionStorage simular.html nada más entrar (ver ese archivo).
+// Devuelve null fuera de una simulación o si no se pudo leer. Usado
+// al crear/enviar un pedido en nombre del cliente durante la
+// simulación, para dejar constancia de quién lo hizo (a petición de
+// Eloy, 3/12/2026) — ver window.enviarPropuesta_ en propuesta-cliente.js.
+window.obtenerStaffSimulacion_ = function () {
+    if (!window.enSimulacionAreaClientes_) return null;
+    try {
+        const bruto = sessionStorage.getItem('om_simulacion_staff_');
+        return bruto ? JSON.parse(bruto) : null;
+    } catch (e) {
+        return null;
+    }
+};
+
 // Empresa (clientes.id) a la que pertenece el usuario autenticado —
 // Fase 15 (varios usuarios de acceso por cliente). El contacto
 // original de cada empresa sigue teniendo el mismo uuid que su propio

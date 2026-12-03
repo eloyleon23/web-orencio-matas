@@ -1132,19 +1132,17 @@ window.abrirDetalleProducto_ = function (p, descuentoPct) {
             (descuentoPct > 0 ? '<div style="font-size:0.78rem; color:var(--muted); text-decoration:line-through; margin-top:4px;">' + p.precio_mayor_con + ' € antes del descuento</div>' : '');
     }
 
-    // Fase 4: botón "añadir al pedido" — nunca en simulación. Un botón
-    // fijo (no uno nuevo por apertura: solo hay un detalle abierto a
-    // la vez) al que se le actualiza la referencia y el estado
-    // verde/gris en cada apertura.
+    // Fase 4: botón "añadir al pedido" — también en simulación desde
+    // el 3/12/2026 (a petición de Eloy: comercial/oficina/administrador
+    // pueden crear un pedido en nombre del cliente mientras lo
+    // simulan). Un botón fijo (no uno nuevo por apertura: solo hay un
+    // detalle abierto a la vez) al que se le actualiza la referencia y
+    // el estado verde/gris en cada apertura.
     const botonCarritoDetalle = document.getElementById('modalDetalleBotonCarrito');
-    if (window.enSimulacionAreaClientes_) {
-        botonCarritoDetalle.style.display = 'none';
-    } else {
-        botonCarritoDetalle.style.display = 'inline-flex';
-        botonCarritoDetalle.dataset.ref = p.ref;
-        botonCarritoDetalle.classList.toggle('boton-carrito-anadir--en-pedido', !!window.lineasEnPedido_[p.ref]);
-        botonCarritoDetalle.onclick = function () { window.abrirModalAnadirPedido_(p, precioFinalParaPedido); };
-    }
+    botonCarritoDetalle.style.display = 'inline-flex';
+    botonCarritoDetalle.dataset.ref = p.ref;
+    botonCarritoDetalle.classList.toggle('boton-carrito-anadir--en-pedido', !!window.lineasEnPedido_[p.ref]);
+    botonCarritoDetalle.onclick = function () { window.abrirModalAnadirPedido_(p, precioFinalParaPedido); };
 
     document.getElementById('modalDetalleOverlay').classList.add('activo');
 };
@@ -1201,7 +1199,6 @@ window.copiarReferencia_ = function (ref, boton) {
 window.lineasEnPedido_ = {};
 
 window.abrirModalAnadirPedido_ = function (p, precioFinalParaPedido) {
-    if (window.enSimulacionAreaClientes_) return;
     const overlay = document.getElementById('modalAnadirPedidoOverlay');
     const avisoError = document.getElementById('modalAnadirPedidoError');
     avisoError.classList.remove('activo');
@@ -1386,15 +1383,14 @@ window.refrescarLineasEnPedido_ = async function () {
 function formatearEurosPedido_(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
 
 window.abrirModalPedido_ = async function () {
-    // En simulación solo se puede CONSULTAR el pedido en curso, nunca
-    // crear uno — si todavía no existe ningún borrador, no hay nada
-    // que mostrar (nunca se crea uno de la nada "para el cliente").
-    if (window.enSimulacionAreaClientes_ && !window.propuestaBorradorId_) return;
     // Antes se llamaba a "obtenerOCrearBorradorPropuesta_()" dos veces
     // seguidas (una para crear el borrador si no existía, y otra —
     // siempre, aunque la de arriba ya lo hubiera hecho — solo para
     // leer "notas") — una consulta a Supabase de más en cada apertura
-    // del carrito. Con una sola basta.
+    // del carrito. Con una sola basta. Desde el 3/12/2026 también en
+    // simulación: comercial/oficina/administrador pueden crear un
+    // pedido en nombre del cliente mientras lo simulan (antes esto
+    // era de solo consulta).
     const { data: borradorActual, error } = await window.obtenerOCrearBorradorPropuesta_();
     if (!window.propuestaBorradorId_) {
         if (error || !borradorActual) return;
@@ -1403,16 +1399,6 @@ window.abrirModalPedido_ = async function () {
     document.getElementById('modalPedidoNotasGenerales').value = (borradorActual && borradorActual.notas) || '';
     document.getElementById('modalPedidoOverlay').classList.add('activo');
     await window.repintarModalPedido_();
-
-    // En simulación, "Mi pedido" es solo para consultar — nunca para
-    // tocar nada (ver el porqué más arriba, en crearBotonCarritoAnadir_).
-    if (window.enSimulacionAreaClientes_) {
-        document.getElementById('modalPedidoNotasGenerales').disabled = true;
-        document.getElementById('modalPedidoVaciar').style.display = 'none';
-        document.getElementById('modalPedidoEnviar').style.display = 'none';
-        document.querySelectorAll('#modalPedidoLista .linea-pedido__cantidad, #modalPedidoLista .linea-pedido__notas').forEach(function (el) { el.disabled = true; });
-        document.querySelectorAll('#modalPedidoLista .linea-pedido__quitar').forEach(function (el) { el.style.display = 'none'; });
-    }
 };
 
 window.repintarModalPedido_ = async function () {
@@ -1649,7 +1635,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     if (enSimulacion) {
         const banda = document.createElement('div');
         banda.className = 'banda-simulacion';
-        banda.textContent = 'MODO SIMULACIÓN — solo visualización, no se puede actuar en nombre del cliente';
+        banda.textContent = 'MODO SIMULACIÓN — puedes crear pedidos en nombre del cliente; el resto de acciones (chat, avisos, reutilizar pedido…) sigue bloqueado';
         document.body.prepend(banda);
         document.body.style.paddingTop = '34px';
         // La banda es position:fixed y el padding-top de arriba la
@@ -1774,29 +1760,22 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // otro sin motivo. Se lanza aquí como una promesa propia y se
     // espera junto a datosCliente con Promise.all, no antes.
     const promesaBorrador_ = (async function () {
-        if (enSimulacion) {
-            const { data: borradorExistente } = await cliente
-                .from('propuestas_pedido')
-                .select('id')
-                .eq('cliente_id', miClienteId)
-                .eq('estado', 'borrador')
-                .limit(1)
-                .maybeSingle();
-            if (borradorExistente) {
-                window.propuestaBorradorId_ = borradorExistente.id;
-                await window.refrescarLineasEnPedido_();
-            }
-        } else {
-            const { data: borrador } = await window.obtenerOCrearBorradorPropuesta_();
-            if (borrador) {
-                window.propuestaBorradorId_ = borrador.id;
-                await window.refrescarLineasEnPedido_();
-            }
-            // Fase 9: chat con el comercial — tampoco en simulación
-            // ("solo visualización, no se puede actuar en nombre del
-            // cliente"). Ninguna de las dos se espera (igual que
-            // antes): arrancan su propia carga en segundo plano, sin
-            // bloquear el resto de la página.
+        // Desde el 3/12/2026 (a petición de Eloy), el borrador se crea
+        // igual en simulación que fuera de ella — comercial/oficina/
+        // administrador pueden ahora crear un pedido en nombre del
+        // cliente mientras lo simulan (antes la simulación era solo de
+        // consulta, y aquí solo se leía un borrador si ya existía).
+        const { data: borrador } = await window.obtenerOCrearBorradorPropuesta_();
+        if (borrador) {
+            window.propuestaBorradorId_ = borrador.id;
+            await window.refrescarLineasEnPedido_();
+        }
+        if (!enSimulacion) {
+            // Fase 9: chat con el comercial — nunca en simulación
+            // ("no se puede actuar en nombre del cliente" sigue
+            // aplicando a esto). Ninguna de las dos se espera (igual
+            // que antes): arrancan su propia carga en segundo plano,
+            // sin bloquear el resto de la página.
             window.montarBotonChatCliente_(cliente, sesion.user.id, sesion.access_token);
             // Fase 11: campana de notificaciones (cambios de estado de
             // sus pedidos + mensajes de chat) — mismo motivo, nunca en
@@ -2133,10 +2112,11 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // en la esquina de la imagen, en verde si el producto ya está en
     // el pedido. Abre la modal compartida (window.abrirModalAnadirPedido_,
     // definida fuera de este IIFE junto a abrirDetalleProducto_) para
-    // elegir formato/cantidad/nota. Devuelve null en modo simulación
-    // (no se puede actuar en nombre del cliente).
+    // elegir formato/cantidad/nota. También disponible en simulación
+    // desde el 3/12/2026 (a petición de Eloy): comercial/oficina/
+    // administrador pueden crear un pedido en nombre del cliente
+    // mientras lo simulan.
     function crearBotonCarritoAnadir_(p, precioFinalParaPedido) {
-        if (window.enSimulacionAreaClientes_) return null;
         const boton = document.createElement('button');
         boton.type = 'button';
         boton.className = 'boton-carrito-anadir';
@@ -2278,11 +2258,11 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
             tarjeta.querySelector('.producto-tarjeta__img-envoltorio').appendChild(check);
         } else {
             tarjeta.addEventListener('click', function () { window.abrirDetalleProducto_ && window.abrirDetalleProducto_(p, descuentoPct); });
-            // Nunca en modo simulación (banda arriba: "no se puede
-            // actuar en nombre del cliente") — el comercial/admin
-            // viendo la simulación comparte el mismo auth.uid() que el
-            // cliente real, así que tocar el pedido aquí tocaría de
-            // verdad SU pedido.
+            // También en modo simulación desde el 3/12/2026: el
+            // comercial/admin viendo la simulación comparte el mismo
+            // auth.uid() que el cliente real, así que tocar el pedido
+            // aquí SÍ toca de verdad su pedido — es justo lo que se
+            // quiere ahora (crear/completar un pedido en su nombre).
             const botonCarrito = crearBotonCarritoAnadir_(p, precioFinalParaPedido);
             if (botonCarrito) tarjeta.querySelector('.producto-tarjeta__img-envoltorio').appendChild(botonCarrito);
         }

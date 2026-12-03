@@ -12,7 +12,7 @@
 </head>
 <body>
 <div class="banda-simulacion">
-    MODO SIMULACIÓN — solo visualización, no se puede actuar en nombre del cliente
+    MODO SIMULACIÓN — puedes crear pedidos en nombre del cliente; el resto de acciones (chat, avisos, reutilizar pedido…) sigue bloqueado
 </div>
 <nav class="navbar-om">
     <div class="navbar-om__marca">
@@ -55,6 +55,23 @@
         ayuda.textContent = 'Pide que te generen uno nuevo desde el listado de clientes.';
         return;
     }
+
+    // Quién ha abierto esta simulación (id + nombre, llegados en la
+    // URL desde gestion/clientes.html) — a petición de Eloy
+    // (3/12/2026): ahora se puede crear un pedido en nombre del
+    // cliente mientras se simula, y hace falta saber quién lo hizo.
+    // Se guarda en "sessionStorage" (no "localStorage"): vive solo en
+    // ESTA pestaña, así que dos simulaciones abiertas a la vez en dos
+    // pestañas distintas (de la misma persona o de otra) nunca se
+    // pisan entre sí. catalogo.html/propuesta.html lo leen de aquí al
+    // enviar un pedido — ver propuesta-cliente.js.
+    try {
+        const staffId = parametros.get('staff_id');
+        const staffNombre = parametros.get('staff_nombre');
+        if (staffId) {
+            sessionStorage.setItem('om_simulacion_staff_', JSON.stringify({ id: staffId, nombre: staffNombre || '' }));
+        }
+    } catch (e) { /* almacenamiento no disponible — simplemente no se podrá rellenar "creado por" */ }
 
     // Sesión de simulación ya establecida (almacenamiento propio) —
     // de aquí en adelante, lo que ve el cliente de verdad: su

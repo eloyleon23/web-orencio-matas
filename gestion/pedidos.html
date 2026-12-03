@@ -1307,7 +1307,7 @@
             cliente
                 .from('propuestas_pedido')
                 .select(
-                    'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, ' +
+                    'id, cliente_id, estado, notas, comentario_interno, creado_en, enviado_en, entregado_en, actualizado_en, editado_por_nombre, transportista, numero_seguimiento, albaran, factura, bultos, fecha_estimada_entrega, creado_por_staff_nombre, ' +
                     'clientes(empresa, crm_id, comercial_id, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)), ' +
                     'editor:profiles!propuestas_pedido_actualizado_por_fkey(nombre, apellidos), ' +
                     'propuesta_pedido_lineas(id, ref, nombre, cantidad, precio_unitario, modo_compra, cantidad_envases, envase_cantidad, envase_unidad, envase_tipo, notas, cantidad_confirmada, motivo_rectificacion)'
@@ -1341,6 +1341,7 @@
                 albaran: p.albaran || '', factura: p.factura || '', bultos: p.bultos || null,
                 fecha_estimada_entrega: p.fecha_estimada_entrega || '',
                 comentarioInterno: p.comentario_interno || '',
+                creadoPorStaffNombre: p.creado_por_staff_nombre || '',
                 lineas: lineas, totalImporte: totalImporte, numLineas: lineas.length,
                 fechaInicio: fechaInicio,
                 clienteNombre: [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
@@ -2402,6 +2403,13 @@
                 '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
             '</div>' +
             '<div id="contenedorDiagramaEstados">Cargando diagrama de estados…</div>' +
+            // Creado por alguien de gestión EN NOMBRE del cliente
+            // (simulación, 3/12/2026) — nunca visible para el cliente,
+            // solo aquí. Mismo estilo que "notas-generales" para que
+            // destaque igual de claro.
+            (p.creadoPorStaffNombre
+                ? '<div class="modal-pedido-gestion__notas-generales" style="background:var(--blue-soft); color:var(--blue);"><strong>Pedido creado por el equipo:</strong> ' + escapar_(p.creadoPorStaffNombre) + ' (en nombre del cliente, durante una simulación).</div>'
+                : '') +
             (p.notas ? '<div class="modal-pedido-gestion__notas-generales"><strong>Instrucciones generales:</strong> ' + escapar_(p.notas) + '</div>' : '') +
             lineasHtml +
             anadirProductoHtml +

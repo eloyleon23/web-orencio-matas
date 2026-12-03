@@ -170,6 +170,19 @@
         ['comercial', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
+    // Enlace de simulación con quién la abre incluido (id + nombre del
+    // comercial/oficina/administrador actual) — a petición de Eloy
+    // (3/12/2026): ahora se puede crear un pedido en nombre del
+    // cliente mientras se simula, y hay que poder dejar constancia de
+    // quién lo hizo. simular.html recoge estos dos parámetros y los
+    // guarda en el propio navegador (sessionStorage) antes de entrar
+    // en la simulación — ver ese archivo.
+    function urlSimulacion_(tokenHash) {
+        const nombreStaff = [resultado.perfil.nombre, resultado.perfil.apellidos].filter(Boolean).join(' ');
+        return '../simular.html?token=' + encodeURIComponent(tokenHash) +
+            '&staff_id=' + encodeURIComponent(resultado.sesion.user.id) +
+            '&staff_nombre=' + encodeURIComponent(nombreStaff);
+    }
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
     window.iniciarAyudaGestion_(resultado.perfil.rol);
     if (resultado.perfil.rol === 'administrador') {
@@ -970,7 +983,7 @@
                             document.getElementById('modalUsuariosClienteAvisoError').classList.add('activo');
                             return;
                         }
-                        window.open('../simular.html?token=' + encodeURIComponent(json.token_hash), '_blank');
+                        window.open(urlSimulacion_(json.token_hash), '_blank');
                     } catch (e) {
                         boton.disabled = false;
                         boton.textContent = 'Simular';
@@ -1253,7 +1266,7 @@
                 return;
             }
 
-            window.open('../simular.html?token=' + encodeURIComponent(json.token_hash), '_blank');
+            window.open(urlSimulacion_(json.token_hash), '_blank');
             boton.disabled = false;
             boton.textContent = 'Simular';
         } catch (e) {
