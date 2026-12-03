@@ -2245,6 +2245,51 @@
     }
 
     function pintarModal_(p) {
+        // Antes de reconstruir el HTML (lo que pasa cada vez que se
+        // sustituye/quita/añade un producto, no solo al pulsar
+        // "Guardar"), se vuelcan a "p.lineas" los valores que el
+        // usuario haya escrito en "Cantidad a servir"/"Motivo" pero
+        // que TODAVÍA no ha guardado — si no, como ese guardado es
+        // manual (un único botón "Guardar" más abajo, no hay
+        // autoguardado al cambiar el campo), repintar por cualquier
+        // otro motivo regeneraba esos inputs desde el último valor
+        // guardado en BBDD y el cambio sin guardar desaparecía sin
+        // avisar. Bug real reportado por Eloy (3/12/2026): editar la
+        // cantidad y, sin guardar, añadir otro producto, perdía la
+        // cantidad editada. Solo puede haber inputs sin guardar si ya
+        // había un modal pintado antes (basta con que "contenido"
+        // tenga filas con ese data-linea-id).
+        if (contenido) {
+            contenido.querySelectorAll('.linea-gestion[data-linea-id]').forEach(function (filaExistente) {
+                const linea = p.lineas.find(function (x) { return String(x.id) === filaExistente.dataset.lineaId; });
+                if (!linea) return;
+                const inputCantidadPrevio = filaExistente.querySelector('.input-cantidad-confirmada');
+                if (inputCantidadPrevio && inputCantidadPrevio.value !== '') {
+                    const valorPrevio = Number(inputCantidadPrevio.value);
+                    if (!Number.isNaN(valorPrevio)) linea.cantidad_confirmada = valorPrevio;
+                }
+                const inputMotivoPrevio = filaExistente.querySelector('.input-motivo-rectificacion');
+                if (inputMotivoPrevio) linea.motivo_rectificacion = inputMotivoPrevio.value || null;
+            });
+            // Mismo problema y mismo arreglo con el bloque de
+            // transportista/albarán/factura/bultos/fecha estimada —
+            // también se guarda a mano con el mismo botón "Guardar".
+            const inputTransportistaPrevio = contenido.querySelector('#inputTransportista');
+            if (inputTransportistaPrevio) p.transportista = (inputTransportistaPrevio.value || '').trim() || 'Reparto propio';
+            const inputSeguimientoPrevio = contenido.querySelector('#inputSeguimiento');
+            if (inputSeguimientoPrevio) p.numero_seguimiento = (inputSeguimientoPrevio.value || '').trim();
+            const inputAlbaranPrevio = contenido.querySelector('#inputAlbaran');
+            if (inputAlbaranPrevio) p.albaran = (inputAlbaranPrevio.value || '').trim();
+            const inputFacturaPrevio = contenido.querySelector('#inputFactura');
+            if (inputFacturaPrevio) p.factura = (inputFacturaPrevio.value || '').trim();
+            const inputBultosPrevio = contenido.querySelector('#inputBultos');
+            if (inputBultosPrevio) {
+                const valorBultosPrevio = (inputBultosPrevio.value || '').trim();
+                p.bultos = valorBultosPrevio ? parseInt(valorBultosPrevio, 10) : null;
+            }
+            const inputFechaEstimadaPrevio = contenido.querySelector('#inputFechaEstimadaEntrega');
+            if (inputFechaEstimadaPrevio) p.fecha_estimada_entrega = inputFechaEstimadaPrevio.value || '';
+        }
         const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && ESTADOS_EDITABLES_LINEAS_.includes(p.estado);
         const siguienteEstado = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
         // Administrador: además de avanzar, puede devolver el pedido a
