@@ -874,6 +874,22 @@
     // el SQL, fase 23).
     let hojasRuta_ = [];
     let lineasPorHoja_ = {};
+    // pedido_id → hoja_ruta_id de la hoja ACTIVA (si alguna) en la que
+    // ya está metido ese pedido — a petición de Eloy (3/12/2026): un
+    // pedido solo puede estar en una hoja de ruta a la vez. Se
+    // reconstruye cada vez que cambian "hojasRuta_" o "lineasPorHoja_"
+    // (carga inicial, añadir/quitar línea, eliminar hoja) para no
+    // tener que volver a consultar la base de datos en cada sitio que
+    // lo necesita (el selector de pedidos de esta modal).
+    let pedidoAHojaActiva_ = {};
+    function recalcularPedidosAsociados_() {
+        pedidoAHojaActiva_ = {};
+        hojasRuta_.forEach(function (h) {
+            (lineasPorHoja_[h.id] || []).forEach(function (l) {
+                if (l.pedido_id) pedidoAHojaActiva_[l.pedido_id] = h.id;
+            });
+        });
+    }
 
     async function cargarHojasRuta_() {
         // "activo" (fase 24) — "eliminar" una hoja de ruta es siempre
@@ -896,6 +912,12 @@
             if (!lineasPorHoja_[l.hoja_ruta_id]) lineasPorHoja_[l.hoja_ruta_id] = [];
             lineasPorHoja_[l.hoja_ruta_id].push(l);
         });
+        // Nótese que "lineas" trae también las de hojas YA inactivas
+        // (la consulta no filtra por hoja_ruta_id) — no importa aquí:
+        // "recalcularPedidosAsociados_" solo recorre "hojasRuta_" (las
+        // activas), así que esas líneas sueltas quedan ignoradas y su
+        // pedido queda libre, como corresponde.
+        recalcularPedidosAsociados_();
     }
 
     async function descargarHojaRutaPdf_(h) {
@@ -919,6 +941,7 @@
         if (error) return { ok: false, error: error.message };
         hojasRuta_ = hojasRuta_.filter(function (x) { return x.id !== h.id; });
         delete lineasPorHoja_[h.id];
+        recalcularPedidosAsociados_();
         return { ok: true };
     }
 
@@ -1195,7 +1218,17 @@
             }).join('')
             : '';
 
-        const pedidosDisponibles = pedidos_.filter(function (p) { return !lineas.some(function (l) { return l.pedido_id === p.id; }); });
+        // Nunca ofrecer un pedido que ya esté metido en OTRA hoja de
+        // ruta activa — a petición de Eloy (3/12/2026): cada pedido
+        // solo puede estar en una hoja de ruta a la vez. El de la
+        // propia hoja en edición ya queda fuera por el primer filtro
+        // (ya está entre "lineas"), así que lo que quede en
+        // "pedidoAHojaActiva_" en este punto es siempre de otra hoja.
+        // Tampoco un pedido rechazado — nunca va a repartirse (a
+        // petición de Eloy, 3/12/2026).
+        const pedidosDisponibles = pedidos_.filter(function (p) {
+            return !lineas.some(function (l) { return l.pedido_id === p.id; }) && !pedidoAHojaActiva_[p.id] && p.estado !== 'rechazada';
+        });
 
         document.getElementById('cabeceraModalHojaRuta').innerHTML =
             '<div class="hoja-ruta__cabecera-campos">' +
@@ -1356,6 +1389,9 @@
                 const { error } = await cliente.from('hoja_ruta_lineas').delete().eq('id', fila.dataset.lineaId);
                 if (error) { mostrarError_('No se ha podido quitar la línea: ' + error.message); return; }
                 lineasPorHoja_[h.id] = lineas.filter(function (l) { return l.id !== fila.dataset.lineaId; });
+                // Libera el pedido (si la línea venía de uno) para que
+                // vuelva a estar disponible en cualquier hoja de ruta.
+                recalcularPedidosAsociados_();
                 pintarModalHojaRuta_();
             });
         });
@@ -1410,6 +1446,7 @@
         if (error) { mostrarError_('No se ha podido añadir la línea: ' + error.message); return; }
         if (!lineasPorHoja_[hojaId]) lineasPorHoja_[hojaId] = [];
         lineasPorHoja_[hojaId].push(filaCreada);
+        recalcularPedidosAsociados_();
         pintarModalHojaRuta_();
     }
     await cargarHojasRuta_();
