@@ -1368,10 +1368,13 @@
         avisoError.classList.add('activo');
         return;
     }
-    if (!cargaInicial_.datos.length) {
-        ayuda.textContent = 'Todavía no hay ningún pedido recibido.';
-        return;
-    }
+    // Ya NO se corta aquí con un "return" cuando no hay pedidos
+    // todavía (mismo bug que en clientes.html, visto en producción el
+    // 3/12/2026): ese "return" salía de esta función antes de llegar
+    // a "bloqueTabla.style.display = 'block'" y de enganchar el resto
+    // de listeners de la cabecera (Recargar, filtros…), que se
+    // quedaban sin pintar y sin funcionar. "repintar_" de abajo ya
+    // distingue este caso para mostrar el mismo aviso de antes.
     const pedidos_ = cargaInicial_.datos;
 
     // Filtro por comercial — solo tiene sentido para quien ve pedidos
@@ -1589,7 +1592,9 @@
 
         cuerpo.innerHTML = '';
         pagina.forEach(function (p) { cuerpo.appendChild(pintarFila_(p)); });
-        ayuda.textContent = total + ' pedido(s)' + (total !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
+        ayuda.textContent = pedidos_.length === 0
+            ? 'Todavía no hay ningún pedido recibido.'
+            : total + ' pedido(s)' + (total !== pedidos_.length ? ' (de ' + pedidos_.length + ' en total)' : '') + '.';
 
         if (total === 0) {
             paginacionResumen.textContent = 'Sin resultados.';
