@@ -1529,7 +1529,13 @@
                         : '') +
                     '<button type="button" class="boton-fila boton-ver-diagrama-estados" data-id="' + p.id + '">' + ICONOS_ACCION_.diagrama + 'Ver diagrama de estados</button>' +
                     '<button type="button" class="boton-fila boton-descargar-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>' +
-                    '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>' +
+                    // "Imprimir etiquetas" y "Añadir a hoja de ruta"
+                    // no tienen sentido sobre un pedido rechazado —
+                    // nunca va a repartirse — a petición de Eloy
+                    // (3/12/2026).
+                    (p.estado !== 'rechazada'
+                        ? '<button type="button" class="boton-fila boton-imprimir-etiquetas" data-id="' + p.id + '">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>'
+                        : '') +
                     // Si el pedido ya está en una hoja de ruta activa,
                     // el botón lleva directo a verla en vez de abrir
                     // la modal de añadir — a petición de Eloy
@@ -1538,7 +1544,9 @@
                     // tiene sentido aquí.
                     (p.hojaRutaId
                         ? '<a class="boton-fila" href="calendario.html?hoja=' + p.hojaRutaId + '">' + ICONOS_ACCION_.ruta + 'Ver hoja de ruta</a>'
-                        : '<button type="button" class="boton-fila boton-anadir-hoja-ruta" data-id="' + p.id + '">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>') +
+                        : (p.estado !== 'rechazada'
+                            ? '<button type="button" class="boton-fila boton-anadir-hoja-ruta" data-id="' + p.id + '">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>'
+                            : '')) +
                     (window.navigator && typeof window.navigator.share === 'function'
                         ? '<button type="button" class="boton-fila boton-compartir-pdf" data-id="' + p.id + '">' + ICONOS_ACCION_.compartir + 'Compartir</button>'
                         : '') +
@@ -2309,13 +2317,20 @@
         }
         accionesHtml += '<button type="button" class="boton-secundario" id="botonChatPedido">' + ICONOS_ACCION_.chat + 'Chat con el cliente</button>';
         accionesHtml += '<button type="button" class="boton-secundario" id="botonDescargarPdf">' + ICONOS_ACCION_.descargar + 'Descargar PDF</button>';
-        accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
+        // "Imprimir etiquetas" y "Añadir a hoja de ruta" no tienen
+        // sentido sobre un pedido rechazado — nunca va a repartirse —
+        // a petición de Eloy (3/12/2026).
+        if (p.estado !== 'rechazada') {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonImprimirEtiquetas">' + ICONOS_ACCION_.imprimir + 'Imprimir etiquetas</button>';
+        }
         // Si ya está en una hoja de ruta activa, lleva directo a ella
         // en vez de ofrecer "añadir" — un pedido solo puede estar en
         // una a la vez (a petición de Eloy, 3/12/2026).
-        accionesHtml += p.hojaRutaId
-            ? '<a class="boton-secundario" href="calendario.html?hoja=' + p.hojaRutaId + '">' + ICONOS_ACCION_.ruta + 'Ver hoja de ruta</a>'
-            : '<button type="button" class="boton-secundario" id="botonAnadirHojaRuta">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>';
+        if (p.hojaRutaId) {
+            accionesHtml += '<a class="boton-secundario" href="calendario.html?hoja=' + p.hojaRutaId + '">' + ICONOS_ACCION_.ruta + 'Ver hoja de ruta</a>';
+        } else if (p.estado !== 'rechazada') {
+            accionesHtml += '<button type="button" class="boton-secundario" id="botonAnadirHojaRuta">' + ICONOS_ACCION_.ruta + 'Añadir a hoja de ruta</button>';
+        }
         if (window.navigator && typeof window.navigator.share === 'function') {
             accionesHtml += '<button type="button" class="boton-secundario" id="botonCompartirPdf">' + ICONOS_ACCION_.compartir + 'Compartir</button>';
         }
@@ -2601,9 +2616,12 @@
             boton.disabled = false;
         });
 
-        document.getElementById('botonImprimirEtiquetas').addEventListener('click', function () {
-            abrirModalEtiquetas_(p);
-        });
+        const botonImprimirEtiquetasDetalle = document.getElementById('botonImprimirEtiquetas');
+        if (botonImprimirEtiquetasDetalle) {
+            botonImprimirEtiquetasDetalle.addEventListener('click', function () {
+                abrirModalEtiquetas_(p);
+            });
+        }
 
         const botonAnadirHojaRutaDetalle = document.getElementById('botonAnadirHojaRuta');
         if (botonAnadirHojaRutaDetalle) {

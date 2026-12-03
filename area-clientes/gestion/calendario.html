@@ -1224,8 +1224,10 @@
         // propia hoja en edición ya queda fuera por el primer filtro
         // (ya está entre "lineas"), así que lo que quede en
         // "pedidoAHojaActiva_" en este punto es siempre de otra hoja.
+        // Tampoco un pedido rechazado — nunca va a repartirse (a
+        // petición de Eloy, 3/12/2026).
         const pedidosDisponibles = pedidos_.filter(function (p) {
-            return !lineas.some(function (l) { return l.pedido_id === p.id; }) && !pedidoAHojaActiva_[p.id];
+            return !lineas.some(function (l) { return l.pedido_id === p.id; }) && !pedidoAHojaActiva_[p.id] && p.estado !== 'rechazada';
         });
 
         document.getElementById('cabeceraModalHojaRuta').innerHTML =
