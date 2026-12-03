@@ -50,6 +50,43 @@ window.generarHojaRutaPdf_ = async function (hoja) {
         doc.addImage(dataUrl, 'PNG', margen, y, anchoLogo, alturaLogo);
     } catch (e) { /* sin logo, no pasa nada */ }
 
+    // Recuadro "Salida" / "Llegada" (hora + km), a rellenar a mano
+    // durante el reparto — mismo campo que ya trae la hoja en papel
+    // (ahí solo para "Llegada"; aquí se añade también "Salida"). En
+    // la esquina superior derecha, en paralelo al logo/título/día de
+    // la izquierda — a petición de Eloy (3/12/2026) — no debajo de
+    // Conductor/Vehículo como en el primer intento.
+    const ANCHO_CAJA_SALIDA_LLEGADA_ = 210;
+    function pintarCajaSalidaLlegada_(x, yInicio) {
+        const anchoMitad = ANCHO_CAJA_SALIDA_LLEGADA_ / 2;
+        const alturaCabeceraCaja = 16;
+        const alturaFilaCaja = 20;
+        const alturaCaja = alturaCabeceraCaja + alturaFilaCaja * 2;
+
+        doc.setDrawColor(120, 120, 120);
+        doc.rect(x, yInicio, ANCHO_CAJA_SALIDA_LLEGADA_, alturaCaja);
+        doc.line(x + anchoMitad, yInicio, x + anchoMitad, yInicio + alturaCaja);
+        doc.line(x, yInicio + alturaCabeceraCaja, x + ANCHO_CAJA_SALIDA_LLEGADA_, yInicio + alturaCabeceraCaja);
+        doc.line(x, yInicio + alturaCabeceraCaja + alturaFilaCaja, x + ANCHO_CAJA_SALIDA_LLEGADA_, yInicio + alturaCabeceraCaja + alturaFilaCaja);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('SALIDA', x + 6, yInicio + 11);
+        doc.text('LLEGADA', x + anchoMitad + 6, yInicio + 11);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        const yHora = yInicio + alturaCabeceraCaja + 14;
+        const yKm = yInicio + alturaCabeceraCaja + alturaFilaCaja + 14;
+        doc.text('Hora:', x + 6, yHora);
+        doc.text('Hora:', x + anchoMitad + 6, yHora);
+        doc.text('Km.:', x + 6, yKm);
+        doc.text('Km.:', x + anchoMitad + 6, yKm);
+
+        return alturaCaja;
+    }
+    const alturaCajaSalidaLlegada_ = pintarCajaSalidaLlegada_(margen + anchoUtil - ANCHO_CAJA_SALIDA_LLEGADA_, y);
+
     const inicioTextoCabecera = margen + (anchoLogo ? anchoLogo + 14 : 0);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
@@ -57,7 +94,7 @@ window.generarHojaRutaPdf_ = async function (hoja) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
     doc.text('Día: ' + formatearFecha_(hoja.fecha), inicioTextoCabecera, y + 28);
-    y += Math.max(alturaLogo, 34) + 10;
+    y += Math.max(alturaLogo, 34, alturaCajaSalidaLlegada_) + 10;
 
     doc.setFontSize(10);
     const filasCabecera = [
@@ -72,41 +109,6 @@ window.generarHojaRutaPdf_ = async function (hoja) {
         y += 15;
     });
     y += 6;
-
-    // Recuadro "Salida" / "Llegada" (hora + km), a rellenar a mano
-    // durante el reparto — mismo campo que ya trae la hoja en papel
-    // (ahí solo para "Llegada"; aquí se añade también "Salida", a
-    // petición de Eloy, 3/12/2026).
-    (function pintarCajaSalidaLlegada_() {
-        const anchoMitad = anchoUtil / 2;
-        const alturaCabeceraCaja = 16;
-        const alturaFilaCaja = 20;
-        const alturaCaja = alturaCabeceraCaja + alturaFilaCaja * 2;
-        saltoDePaginaSiHaceFalta_(alturaCaja + 12);
-        const yInicio = y;
-
-        doc.setDrawColor(120, 120, 120);
-        doc.rect(margen, yInicio, anchoUtil, alturaCaja);
-        doc.line(margen + anchoMitad, yInicio, margen + anchoMitad, yInicio + alturaCaja);
-        doc.line(margen, yInicio + alturaCabeceraCaja, margen + anchoUtil, yInicio + alturaCabeceraCaja);
-        doc.line(margen, yInicio + alturaCabeceraCaja + alturaFilaCaja, margen + anchoUtil, yInicio + alturaCabeceraCaja + alturaFilaCaja);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10);
-        doc.text('SALIDA', margen + 6, yInicio + 11);
-        doc.text('LLEGADA', margen + anchoMitad + 6, yInicio + 11);
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9.5);
-        const yHora = yInicio + alturaCabeceraCaja + 14;
-        const yKm = yInicio + alturaCabeceraCaja + alturaFilaCaja + 14;
-        doc.text('Hora:', margen + 6, yHora);
-        doc.text('Hora:', margen + anchoMitad + 6, yHora);
-        doc.text('Km.:', margen + 6, yKm);
-        doc.text('Km.:', margen + anchoMitad + 6, yKm);
-
-        y = yInicio + alturaCaja + 12;
-    })();
 
     doc.setDrawColor(190, 190, 190);
     doc.line(margen, y, margen + anchoUtil, y);

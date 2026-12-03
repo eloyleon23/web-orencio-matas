@@ -92,9 +92,21 @@
     }
     .calendario-grid__diasemana { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-align: center; padding-bottom: 4px; }
     .calendario-dia {
-        min-height: 92px; border: 1px solid var(--border); border-radius: 8px; padding: 6px;
+        min-height: 92px; min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 6px;
         display: flex; flex-direction: column; gap: 3px; cursor: pointer; background: var(--white);
         transition: background 0.15s ease, border-color 0.15s ease;
+        /* "min-width: 0" es la pieza que faltaba (vuelve a desbordar
+           en móvil, 3/12/2026): por defecto, el mínimo de un elemento
+           de grid es "auto" — el ancho de su contenido más largo sin
+           partir, NUNCA menos, aunque el texto lleve ellipsis. Un
+           chip con un nombre de cliente largo ("Pruebas Cliente
+           DEMO") bastaba para obligar a ESA columna entera (y con
+           ella, toda la rejilla de 7 columnas) a ser más ancha que la
+           pantalla — el "overflow-x: hidden" del <body> entonces
+           recortaba esa anchura de más en vez de dejarla encogerse de
+           verdad. Con min-width:0 la columna sí puede encogerse por
+           debajo del contenido, y es el propio texto (ellipsis) el
+           que se trunca en su lugar. */
     }
     .calendario-dia:hover { border-color: var(--blue); }
     .calendario-dia--fuera-de-mes { opacity: 0.4; }
@@ -196,6 +208,16 @@
         .hoja-ruta__pie { flex-direction: column; align-items: stretch; }
         .hoja-ruta__pie-izq, .hoja-ruta__pie-der { flex-direction: column; width: 100%; }
         .hoja-ruta__pie button { width: 100%; justify-content: center; }
+
+        /* Los campos de la cabecera (día/nombre/repartidor/vehículo)
+           y los de "entrada suelta" se superponían en móvil: con
+           "repeat(auto-fit, minmax(…, 1fr))" caben justo dos columnas
+           en el ancho de la modal, y ese ajuste tan justo (sin margen
+           de sobra) es frágil — cualquier diferencia de medio píxel
+           entre navegadores, o el icono nativo del selector de fecha,
+           bastaba para que un campo invadiera el de al lado. Una sola
+           columna en móvil no deja ese margen tan justo. */
+        .hoja-ruta__cabecera-campos, .hoja-ruta__anadir-grid { grid-template-columns: 1fr; }
     }
 
     /* ── Hojas de ruta (2/12/2026) ───────────────────────────────── */
@@ -447,7 +469,7 @@
 <script src="../assets/notificaciones.js?v=20261130a"></script>
 <script src="../assets/tour.js?v=20261130a"></script>
 <script src="../assets/ayuda-gestion.js?v=20261202a"></script>
-<script src="../assets/hoja-ruta-pdf.js?v=20261203a"></script>
+<script src="../assets/hoja-ruta-pdf.js?v=20261203b"></script>
 <script src="../assets/calendario-mes-pdf.js?v=20261202a"></script>
 <script>
 (async function () {
