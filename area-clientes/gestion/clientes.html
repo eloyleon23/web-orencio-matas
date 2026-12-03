@@ -305,10 +305,16 @@
         avisoError.classList.add('activo');
         return;
     }
-    if (!cargaInicial_.datos.length) {
-        ayuda.textContent = 'Todavía no hay clientes. Puedes dar de alta el primero con el botón "+ Nuevo cliente".';
-        return;
-    }
+    // Ya NO se corta aquí con un "return" cuando no hay clientes
+    // todavía (bug visto en producción, 3/12/2026): ese "return"
+    // salía de esta función antes de llegar a "bloqueTabla.style.display
+    // = 'block'" y de enganchar los listeners de "+ Nuevo cliente"/
+    // "Importar" (más abajo en este mismo bloque) — así que con la
+    // tabla vacía esos dos botones se quedaban sin pintar Y sin
+    // funcionar. Ahora se sigue el flujo normal con un array vacío;
+    // "repintar_" de abajo ya distingue este caso (sin clientes en
+    // absoluto, no solo sin resultados de un filtro) para mostrar el
+    // mismo aviso de bienvenida de antes.
     const clientesPreparados_ = cargaInicial_.datos;
 
     let filtroTexto_ = '';
@@ -427,7 +433,9 @@
         pagina.forEach(function (c) { cuerpo.appendChild(pintarFilaCliente_(c)); });
 
         const haySinFiltrar = total !== clientesPreparados_.length;
-        ayuda.textContent = total + ' cliente(s)' + (haySinFiltrar ? ' (de ' + clientesPreparados_.length + ' en total)' : '') + '.';
+        ayuda.textContent = clientesPreparados_.length === 0
+            ? 'Todavía no hay clientes. Puedes dar de alta el primero con el botón "+ Nuevo cliente".'
+            : total + ' cliente(s)' + (haySinFiltrar ? ' (de ' + clientesPreparados_.length + ' en total)' : '') + '.';
 
         if (total === 0) {
             paginacionResumen.textContent = 'Sin resultados.';
