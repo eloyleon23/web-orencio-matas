@@ -51,6 +51,19 @@
     .insignia-estado-pedido--en_reparto { color: #0f766e; background: rgba(15, 118, 110, 0.14); }
     .insignia-estado-pedido--entregada { color: var(--ok); background: var(--ok-soft); }
 
+    /* Enlace a la hoja de ruta en la tabla de pedidos — a petición de
+       Eloy (3/12/2026): en vez de texto con la fecha, un par de
+       iconos (camión + calendario) en una píldora, con el nombre y la
+       fecha de la hoja en el "title" (tooltip nativo al pasar el
+       cursor). Mismo color teal que la insignia de "N rutas"/"Ruta"
+       del calendario, para que se reconozca como lo mismo. */
+    .insignia-hoja-ruta {
+        display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+        background: rgba(15, 118, 110, 0.14); color: #0f766e; text-decoration: none;
+    }
+    .insignia-hoja-ruta:hover { background: rgba(15, 118, 110, 0.24); }
+    .insignia-hoja-ruta svg { width: 15px; height: 15px; flex: none; }
+
     .modal-pedido-gestion-overlay {
         display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
         align-items: center; justify-content: center; z-index: 200; padding: 16px;
@@ -571,6 +584,7 @@
         cliente: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
         ver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
         ruta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>',
+        calendario: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
     };
 
     // Icono (contenido del <svg>, sin la etiqueta) y color por estado
@@ -1545,7 +1559,10 @@
             '<td>' + (p.factura ? escapar_(p.factura) : '—') + '</td>' +
             '<td>' + (p.bultos ? p.bultos : '—') + '</td>' +
             '<td>' + (p.hojaRutaId
-                ? '<a href="calendario.html?hoja=' + p.hojaRutaId + '">' + formatearFecha_(p.hojaRutaFecha) + (p.hojaRutaNombre ? ' — ' + escapar_(p.hojaRutaNombre) : '') + '</a>'
+                ? '<a class="insignia-hoja-ruta" href="calendario.html?hoja=' + p.hojaRutaId + '" title="' +
+                    escapar_((p.hojaRutaNombre ? p.hojaRutaNombre + ' — ' : '') + formatearFecha_(p.hojaRutaFecha)) + '">' +
+                    ICONOS_ACCION_.ruta + ICONOS_ACCION_.calendario +
+                  '</a>'
                 : '—') + '</td>' +
             '<td>' + formatearFecha_(p.actualizado_en) + '<br><span style="color:var(--muted); font-size:0.78rem;">' + escapar_(p.editorNombre) + (p.editadoPorNombre ? ' (' + escapar_(p.editadoPorNombre) + ')' : '') + '</span></td>';
         return fila;
