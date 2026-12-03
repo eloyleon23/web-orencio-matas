@@ -106,3 +106,44 @@ normal de la web la borraría entera sin querer).
 - [ ] Lanzar "Preparar release del Área de Clientes para IONOS".
 - [ ] Lanzar "Desplegar release del Área de Clientes en IONOS (SFTP)".
 - [ ] Comprobar `https://clientes.orenciomatas.es/` en el navegador.
+
+## ⚠️ Pendiente urgente (3/12/2026): SMTP personalizado en Auth
+
+Error visto en producción al dar de alta un usuario interno: **"No se
+ha podido crear el usuario: email rate limit exceeded"**.
+
+Causa: `alta-cliente`, `alta-usuario-interno`, `anadir-usuario-cliente`
+e `importar-clientes` usan `admin.auth.admin.inviteUserByEmail(...)` —
+y `clientes.html`/`usuarios.html` usan `auth.resetPasswordForEmail(...)`
+para "olvidé mi contraseña". Los dos pasan por el envío de correo
+**integrado de Supabase Auth (GoTrue)**, que es un servicio compartido
+entre todos los proyectos de Supabase pensado solo para pruebas — límite
+de pocas unidades por hora, muy por debajo de lo que necesita un alta
+real de usuarios. Esto es independiente de Brevo/`PEDIDOS_EMAIL_*`: esos
+secretos solo los usa el aviso interno (`avisarAltaUsuario_`/
+`avisarAltaCliente_`), nunca el correo de invitación/recuperación en sí,
+que siempre sale por el servicio integrado de Supabase mientras no se
+configure lo de abajo.
+
+**Solución: dar de alta un SMTP personalizado en Auth** (quita el límite
+por completo), en AMBOS proyectos — demo/preprod (`ptuwaqfrphmsmaadedta`)
+y producción (`xexdfyvrtrbctzcioogs`):
+
+1. Panel de Supabase del proyecto → **Authentication → Settings → SMTP
+   Settings** (a veces aparece como "Enable Custom SMTP").
+2. Activar y rellenar con las credenciales **SMTP** de Brevo (OJO: no es
+   la misma `BREVO_API_KEY` de las Edge Functions — es la clave SMTP, en
+   Brevo: **Configuración de la cuenta → SMTP y API → pestaña SMTP**):
+   - **Host:** `smtp-relay.brevo.com`
+   - **Port:** `587`
+   - **Username:** el login SMTP que muestra Brevo (normalmente el email
+     de la cuenta de Brevo).
+   - **Password:** la clave SMTP de Brevo (se genera/ve en esa misma
+     pantalla, distinta de la API key).
+   - **Sender email:** `pedidos@clientes.orenciomatas.es` (ya verificado
+     en Brevo el 3/12/2026) — en demo puede ser esa misma u otra que
+     también esté verificada.
+   - **Sender name:** `Orencio Matas y Hnos — Área de Clientes`.
+3. Guardar. No hace falta redesplegar nada — Auth lo usa de inmediato
+   para cualquier `inviteUserByEmail`/`resetPasswordForEmail` posterior.
+4. Repetir los pasos 1-3 en el otro proyecto.
