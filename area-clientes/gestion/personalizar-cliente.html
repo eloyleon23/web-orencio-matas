@@ -52,7 +52,7 @@
         <a href="clientes.html" class="activo">Clientes</a>
         <a href="pedidos.html">Pedidos</a>
         <a href="calendario.html">Calendario</a>
-        <a href="estadisticas.html">Estadísticas</a>
+        <a href="estadisticas.html" id="enlaceEstadisticas">Estadísticas</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
         <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
         <a href="configuracion.html" id="enlaceConfiguracion" style="display:none;">Configuración</a>
@@ -209,19 +209,13 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
 
 (async function () {
     window.aplicarCacheRolSidebar_();
-    const resultado = await window.exigirRolAreaClientes_(
+    const resultado = await window.resolverRolAreaClientesConSimulacion_(
         ['comercial', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
     document.getElementById('insigniaRol').textContent = resultado.perfil.rol;
     window.iniciarAyudaGestion_(resultado.perfil.rol);
-    if (resultado.perfil.rol === 'administrador') {
-        document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
-        document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
-        document.querySelectorAll('#enlaceConfiguracion').forEach(function (el) { el.style.display = 'block'; });
-    } else {
-        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos, #enlaceConfiguracion').forEach(function (el) { el.style.display = 'none'; });
-    }
+    window.aplicarVisibilidadMenuGestion_(resultado.perfil.rol);
     window.iniciarNotificaciones_(window.obtenerClienteSupabase_(), resultado.sesion.user.id);
 
     document.getElementById('botonSalir').addEventListener('click', async function () {

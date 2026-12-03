@@ -135,11 +135,97 @@ window.exigirRolAreaClientes_ = async function (rolesPermitidos, rutaLogin, ruta
 // "await exigirRolAreaClientes_"; ese await, al resolver, confirma o
 // corrige esto con el dato real (siempre gana la comprobación real).
 window.aplicarCacheRolSidebar_ = function () {
+    // Durante una simulación interna (ver resolverRolAreaClientesConSimulacion_
+    // más abajo) este caché pertenece a la sesión REAL de quien simula
+    // (normalmente administrador), nunca al rol simulado — mostrar aquí
+    // "Usuarios"/"Accesos" antes de tiempo estaría mal casi siempre
+    // (el rol simulado normalmente no es administrador). Se deja sin
+    // aplicar; la comprobación real de más abajo corrige enseguida.
+    if (new URLSearchParams(window.location.search).get('simulacion') === '1') return;
     try {
         if (sessionStorage.getItem('om_rol_cache_') === 'administrador') {
-            document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
+            document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos, #enlaceActividad').forEach(function (el) { el.style.display = 'block'; });
         }
     } catch (e) { /* almacenamiento no disponible — se queda como estaba, sin parpadeo que evitar */ }
+};
+
+// Enlaces del menú lateral de gestión que son solo de administrador
+// (Usuarios/Accesos/Configuración/Actividad) — a petición de Eloy
+// (3/12/2026): antes "Actividad" la veía cualquier interno, y daba
+// demasiada información de la empresa (altas, bajas, accesos…) a quien
+// no debía. "Estadísticas" la ve cualquiera EXCEPTO oficina (misma
+// petición). Centralizado aquí porque las 10 páginas de gestión
+// repetían exactamente la misma lógica — se llama con el ROL YA
+// CONFIRMADO por exigirRolAreaClientes_/resolverRolAreaClientesConSimulacion_
+// (real o, durante una simulación interna, el del usuario simulado),
+// nunca antes de esa comprobación.
+window.aplicarVisibilidadMenuGestion_ = function (rol) {
+    ['enlaceUsuarios', 'enlaceAccesos', 'enlaceConfiguracion', 'enlaceActividad'].forEach(function (id) {
+        document.querySelectorAll('#' + id).forEach(function (el) { el.style.display = rol === 'administrador' ? 'block' : 'none'; });
+    });
+    document.querySelectorAll('#enlaceEstadisticas').forEach(function (el) { el.style.display = rol === 'oficina' ? 'none' : 'block'; });
+};
+
+// Igual que exigirRolAreaClientes_, pero además entiende "?simulacion=1"
+// en la URL (petición de Eloy, 3/12/2026: un administrador tiene que
+// poder "ver como" cualquier usuario interno — comercial/almacén/
+// oficina — para validar qué ve o diagnosticar un problema, sin usar
+// su contraseña ni tocar su propia sesión). El enlace lo genera la
+// Edge Function simular-acceso-interno (solo administrador puede
+// llamarla) y lo abre area-clientes/simular.html en una pestaña
+// aparte, que ya deja la sesión simulada lista en su propio
+// almacenamiento (storageKey "sb-simulacion-auth", ver
+// obtenerClienteSupabase_ más arriba) antes de redirigir aquí con
+// "?simulacion=1" — por eso esta función NUNCA pide credenciales de
+// nuevo, solo recoge esa sesión ya abierta.
+//
+// OJO: a diferencia de la simulación de CLIENTES (de solo lectura,
+// salvo crear pedidos), aquí NO hay ningún bloqueo de acciones — es
+// una sesión real de ese usuario, así que cualquier cosa que se haga
+// mientras se simula queda registrada en BBDD como si la hubiera hecho
+// esa persona (p. ej. "confirmado_por" sería su id, no el del
+// administrador). Por eso el aviso de la banda lo deja explícito.
+window.resolverRolAreaClientesConSimulacion_ = async function (rolesPermitidos, rutaLogin, rutaSinPermiso) {
+    const enSimulacion = new URLSearchParams(window.location.search).get('simulacion') === '1';
+    // Mismo criterio que catalogo.html/mis-pedidos.html/propuesta.html:
+    // se fija YA, antes de cualquier llamada a obtenerClienteSupabase_()
+    // sin argumentos (incluida la de aquí abajo), para que use siempre
+    // el almacenamiento de la simulación y nunca el de quien simula.
+    window.enSimulacionAreaClientes_ = enSimulacion;
+    if (!enSimulacion) {
+        const resultado = await window.exigirRolAreaClientes_(rolesPermitidos, rutaLogin, rutaSinPermiso);
+        return resultado ? Object.assign({ enSimulacion: false }, resultado) : null;
+    }
+
+    const cliente = window.obtenerClienteSupabase_(true);
+    const { data } = await cliente.auth.getSession();
+    if (!data.session) {
+        document.body.innerHTML =
+            '<div class="envoltorio-centrado"><div class="tarjeta"><h1>La simulación ha caducado.</h1>' +
+            '<p class="ayuda">Vuelve a generarla desde el listado de Usuarios.</p></div></div>';
+        return null;
+    }
+    const { data: perfil, error } = await cliente
+        .from('profiles')
+        .select('rol, nombre, apellidos')
+        .eq('id', data.session.user.id)
+        .single();
+    if (error || !perfil || !rolesPermitidos.includes(perfil.rol)) {
+        document.body.innerHTML =
+            '<div class="envoltorio-centrado"><div class="tarjeta"><h1>Sin acceso.</h1>' +
+            '<p class="ayuda">El usuario simulado no tiene permiso para ver esta página.</p></div></div>';
+        return null;
+    }
+
+    const nombreSimulado = [perfil.nombre, perfil.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
+    const banda = document.createElement('div');
+    banda.className = 'banda-simulacion';
+    banda.textContent = 'MODO SIMULACIÓN — estás viendo el panel como ' + nombreSimulado + ' (' + perfil.rol +
+        '). Cualquier acción que hagas aquí queda registrada como si la hubiera hecho esa persona.';
+    document.body.prepend(banda);
+    document.body.style.paddingTop = '34px';
+
+    return { sesion: data.session, perfil: perfil, enSimulacion: true };
 };
 
 // Modal de confirmación con estilo propio, en vez del confirm()
