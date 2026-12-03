@@ -952,7 +952,17 @@ const CATALOGO_URL_ = 'https://script.google.com/macros/s/AKfycbwqJOASK7XTqZ_XH2
 // imagen, área/familia — de sobra para pintar la rejilla al instante
 // en vez de esperar varios segundos a la respuesta en vivo, igual que
 // hace index.html con el buscador público.
-const CATALOGO_ESTATICO_URL_ = '../data/productos.json';
+//
+// Ruta dentro de area-clientes/ (NO el "data/" de la raíz del
+// repositorio) — mismo motivo que gestion/pedidos.html (bug real
+// visto en producción el 3/12/2026): "../data/productos.json" escalaba
+// fuera de area-clientes/ asumiendo un "data/" compartido con el sitio
+// principal, que no existe en producción (clientes.orenciomatas.es
+// sirve solo area-clientes/ como su propia raíz). Se mantiene una
+// copia propia en area-clientes/data/productos.json — hay que
+// refrescarla a mano de vez en cuando (copiar de nuevo encima
+// data/productos.json de la raíz del repo), no se actualiza sola.
+const CATALOGO_ESTATICO_URL_ = 'data/productos.json';
 
 // Nuestro propio logo como imagen de reserva — a petición de Eloy,
 // igual que hace el sitio público (sin-imagen-fabricante en
@@ -1447,28 +1457,32 @@ window.repintarModalPedido_ = async function () {
         lista.appendChild(fila);
 
         const inputCantidad = fila.querySelector('.linea-pedido__cantidad');
-        let temporizador = null;
-        inputCantidad.addEventListener('change', function () {
-            clearTimeout(temporizador);
+        // Sin el "setTimeout" artificial de antes — mismo bug real
+        // visto en producción el 3/12/2026 (ver propuesta.html): si en
+        // esa espera se añadía otro producto, su propio repintado leía
+        // la cantidad vieja de la base de datos (esta todavía no se
+        // había guardado) y la dejaba así en pantalla aunque el
+        // guardado sí llegara bien justo después. "change" ya solo
+        // salta una vez, al perder el foco — no hacía falta ningún
+        // debounce de verdad.
+        inputCantidad.addEventListener('change', async function () {
             const nuevoValor = Math.max(0, parseInt(inputCantidad.value, 10) || 0);
-            temporizador = setTimeout(async function () {
-                inputCantidad.disabled = true;
-                const porEnvase = (l.envase_cantidad && Number(l.envase_cantidad) > 0) ? Number(l.envase_cantidad) : 1;
-                const nuevaCantidadTotal = enModoEnvase ? nuevoValor * porEnvase : nuevoValor;
-                const { error: errorCantidad } = await window.establecerCantidadLinea_(
-                    window.propuestaBorradorId_,
-                    { ref: l.ref, nombre: l.nombre, precio_unitario: l.precio_unitario, envase_cantidad: l.envase_cantidad, envase_unidad: l.envase_unidad, envase_tipo: l.envase_tipo },
-                    nuevaCantidadTotal, l.modo_compra, enModoEnvase ? nuevoValor : null
-                );
-                inputCantidad.disabled = false;
-                if (errorCantidad) {
-                    avisoError.textContent = 'No se ha podido actualizar la cantidad: ' + errorCantidad;
-                    avisoError.classList.add('activo');
-                    return;
-                }
-                await window.repintarModalPedido_();
-                await window.refrescarLineasEnPedido_();
-            }, 50);
+            inputCantidad.disabled = true;
+            const porEnvase = (l.envase_cantidad && Number(l.envase_cantidad) > 0) ? Number(l.envase_cantidad) : 1;
+            const nuevaCantidadTotal = enModoEnvase ? nuevoValor * porEnvase : nuevoValor;
+            const { error: errorCantidad } = await window.establecerCantidadLinea_(
+                window.propuestaBorradorId_,
+                { ref: l.ref, nombre: l.nombre, precio_unitario: l.precio_unitario, envase_cantidad: l.envase_cantidad, envase_unidad: l.envase_unidad, envase_tipo: l.envase_tipo },
+                nuevaCantidadTotal, l.modo_compra, enModoEnvase ? nuevoValor : null
+            );
+            inputCantidad.disabled = false;
+            if (errorCantidad) {
+                avisoError.textContent = 'No se ha podido actualizar la cantidad: ' + errorCantidad;
+                avisoError.classList.add('activo');
+                return;
+            }
+            await window.repintarModalPedido_();
+            await window.refrescarLineasEnPedido_();
         });
 
         fila.querySelector('.linea-pedido__notas').addEventListener('change', async function () {

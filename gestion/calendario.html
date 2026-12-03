@@ -591,7 +591,7 @@
         const { data: pedidosBrutos, error } = await cliente
             .from('propuestas_pedido')
             .select(
-                'id, cliente_id, estado, fecha_estimada_entrega, transportista, bultos, ' +
+                'id, cliente_id, estado, fecha_estimada_entrega, transportista, bultos, albaran, factura, ' +
                 'clientes(empresa, comercial_id, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos))'
             )
             .not('fecha_estimada_entrega', 'is', null)
@@ -610,6 +610,7 @@
             const fecha = new Date(p.fecha_estimada_entrega + 'T12:00:00');
             return {
                 id: p.id, estado: p.estado, transportista: p.transportista || 'Reparto propio', bultos: p.bultos || null,
+                albaran: p.albaran || '', factura: p.factura || '',
                 claveFecha: claveFecha_(fecha),
                 clienteId: p.cliente_id,
                 clienteNombre: clienteInfo.empresa || [perfilCliente.nombre, perfilCliente.apellidos].filter(Boolean).join(' ') || '(sin nombre)',
@@ -1316,8 +1317,14 @@
                 listaEl.querySelectorAll('.hoja-ruta__buscador-pedido-opcion[data-id]').forEach(function (op) {
                     op.addEventListener('click', async function () {
                         const p = pedidosDisponibles.find(function (x) { return x.id === op.dataset.id; });
+                        // Albarán/factura ya informados en el pedido —
+                        // bug real visto en producción el 3/12/2026: no
+                        // se copiaban nunca a la hoja de ruta.
+                        const numeroFraAlb_ = [p.albaran ? 'Alb. ' + p.albaran : '', p.factura ? 'Fra. ' + p.factura : '']
+                            .filter(Boolean).join(' / ') || null;
                         await anadirLineaHojaRuta_(h.id, {
                             pedido_id: p.id, bultos: p.bultos || null, cliente_nombre: p.clienteNombre, poblacion: p.poblacion || null,
+                            numero_fra_alb: numeroFraAlb_,
                         }, mostrarError_);
                     });
                 });

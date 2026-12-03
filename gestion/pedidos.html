@@ -1086,10 +1086,26 @@
     // ── Buscador de producto (para sustituir o añadir productos a un
     // pedido) — catálogo estático, el mismo que usa catalogo.html como
     // reserva sin personalizar; de sobra para esta herramienta interna.
+    //
+    // La ruta es "../data/productos.json" (dentro de area-clientes/,
+    // NO el "data/" de la raíz del repositorio) — bug real visto en
+    // producción el 3/12/2026: "../../data/productos.json" asumía que
+    // area-clientes siempre está anidada dos niveles por debajo de un
+    // "data/" compartido con el sitio principal, cierto en el preview
+    // (todo el repo se sirve junto) pero falso en producción, donde
+    // clientes.orenciomatas.es sirve SOLO el contenido de area-clientes/
+    // como su propia raíz — ahí no hay nada por encima que escalar, la
+    // petición daba 404 y el buscador se quedaba siempre sin resultados
+    // (el error se traga en el .catch de abajo, por eso no se veía
+    // ningún aviso). Para que funcione igual en los dos sitios, se
+    // mantiene una copia propia en area-clientes/data/productos.json
+    // (área de clientes, no el sitio principal) — hay que
+    // refrescarla a mano de vez en cuando copiando de nuevo
+    // data/productos.json (raíz del repo) encima; no se actualiza sola.
     let catalogoProductosPromesa_ = null;
     function cargarCatalogoProductos_() {
         if (!catalogoProductosPromesa_) {
-            catalogoProductosPromesa_ = fetch('../../data/productos.json')
+            catalogoProductosPromesa_ = fetch('../data/productos.json')
                 .then(function (r) { return r.json(); })
                 .then(function (data) { return (data && data.productos) || []; })
                 .catch(function () { return []; });
@@ -1982,6 +1998,12 @@
             return;
         }
         const { count } = await cliente.from('hoja_ruta_lineas').select('id', { count: 'exact', head: true }).eq('hoja_ruta_id', hojaRutaId);
+        // Albarán/factura ya informados en el pedido — bug real visto
+        // en producción el 3/12/2026: no se copiaban nunca a la hoja
+        // de ruta, aunque ya estuvieran puestos en el pedido. Si hay
+        // los dos, van juntos ("Alb. X / Fra. Y"); si solo hay uno, ese.
+        const numeroFraAlb_ = [p.albaran ? 'Alb. ' + p.albaran : '', p.factura ? 'Fra. ' + p.factura : '']
+            .filter(Boolean).join(' / ') || null;
         const { error } = await cliente.from('hoja_ruta_lineas').insert({
             hoja_ruta_id: hojaRutaId,
             orden: count || 0,
@@ -1989,6 +2011,7 @@
             bultos: p.bultos || null,
             cliente_nombre: p.clienteEmpresa || p.clienteNombre,
             poblacion: p.clientePoblacion || null,
+            numero_fra_alb: numeroFraAlb_,
         });
         if (error) {
             errorEl.textContent = 'No se ha podido añadir a la hoja de ruta: ' + error.message;
