@@ -142,6 +142,27 @@ window.exigirSesionAreaClientes_ = async function (rutaLogin) {
         window.location.href = base + separador + 'next=' + encodeURIComponent(window.location.href);
         return null;
     }
+
+    // Defensa en profundidad (Fase 31, bug real 4/12/2026): el enlace
+    // de invitación/recuperación de Supabase deja una sesión ACTIVA en
+    // cuanto se abre, antes de que la persona escriba ninguna
+    // contraseña (detectSessionInUrl, ver establecer-contrasena.html).
+    // Ninguna página de la aplicación debe fiarse de "hay sesión" a
+    // secas: hace falta además que esta cuenta haya fijado de verdad su
+    // contraseña, y que no esté desactivada.
+    const { data: perfil } = await cliente.from('profiles')
+        .select('activo, contrasena_establecida').eq('id', data.session.user.id).maybeSingle();
+    const dir = (rutaLogin || 'index.html').replace(/[^/]*$/, '');
+    if (perfil && perfil.activo === false) {
+        await cliente.auth.signOut();
+        window.location.href = dir + 'index.html';
+        return null;
+    }
+    if (perfil && perfil.contrasena_establecida === false) {
+        await cliente.auth.signOut();
+        window.location.href = dir + 'establecer-contrasena.html';
+        return null;
+    }
     return data.session;
 };
 

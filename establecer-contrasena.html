@@ -51,7 +51,14 @@
 
     const { data } = await cliente.auth.getSession();
     if (!data.session) {
-        ayuda.textContent = 'Este enlace no es válido o ha caducado. Pide que te reenvíen la invitación.';
+        // El hash puede traer un error explícito de Supabase (enlace
+        // caducado o ya usado una vez) — si está, es más claro que el
+        // mensaje genérico de abajo.
+        const parametrosHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const descripcionError = parametrosHash.get('error_description');
+        ayuda.textContent = descripcionError
+            ? 'Este enlace ya no es válido: ' + descripcionError.replace(/\+/g, ' ') + ' Pide que te reenvíen la invitación.'
+            : 'Este enlace no es válido o ha caducado. Pide que te reenvíen la invitación.';
         return;
     }
 
@@ -99,6 +106,13 @@
         // la aplicación con normalidad. Bug real visto en producción
         // (3/12/2026). Nunca crítico: si falla, no bloquea la entrada.
         try { await cliente.rpc('registrar_acceso_'); } catch (e) { /* no crítico */ }
+
+        // Marca esta cuenta como "ya fijó su contraseña de verdad"
+        // (Fase 31) — sin esto, el enlace de invitación/recuperación
+        // dejaba entrar a la aplicación completa sin pasar nunca por
+        // aquí (ver exigirSesionAreaClientes_). Bug real reportado por
+        // Eloy (4/12/2026).
+        try { await cliente.rpc('marcar_contrasena_establecida_'); } catch (e) { /* si falla, peor caso: se pedirá otra vez en el próximo acceso */ }
 
         window.location.href = 'app.html';
     });
