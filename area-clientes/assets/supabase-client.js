@@ -12,6 +12,51 @@ if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) {
     throw new Error('Falta assets/entorno.js (o no se cargó antes que supabase-client.js) — SUPABASE_URL/SUPABASE_ANON_KEY sin definir.');
 }
 
+// Avisos flotantes (toast), compartidos por todas las páginas del área
+// de clientes — a petición de Eloy (4/12/2026): varios avisos de éxito
+// o error se pintaban en un <div> fijo de la página (p. ej.
+// "modalAvisoError" en gestion/pedidos.html) que podía quedar fuera de
+// la vista ("más abajo") sin que el usuario llegara a verlo — el caso
+// real que lo disparó: al intentar añadir un producto que ya estaba en
+// el pedido, saltaba un error de "duplicate key" que nadie veía.
+// Tres tonos, cada uno con su color: 'confirmacion' (azul, acción
+// completada con éxito), 'aviso' (amarillo, restricción o advertencia
+// — no ha pasado nada malo, pero no se ha podido hacer lo pedido) y
+// 'error' (rojo, fallo real). Se crea el contenedor la primera vez que
+// hace falta, flotante y por encima de cualquier modal.
+window.mostrarAvisoToast_ = function (mensaje, tipo) {
+    let contenedor = document.getElementById('om-toast-contenedor');
+    if (!contenedor) {
+        contenedor = document.createElement('div');
+        contenedor.id = 'om-toast-contenedor';
+        contenedor.style.cssText =
+            'position:fixed; top:16px; right:16px; z-index:99999; display:flex; flex-direction:column; ' +
+            'gap:8px; max-width:360px; pointer-events:none;';
+        document.body.appendChild(contenedor);
+    }
+    const ESTILOS_TOAST_ = {
+        confirmacion: { bg: '#1976D2', borde: '#125a9c' },
+        aviso: { bg: '#b7791f', borde: '#8a5a14' },
+        error: { bg: '#dc2626', borde: '#991b1b' },
+    };
+    const estilo = ESTILOS_TOAST_[tipo] || ESTILOS_TOAST_.confirmacion;
+    const toast = document.createElement('div');
+    toast.style.cssText =
+        'padding:12px 16px; background:' + estilo.bg + '; border-left:4px solid ' + estilo.borde + '; ' +
+        'border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,0.2); color:#fff; font-size:0.86rem; ' +
+        'font-weight:600; line-height:1.35; opacity:0; transform:translateY(-8px); ' +
+        'transition:opacity .25s ease, transform .25s ease; pointer-events:auto;';
+    toast.textContent = mensaje;
+    contenedor.appendChild(toast);
+    requestAnimationFrame(function () { toast.style.opacity = '1'; toast.style.transform = 'translateY(0)'; });
+    const vida = tipo === 'error' ? 6000 : 4000;
+    setTimeout(function () {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(function () { toast.remove(); }, 260);
+    }, vida);
+};
+
 // "simulacion", si se pasa true, usa una clave de almacenamiento
 // distinta ('sb-simulacion-auth') — así la sesión de simulación de un
 // cliente vive aparte de la sesión normal del comercial/administrador
