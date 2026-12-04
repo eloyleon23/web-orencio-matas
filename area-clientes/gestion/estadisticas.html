@@ -110,24 +110,19 @@
 <script>
 (async function () {
     window.aplicarCacheRolSidebar_();
-    // Oficina no tiene estadísticas propias que ver aquí (ni ventas, ni
-    // "preparados", que es de almacén) — a petición de Eloy
-    // (3/12/2026) se le quita el acceso a esta página entera, no solo
-    // el enlace del menú.
+    // Solo comercial y administrador tienen estadísticas que ver aquí
+    // — a petición de Eloy (3/12/2026, ampliada el 4/12/2026 tras
+    // validar para excluir también a almacén) se le quita el acceso a
+    // esta página entera a oficina y almacén, no solo el enlace del
+    // menú.
     const resultado = await window.resolverRolAreaClientesConSimulacion_(
-        ['comercial', 'almacen', 'administrador'], '../index.html', '../app.html'
+        ['comercial', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
     const rol = resultado.perfil.rol;
     const miId = resultado.sesion.user.id;
     document.getElementById('insigniaRol').textContent = rol;
     window.iniciarAyudaGestion_(rol);
-
-    if (rol === 'almacen') {
-        ['enlaceClientes'].forEach(function (id) {
-            document.getElementById(id).remove();
-        });
-    }
     window.aplicarVisibilidadMenuGestion_(rol);
 
     const cliente = window.obtenerClienteSupabase_();
