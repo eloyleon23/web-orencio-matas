@@ -839,6 +839,7 @@
                 <span>Total (con IVA)</span>
                 <span id="modalPedidoTotal">0,00 €</span>
             </div>
+            <p class="ayuda" id="modalPedidoAvisoMinimo" style="display:none; margin-top:6px;"></p>
             <div class="notas-pedido-general">
                 <label for="modalPedidoNotasGenerales">Instrucciones generales para el comercial (opcional)</label>
                 <textarea id="modalPedidoNotasGenerales" placeholder="Por ejemplo: entregar en el almacén, llamar antes de venir…"></textarea>
@@ -1527,6 +1528,29 @@ window.repintarModalPedido_ = async function () {
     });
 
     document.getElementById('modalPedidoTotal').textContent = formatearEurosPedido_(total);
+
+    // Pedido mínimo (petición de Eloy, 4/12/2026): mientras el total no
+    // lo iguale o supere, el botón de enviar se deshabilita — además
+    // del bloqueo real en Supabase (validar_envio_pedido_), que es el
+    // que de verdad impide saltárselo llamando a la API directamente.
+    window.totalPedidoActual_ = total;
+    const botonEnviarPedido_ = document.getElementById('modalPedidoEnviar');
+    const avisoMinimoPedido_ = document.getElementById('modalPedidoAvisoMinimo');
+    if (window.permitePedidosOnlineCliente_ === false) {
+        // Ya se ocultó el botón y se fijó el aviso al cargar la página
+        // — no hay nada que recalcular aquí.
+        return;
+    }
+    const minimoPedido_ = window.pedidoMinimoImporte_;
+    if (minimoPedido_ !== null && minimoPedido_ !== undefined && total < minimoPedido_) {
+        botonEnviarPedido_.disabled = true;
+        avisoMinimoPedido_.textContent = 'Importe mínimo de pedido: ' + formatearEurosPedido_(minimoPedido_) +
+            ' — te faltan ' + formatearEurosPedido_(minimoPedido_ - total) + '.';
+        avisoMinimoPedido_.style.display = 'block';
+    } else {
+        botonEnviarPedido_.disabled = false;
+        avisoMinimoPedido_.style.display = 'none';
+    }
 };
 
 document.getElementById('btnMiPedido').addEventListener('click', async function () {
@@ -1587,6 +1611,14 @@ document.getElementById('modalPedidoVaciar').addEventListener('click', async fun
 });
 
 document.getElementById('modalPedidoEnviar').addEventListener('click', async function () {
+    const minimoPedido_ = window.pedidoMinimoImporte_;
+    if (minimoPedido_ !== null && minimoPedido_ !== undefined && (window.totalPedidoActual_ || 0) < minimoPedido_) {
+        const avisoError = document.getElementById('modalPedidoAvisoError');
+        avisoError.textContent = 'El importe mínimo de pedido es de ' + formatearEurosPedido_(minimoPedido_) +
+            ' — tu pedido actual es de ' + formatearEurosPedido_(window.totalPedidoActual_ || 0) + '.';
+        avisoError.classList.add('activo');
+        return;
+    }
     const confirmado = await window.confirmarModal_(
         'Enviar pedido',
         'Tu comercial recibirá este pedido tal y como está ahora mismo. Una vez enviado, ya no podrás modificarlo desde aquí.',
@@ -1821,7 +1853,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     const promesaDatosCliente_ = cliente
         .from('clientes')
         .select(
-            'familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo, ver_precios, permite_pedidos_online, ' +
+            'familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, activo, ver_precios, permite_pedidos_online, pedido_minimo_importe, ' +
             'empresa, direccion_calle, direccion_cp, direccion_poblacion, profiles!clientes_id_fkey(nombre, apellidos)'
         )
         .eq('id', miClienteId)
@@ -1858,6 +1890,40 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         modoProductos: datosCliente.modo_productos_visibles || 'incluir',
     };
     const descuentoPct = Number(datosCliente.descuento_pct || 0);
+
+    // Pedido mínimo / pedidos deshabilitados (petición de Eloy,
+    // 4/12/2026) — en variables globales (no "const" de este cierre)
+    // porque las lee repintarModalPedido_ y el botón de enviar,
+    // definidos como funciones de nivel superior del script, fuera de
+    // este IIFE. "Mi pedido" vive solo en el catálogo: propuesta.html
+    // ya tenía su propio aviso equivalente.
+    window.permitePedidosOnlineCliente_ = datosCliente.permite_pedidos_online !== false;
+    window.pedidoMinimoImporte_ = (datosCliente.pedido_minimo_importe !== null && datosCliente.pedido_minimo_importe !== undefined)
+        ? Number(datosCliente.pedido_minimo_importe) : null;
+    if (!window.permitePedidosOnlineCliente_) {
+        document.getElementById('modalPedidoEnviar').style.display = 'none';
+        document.getElementById('modalPedidoAvisoMinimo').textContent = 'Tu cuenta no permite enviar pedidos online — contacta con tu comercial para tramitarlo.';
+        document.getElementById('modalPedidoAvisoMinimo').style.display = 'block';
+    }
+
+    // Descuento por familia/artículo (Fase 32, 4/12/2026): cuando
+    // existen, sustituyen —no se acumulan— al descuento general de
+    // arriba para esos productos concretos. Precedencia: artículo >
+    // familia > general.
+    const [{ data: filasDescFamiliaCliente_ }, { data: filasDescArticuloCliente_ }] = await Promise.all([
+        cliente.from('clientes_descuento_familia').select('familia, descuento_pct').eq('cliente_id', miClienteId),
+        cliente.from('clientes_descuento_articulo').select('ref, descuento_pct').eq('cliente_id', miClienteId),
+    ]);
+    const mapaDescFamiliaCliente_ = {};
+    (filasDescFamiliaCliente_ || []).forEach(function (f) { mapaDescFamiliaCliente_[f.familia] = Number(f.descuento_pct); });
+    const mapaDescArticuloCliente_ = {};
+    (filasDescArticuloCliente_ || []).forEach(function (f) { mapaDescArticuloCliente_[f.ref] = Number(f.descuento_pct); });
+    window.descuentoParaProducto_ = function (p) {
+        if (p && mapaDescArticuloCliente_[p.ref] !== undefined) return mapaDescArticuloCliente_[p.ref];
+        if (p && p.familia && mapaDescFamiliaCliente_[p.familia] !== undefined) return mapaDescFamiliaCliente_[p.familia];
+        return descuentoPct;
+    };
+
     // Si es false, se le retira el precio de mayor a CADA producto
     // justo al entrar al catálogo (ver más abajo, en las dos fases de
     // carga) — así reutiliza tal cual el camino que ya existía para un
@@ -2178,6 +2244,11 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     }
 
     function crearTarjetaProducto_(p) {
+        // Descuento efectivo PARA ESTE producto (Fase 32): sombrea al
+        // "descuentoPct" general de más arriba solo dentro de esta
+        // función — todo lo de abajo ya usaba ese nombre, así que
+        // queda corregido sin tocar el resto del cálculo de precio.
+        const descuentoPct = window.descuentoParaProducto_(p);
         // El catálogo de clientes siempre parte del precio de mayor (a
         // petición de Eloy) — nunca del precio normal. Si todavía no ha
         // llegado la respuesta en vivo (p._precioProvisional) se
@@ -2969,6 +3040,10 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         return isNaN(f.getTime()) ? null : f.toLocaleDateString('es-ES');
     }
     function calcularPrecioFolletoProducto_(p) {
+        // Mismo descuento efectivo por producto que crearTarjetaProducto_
+        // (Fase 32) — el folleto PDF nunca debe mostrar un precio
+        // distinto al que ya se ve en la tarjeta de ese producto.
+        const descuentoPct = window.descuentoParaProducto_(p);
         const hayPrecioMayor = p.precio_mayor_con !== undefined && p.precio_mayor_con !== null && p.precio_mayor_con !== '';
         let precioConBase = numeroDesdePrecio_(p.precio_mayor_con);
         let precioSinBase = numeroDesdePrecio_(p.precio_mayor_sin);
@@ -3411,7 +3486,7 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         item.innerHTML = '<img src="' + urlImagenProducto_(p, 150) + '" alt="" loading="lazy" onerror="window.reintentarImagenProducto_(this)">';
         item.addEventListener('click', function (ev) {
             ev.stopPropagation();
-            window.abrirDetalleProducto_ && window.abrirDetalleProducto_(p, descuentoPct);
+            window.abrirDetalleProducto_ && window.abrirDetalleProducto_(p, window.descuentoParaProducto_(p));
         });
         return item;
     }
@@ -3536,7 +3611,15 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         // que esconder todo el catálogo por un fallo de red puntual.
     }
 
-    if (descuentoPct > 0) {
+    // Hay descuentos por familia/artículo (Fase 32) que no coinciden
+    // con el general — el texto deja de prometer un único porcentaje
+    // "en todo el catálogo", porque ya no es verdad para esos productos.
+    const hayDescuentosEspeciales_ = Object.keys(mapaDescFamiliaCliente_).length > 0 || Object.keys(mapaDescArticuloCliente_).length > 0;
+    if (hayDescuentosEspeciales_) {
+        const insignia = document.getElementById('insigniaDescuento');
+        insignia.textContent = descuentoPct > 0 ? 'Descuentos especiales en tu catálogo' : 'Tienes descuentos especiales en algunos productos';
+        insignia.style.display = 'inline-block';
+    } else if (descuentoPct > 0) {
         const insignia = document.getElementById('insigniaDescuento');
         insignia.textContent = '-' + descuentoPct + '% en todo tu catálogo';
         insignia.style.display = 'inline-block';

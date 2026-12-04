@@ -56,6 +56,7 @@
         <div class="aviso aviso--error" id="avisoError"></div>
 
         <a class="enlace-discreto" href="solicitar-acceso.html">¿No tienes acceso todavía? Solicítalo aquí</a>
+        <a class="enlace-discreto" href="recuperar-acceso.html">¿Olvidaste tu contraseña?</a>
     </div>
     </div>
 </div>
@@ -88,11 +89,29 @@
         return porDefecto;
     }
 
-    // Si ya hay sesión activa, no tiene sentido mostrar el login.
+    // Si ya hay sesión activa, no tiene sentido mostrar el login. Pero
+    // "hay sesión" no basta por sí solo (Fase 31, bug real 4/12/2026):
+    // el enlace de invitación/recuperación deja sesión activa en
+    // cuanto se abre, antes de fijar contraseña — así que se comprueba
+    // también que la cuenta la haya fijado de verdad y que no esté
+    // desactivada antes de saltar a la aplicación.
     (async function comprobarSesionExistente_() {
         const cliente = window.obtenerClienteSupabase_();
         const { data } = await cliente.auth.getSession();
-        if (data.session) window.location.href = destinoTrasLogin_('app.html');
+        if (!data.session) return;
+
+        const { data: perfil } = await cliente.from('profiles')
+            .select('activo, contrasena_establecida').eq('id', data.session.user.id).maybeSingle();
+        if (perfil && perfil.activo === false) {
+            await cliente.auth.signOut();
+            return;
+        }
+        if (perfil && perfil.contrasena_establecida === false) {
+            await cliente.auth.signOut();
+            window.location.href = 'establecer-contrasena.html';
+            return;
+        }
+        window.location.href = destinoTrasLogin_('app.html');
     })();
 
     // Si el navegador ya ha rellenado email y contraseña solas (usuario

@@ -33,6 +33,16 @@
     .chip-seleccion button {
         border: none; background: none; color: inherit; cursor: pointer; font-size: 0.85rem; line-height: 1; padding: 0;
     }
+    .fila-descuento-nueva { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+    .lista-descuentos { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .fila-descuento {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem;
+    }
+    .fila-descuento button {
+        border: none; background: none; color: var(--muted); cursor: pointer; font-size: 0.95rem; line-height: 1; padding: 2px;
+    }
+    .fila-descuento-vacio { font-size: 0.82rem; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -75,9 +85,42 @@
 
                 <label for="pedidoMinimo" style="margin-top:14px;">Importe mínimo de pedido (€, con IVA — vacío = sin mínimo)</label>
                 <input id="pedidoMinimo" type="number" min="0" step="0.01" style="max-width:160px;">
+                <p class="ayuda" style="margin:2px 0 0;">Mientras el total del pedido no lo alcance, el cliente no puede enviarlo (el botón se deshabilita) y, dentro de gestión, el pedido tampoco puede avanzar de estado.</p>
+
+                <label style="margin-top:18px; display:flex; align-items:center; gap:8px;"><input type="checkbox" id="portesIncluidos" style="width:auto; margin:0;" checked> Portes incluidos en el pedido</label>
+                <p class="ayuda" style="margin:2px 0 0;">Si se desactiva, los portes no se cobran en el pedido online — se facturan aparte en la factura final.</p>
+
+                <label for="transporteTipo" style="margin-top:14px;">Transporte</label>
+                <select id="transporteTipo" style="max-width:220px;">
+                    <option value="agencia">Agencia de transporte</option>
+                    <option value="propio">Transporte propio</option>
+                </select>
+
+                <label for="transporteMinimoGratis" style="margin-top:14px;">Importe mínimo para transporte gratuito (€, con IVA — vacío = no aplica)</label>
+                <input id="transporteMinimoGratis" type="number" min="0" step="0.01" style="max-width:160px;">
+
+                <label for="gastosEnvio" style="margin-top:14px;">Gastos de envío cuando no llega al mínimo de transporte gratuito (€)</label>
+                <input id="gastosEnvio" type="number" min="0" step="0.01" style="max-width:160px;">
 
                 <label for="condicionesParticulares" style="margin-top:14px;">Condiciones particulares (nota interna — el cliente nunca la ve)</label>
                 <textarea id="condicionesParticulares" rows="3" placeholder="Por ejemplo: pago a 60 días, entrega solo en horario de mañana…"></textarea>
+
+                <label style="margin-top:18px;">Descuento por familia (sustituye al descuento general solo para esa familia)</label>
+                <div class="fila-descuento-nueva">
+                    <select id="nuevaFamiliaDescuento" style="max-width:260px; margin:0;"></select>
+                    <input id="nuevoPctFamilia" type="number" min="0" max="100" step="0.5" placeholder="%" style="max-width:90px; margin:0;">
+                    <button type="button" class="boton-secundario" id="anadirDescuentoFamilia" style="width:auto; margin:0; padding:8px 14px;">Añadir</button>
+                </div>
+                <div id="listaDescuentosFamilia" class="lista-descuentos"></div>
+
+                <label style="margin-top:18px;">Descuento por artículo (sustituye al de familia y al general solo para esa referencia)</label>
+                <div class="fila-descuento-nueva">
+                    <input id="nuevoArticuloDescuento" list="datalistArticulosDescuento" placeholder="Busca por nombre o referencia…" style="max-width:260px; margin:0;">
+                    <datalist id="datalistArticulosDescuento"></datalist>
+                    <input id="nuevoPctArticulo" type="number" min="0" max="100" step="0.5" placeholder="%" style="max-width:90px; margin:0;">
+                    <button type="button" class="boton-secundario" id="anadirDescuentoArticulo" style="width:auto; margin:0; padding:8px 14px;">Añadir</button>
+                </div>
+                <div id="listaDescuentosArticulo" class="lista-descuentos"></div>
 
                 <div id="bloqueAreaFamilia">
                 <label>Áreas visibles (vacío = todas)</label>
@@ -207,6 +250,47 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
     };
 }
 
+// Lista simple "clave + % de descuento" — usada tanto para el
+// descuento por familia como por artículo (Fase 32, 4/12/2026). Cada
+// clave es única: añadir una ya existente sustituye su porcentaje en
+// vez de duplicar la fila.
+function crearListaDescuentos_(contenedorLista, filasIniciales, resolverEtiqueta) {
+    const filas = new Map((filasIniciales || []).map(function (f) { return [f.clave, Number(f.descuento_pct)]; }));
+
+    function pintar_() {
+        contenedorLista.innerHTML = '';
+        if (filas.size === 0) {
+            contenedorLista.innerHTML = '<p class="fila-descuento-vacio">Ninguno todavía.</p>';
+            return;
+        }
+        Array.from(filas.entries()).forEach(function (entrada) {
+            const clave = entrada[0], pct = entrada[1];
+            const fila = document.createElement('div');
+            fila.className = 'fila-descuento';
+            fila.innerHTML = '<span>' + resolverEtiqueta(clave) + ' — <b>' + pct + '%</b></span>' +
+                '<button type="button" title="Quitar" aria-label="Quitar">✕</button>';
+            fila.querySelector('button').addEventListener('click', function () {
+                filas.delete(clave);
+                pintar_();
+            });
+            contenedorLista.appendChild(fila);
+        });
+    }
+    pintar_();
+
+    return {
+        agregar: function (clave, pct) {
+            if (!clave || isNaN(pct) || pct < 0 || pct > 100) return false;
+            filas.set(clave, pct);
+            pintar_();
+            return true;
+        },
+        obtenerFilas: function () {
+            return Array.from(filas.entries()).map(function (entrada) { return { clave: entrada[0], descuento_pct: entrada[1] }; });
+        },
+    };
+}
+
 (async function () {
     window.aplicarCacheRolSidebar_();
     const resultado = await window.resolverRolAreaClientesConSimulacion_(
@@ -237,13 +321,18 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
 
     const cliente = window.obtenerClienteSupabase_();
 
-    const [{ data: fila, error }, respCatalogo] = await Promise.all([
+    const [{ data: fila, error }, respCatalogo, { data: filasDescFamilia }, { data: filasDescArticulo }] = await Promise.all([
         cliente
             .from('clientes')
-            .select('familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, ver_precios, permite_pedidos_online, pedido_minimo_importe, condiciones_particulares, profiles!clientes_id_fkey(nombre, apellidos, email)')
+            .select(
+                'familias_visibles, areas_visibles, productos_visibles, modo_productos_visibles, descuento_pct, ver_precios, permite_pedidos_online, pedido_minimo_importe, ' +
+                'portes_incluidos, transporte_tipo, transporte_minimo_gratis, gastos_envio, condiciones_particulares, profiles!clientes_id_fkey(nombre, apellidos, email)'
+            )
             .eq('id', idCliente)
             .single(),
         fetch(CATALOGO_URL_, { cache: 'no-store' }).catch(function () { return null; }),
+        cliente.from('clientes_descuento_familia').select('familia, descuento_pct').eq('cliente_id', idCliente),
+        cliente.from('clientes_descuento_articulo').select('ref, descuento_pct').eq('cliente_id', idCliente),
     ]);
 
     if (error || !fila) {
@@ -266,6 +355,10 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
     document.getElementById('verPrecios').checked = fila.ver_precios !== false;
     document.getElementById('permitePedidosOnline').checked = fila.permite_pedidos_online !== false;
     document.getElementById('pedidoMinimo').value = fila.pedido_minimo_importe !== null && fila.pedido_minimo_importe !== undefined ? fila.pedido_minimo_importe : '';
+    document.getElementById('portesIncluidos').checked = fila.portes_incluidos !== false;
+    document.getElementById('transporteTipo').value = fila.transporte_tipo || 'agencia';
+    document.getElementById('transporteMinimoGratis').value = fila.transporte_minimo_gratis !== null && fila.transporte_minimo_gratis !== undefined ? fila.transporte_minimo_gratis : '';
+    document.getElementById('gastosEnvio').value = fila.gastos_envio !== null && fila.gastos_envio !== undefined ? fila.gastos_envio : '';
     document.getElementById('condicionesParticulares').value = fila.condiciones_particulares || '';
 
     function familiasDisponibles_(areasElegidas) {
@@ -340,6 +433,58 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
         selectorProductos.actualizarOpciones(productosDisponibles_(selectorAreas.obtenerSeleccion(), selectorFamilias.obtenerSeleccion()));
     });
 
+    // Descuento por familia / por artículo (Fase 32, 4/12/2026) — el
+    // selector de familia ofrece TODAS las familias del catálogo (no
+    // solo las visibles para este cliente: un descuento puede definirse
+    // de cara al futuro, o para una familia que hoy esté excluida), y
+    // el de artículo, como hay miles de referencias, se busca por texto
+    // con un <datalist> en vez de un <select> plano.
+    const mapaNombresProductos_ = {};
+    productosCatalogo.forEach(function (p) { mapaNombresProductos_[p.ref] = p.nombre; });
+
+    const selectFamiliaDescuento = document.getElementById('nuevaFamiliaDescuento');
+    familiasDisponibles_([]).forEach(function (f) {
+        const opcion = document.createElement('option');
+        opcion.value = f.valor;
+        opcion.textContent = f.etiqueta;
+        selectFamiliaDescuento.appendChild(opcion);
+    });
+
+    const datalistArticulos = document.getElementById('datalistArticulosDescuento');
+    productosCatalogo.forEach(function (p) {
+        const opcion = document.createElement('option');
+        opcion.value = p.ref;
+        opcion.label = p.nombre;
+        datalistArticulos.appendChild(opcion);
+    });
+
+    const listaDescFamilia_ = crearListaDescuentos_(
+        document.getElementById('listaDescuentosFamilia'),
+        (filasDescFamilia || []).map(function (f) { return { clave: f.familia, descuento_pct: f.descuento_pct }; }),
+        function (clave) { return clave; }
+    );
+    document.getElementById('anadirDescuentoFamilia').addEventListener('click', function () {
+        const familia = selectFamiliaDescuento.value;
+        const pct = parseFloat(document.getElementById('nuevoPctFamilia').value);
+        if (listaDescFamilia_.agregar(familia, pct)) document.getElementById('nuevoPctFamilia').value = '';
+    });
+
+    const listaDescArticulo_ = crearListaDescuentos_(
+        document.getElementById('listaDescuentosArticulo'),
+        (filasDescArticulo || []).map(function (f) { return { clave: f.ref, descuento_pct: f.descuento_pct }; }),
+        function (clave) { return (mapaNombresProductos_[clave] || clave) + '  ·  ' + clave; }
+    );
+    document.getElementById('anadirDescuentoArticulo').addEventListener('click', function () {
+        const inputArticulo = document.getElementById('nuevoArticuloDescuento');
+        const ref = inputArticulo.value.trim();
+        const pct = parseFloat(document.getElementById('nuevoPctArticulo').value);
+        if (!ref) return;
+        if (listaDescArticulo_.agregar(ref, pct)) {
+            inputArticulo.value = '';
+            document.getElementById('nuevoPctArticulo').value = '';
+        }
+    });
+
     document.getElementById('formPersonalizar').style.display = 'block';
 
     document.getElementById('formPersonalizar').addEventListener('submit', async function (ev) {
@@ -361,12 +506,43 @@ function crearSelectorMultiple_(contenedor, opciones, seleccionInicial, conFiltr
                 ver_precios: document.getElementById('verPrecios').checked,
                 permite_pedidos_online: document.getElementById('permitePedidosOnline').checked,
                 pedido_minimo_importe: document.getElementById('pedidoMinimo').value ? parseFloat(document.getElementById('pedidoMinimo').value) : null,
+                portes_incluidos: document.getElementById('portesIncluidos').checked,
+                transporte_tipo: document.getElementById('transporteTipo').value,
+                transporte_minimo_gratis: document.getElementById('transporteMinimoGratis').value ? parseFloat(document.getElementById('transporteMinimoGratis').value) : null,
+                gastos_envio: document.getElementById('gastosEnvio').value ? parseFloat(document.getElementById('gastosEnvio').value) : null,
                 condiciones_particulares: document.getElementById('condicionesParticulares').value.trim() || null,
             })
             .eq('id', idCliente);
 
-        if (errorUpdate) {
-            avisoError.textContent = 'No se ha podido guardar: ' + errorUpdate.message;
+        // Descuentos por familia/artículo: se sustituye el conjunto
+        // entero (borrar todo lo de este cliente + volver a insertar lo
+        // que haya en la lista ahora mismo) — son listas cortas, así se
+        // evita tener que calcular un diff fila a fila.
+        let errorDescuentos = null;
+        if (!errorUpdate) {
+            const filasFamilia = listaDescFamilia_.obtenerFilas();
+            const filasArticulo = listaDescArticulo_.obtenerFilas();
+            const resultados = await Promise.all([
+                cliente.from('clientes_descuento_familia').delete().eq('cliente_id', idCliente),
+                cliente.from('clientes_descuento_articulo').delete().eq('cliente_id', idCliente),
+            ]);
+            errorDescuentos = resultados[0].error || resultados[1].error;
+            if (!errorDescuentos && filasFamilia.length) {
+                const { error } = await cliente.from('clientes_descuento_familia').insert(
+                    filasFamilia.map(function (f) { return { cliente_id: idCliente, familia: f.clave, descuento_pct: f.descuento_pct }; })
+                );
+                errorDescuentos = error;
+            }
+            if (!errorDescuentos && filasArticulo.length) {
+                const { error } = await cliente.from('clientes_descuento_articulo').insert(
+                    filasArticulo.map(function (f) { return { cliente_id: idCliente, ref: f.clave, descuento_pct: f.descuento_pct }; })
+                );
+                errorDescuentos = error;
+            }
+        }
+
+        if (errorUpdate || errorDescuentos) {
+            avisoError.textContent = 'No se ha podido guardar: ' + ((errorUpdate || errorDescuentos).message);
             avisoError.classList.add('activo');
         } else {
             avisoOk.textContent = 'Guardado.';
