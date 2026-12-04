@@ -472,6 +472,13 @@
     <div class="modal-pedido-gestion" id="modalContenido"></div>
 </div>
 
+<!-- "Ver resumen" (solo lectura) — Fase 35, 4/12/2026. Overlay propio
+     (no el de "Editar"): nunca pide quién edita, nunca permite tocar
+     nada del pedido. -->
+<div class="modal-pedido-gestion-overlay" id="modalResumenOverlay">
+    <div class="modal-pedido-gestion" id="modalResumenContenido"></div>
+</div>
+
 <div class="modal-diagrama-overlay" id="modalDiagramaOverlay">
     <div class="modal-diagrama" id="modalDiagramaContenido"></div>
 </div>
@@ -599,6 +606,7 @@
         chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>',
         cliente: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
         ver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+        editar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
         ruta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>',
         calendario: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
     };
@@ -1707,7 +1715,8 @@
             '<td class="celda-menu-fila">' +
                 '<button type="button" class="menu-fila-boton" data-panel-id="menu-panel-' + p.id + '" aria-label="Acciones"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>' +
                 '<div class="menu-fila-panel" id="menu-panel-' + p.id + '">' +
-                    '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">' + ICONOS_ACCION_.ver + 'Ver detalle</button>' +
+                    '<button type="button" class="boton-fila boton-ver-resumen" data-id="' + p.id + '">' + ICONOS_ACCION_.ver + 'Ver resumen</button>' +
+                    '<button type="button" class="boton-fila boton-ver-detalle" data-id="' + p.id + '">' + ICONOS_ACCION_.editar + 'Editar</button>' +
                     // "Ver cliente" solo tiene sentido para quien
                     // puede entrar en clientes.html — almacén no (ver
                     // exigirRolAreaClientes_ de esa página), nunca
@@ -1978,6 +1987,9 @@
         // Cualquier otro clic (una acción del propio menú incluida)
         // cierra el que estuviera abierto.
         window.cerrarMenusFilaAbiertos_();
+
+        const botonVerResumen = ev.target.closest('button.boton-ver-resumen');
+        if (botonVerResumen) { abrirModalResumen_(botonVerResumen.dataset.id); return; }
 
         const botonVerDetalle = ev.target.closest('button.boton-ver-detalle');
         if (botonVerDetalle) { abrirModal_(botonVerDetalle.dataset.id); return; }
@@ -2395,6 +2407,120 @@
         if (!overlay.classList.contains('activo')) return; // se cerró mientras tanto
         if (!nombre) { cerrarModal_(); return; }
         editorActualPedido_ = nombre;
+    }
+
+    // ── Modal "Ver resumen" (solo lectura) — Fase 35, 4/12/2026 ──────
+    // Misma información que "Editar", pero sin ningún botón de acción
+    // (ni sustituir/quitar/añadir, ni cambiar de estado, ni notas
+    // editables) y sin pedir nunca quién edita — es una ficha para
+    // consultar o imprimir, no para tocar nada.
+    const overlayResumen = document.getElementById('modalResumenOverlay');
+    const contenidoResumen = document.getElementById('modalResumenContenido');
+    overlayResumen.addEventListener('click', function (ev) { if (ev.target === overlayResumen) cerrarModalResumen_(); });
+    function cerrarModalResumen_() { overlayResumen.classList.remove('activo'); }
+
+    function abrirModalResumen_(idPedido) {
+        const p = pedidos_.find(function (x) { return x.id === idPedido; });
+        if (!p) return;
+        pintarModalResumen_(p);
+        overlayResumen.classList.add('activo');
+    }
+
+    async function imprimirPedido_(p) {
+        const boton = document.getElementById('botonImprimirResumen');
+        if (boton) { boton.disabled = true; boton.innerHTML = '<span class="cargando-spinner"></span>Preparando…'; }
+        try {
+            const doc = await window.generarPedidoPdf_(p, ESTADOS_LABEL_[p.estado]);
+            // autoPrint() deja el PDF marcado para que, al abrirse en un
+            // visor compatible (el propio Chrome/Edge lo hacen), salte
+            // directo el diálogo de impresión — aquí no existe ningún
+            // "imprimir" basado en window.print()/CSS, todo el proyecto
+            // genera PDF con jsPDF (ver assets/pedido-pdf.js).
+            doc.autoPrint();
+            window.open(doc.output('bloburl'), '_blank');
+        } catch (e) {
+            window.mostrarAvisoToast_('No se ha podido preparar el PDF: ' + (e && e.message), 'error');
+        } finally {
+            if (boton) { boton.disabled = false; boton.innerHTML = ICONOS_ACCION_.imprimir + 'Imprimir'; }
+        }
+    }
+
+    function pintarModalResumen_(p) {
+        const lineasSoloLecturaHtml = p.lineas.map(function (l) {
+            const haySubtotal = l.precio_unitario !== null && l.precio_unitario !== undefined;
+            const subtotal = haySubtotal ? Number(l.precio_unitario) * cantidadAFacturar_(l) : null;
+            const rectificada = l.cantidad_confirmada !== null && l.cantidad_confirmada !== undefined && Number(l.cantidad_confirmada) !== Number(l.cantidad);
+            return (
+                '<div class="linea-gestion" data-linea-id="' + l.id + '">' +
+                    '<div class="linea-gestion__fila">' +
+                        '<span>' + textoCantidad_(l) + ' × ' + escapar_(l.nombre) + ' <span style="color:var(--muted);">(Ref. ' + escapar_(l.ref) + ')</span></span>' +
+                        '<span>' + (subtotal !== null ? formatearEuros_(subtotal) : '—') + '</span>' +
+                    '</div>' +
+                    (l.notas ? '<div class="linea-gestion__notas">↳ nota del cliente: ' + escapar_(l.notas) + '</div>' : '') +
+                    (rectificada ? '<div class="linea-gestion__diff">⚠ Se rectificó a ' + l.cantidad_confirmada + ' (pedido: ' + l.cantidad + ')' + (l.motivo_rectificacion ? ' — ' + escapar_(l.motivo_rectificacion) : '') + '</div>' : '') +
+                '</div>'
+            );
+        }).join('');
+
+        const mostrarSeguimiento = ESTADOS_CON_SEGUIMIENTO_.includes(p.estado) || rol === 'administrador';
+        const seguimientoSoloLecturaHtml = !mostrarSeguimiento ? '' : (
+            '<div class="bloque-seguimiento">' +
+                '<div class="bloque-seguimiento__titulo">Envío</div>' +
+                '<div class="bloque-seguimiento__solo-lectura"><strong>' + escapar_(p.transportista) + '</strong>' +
+                    (p.numero_seguimiento ? ' — nº seguimiento: ' + escapar_(p.numero_seguimiento) : '') +
+                    (p.albaran ? '<br>Albarán: ' + escapar_(p.albaran) : '') +
+                    (p.factura ? '<br>Factura: ' + escapar_(p.factura) : '') +
+                    (p.bultos ? '<br>Bultos: ' + p.bultos : '') +
+                    (p.fecha_estimada_entrega ? '<br>Fecha estimada de entrega: ' + formatearSoloFecha_(p.fecha_estimada_entrega) : '') +
+                '</div>' +
+            '</div>'
+        );
+
+        contenidoResumen.innerHTML =
+            '<button type="button" class="modal-pedido-gestion__cerrar-x" id="botonCerrarModalResumenX" aria-label="Cerrar">✕</button>' +
+            '<div class="modal-pedido-gestion__cabecera">' +
+                '<div>' +
+                    '<div class="modal-pedido-gestion__cliente">' + escapar_(p.clienteNombre) + (p.clienteEmpresa ? ' — ' + escapar_(p.clienteEmpresa) : '') + '</div>' +
+                    '<div class="modal-pedido-gestion__meta">' +
+                        '<span>Pedido ' + p.id.slice(0, 8) + '</span>' +
+                        '<span>' + escapar_(p.clienteEmail) + '</span>' +
+                        (p.clienteCrm ? '<span>CRM: ' + escapar_(p.clienteCrm) + '</span>' : '') +
+                        '<span>Comercial: ' + escapar_(p.comercialNombre) + '</span>' +
+                    '</div>' +
+                    '<div class="modal-pedido-gestion__meta">' +
+                        '<span>Enviado el ' + formatearFecha_(p.enviado_en || p.creado_en) + '</span>' +
+                        '<span>' + textoDias_(p) + '</span>' +
+                        '<span>Última edición realizada por: ' + escapar_(p.editadoPorNombre || p.editorNombre || '—') + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<span class="insignia-estado-pedido insignia-estado-pedido--' + p.estado + '">' + ESTADOS_LABEL_[p.estado] + '</span>' +
+            '</div>' +
+            '<div id="contenedorDiagramaEstadosResumen">Cargando diagrama de estados…</div>' +
+            (p.creadoPorStaffNombre
+                ? '<div class="modal-pedido-gestion__notas-generales" style="background:var(--blue-soft); color:var(--blue);"><strong>Pedido creado por el equipo:</strong> ' + escapar_(p.creadoPorStaffNombre) + ' (en nombre del cliente, durante una simulación).</div>'
+                : '') +
+            (p.notas ? '<div class="modal-pedido-gestion__notas-generales"><strong>Instrucciones generales:</strong> ' + escapar_(p.notas) + '</div>' : '') +
+            lineasSoloLecturaHtml +
+            '<div class="modal-pedido-gestion__resumen"><span>Total</span><span>' + formatearEuros_(p.totalImporte) + '</span></div>' +
+            (p.comentarioInterno ? '<div class="bloque-nota-interna"><strong>Notas internas:</strong> ' + escapar_(p.comentarioInterno) + '</div>' : '') +
+            seguimientoSoloLecturaHtml +
+            '<div class="bloque-historial-estados">' +
+                '<div class="bloque-historial-estados__titulo">Histórico de cambios de estado</div>' +
+                '<div id="contenedorHistorialEstadosResumen" class="bloque-historial-estados__lista">Cargando…</div>' +
+            '</div>' +
+            '<div class="bloque-historial-estados">' +
+                '<div class="bloque-historial-estados__titulo">Histórico de cambios en productos</div>' +
+                '<div id="contenedorHistorialLineasResumen" class="bloque-historial-estados__lista">Cargando…</div>' +
+            '</div>' +
+            '<div class="modal-pedido-gestion__acciones">' +
+                '<button type="button" class="boton-principal" id="botonImprimirResumen">' + ICONOS_ACCION_.imprimir + 'Imprimir</button>' +
+            '</div>';
+
+        document.getElementById('botonCerrarModalResumenX').addEventListener('click', cerrarModalResumen_);
+        document.getElementById('botonImprimirResumen').addEventListener('click', function () { imprimirPedido_(p); });
+        pintarHistorialEstadosPedido_(p.id, 'contenedorHistorialEstadosResumen');
+        pintarHistorialLineasPedido_(p.id, 'contenedorHistorialLineasResumen');
+        pintarDiagramaEstadosPedido_(p, 'contenedorDiagramaEstadosResumen', true);
     }
 
     // ── Modal "Ver diagrama de estados" (menú ⋮ de la fila) ──────────

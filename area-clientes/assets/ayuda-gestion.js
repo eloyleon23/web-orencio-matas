@@ -106,7 +106,7 @@ window.iniciarAyudaGestion_ = function (rol) {
             { selector: '.panel-lateral a[href="clientes.html"]', titulo: 'Clientes', texto: 'Ficha, acciones (editar, bloquear, asignar comercial, personalizar catálogo), chat y «Simular acceso» de cada cliente.' },
             { selector: '.panel-lateral a[href="pedidos.html"]', titulo: 'Pedidos', texto: 'Todos los pedidos que llegan del portal de clientes, con sus filtros y su detalle.' },
             { selector: '#filtroEstado', titulo: 'Filtros de pedidos', texto: 'Filtra por estado, cliente, comercial y fechas, o busca por número de pedido.' },
-            { selector: '#tablaPedidos', titulo: 'La tabla', texto: 'El menú de tres puntos de cada fila abre «Ver detalle», con las líneas, el histórico de estados y el seguimiento.' },
+            { selector: '#tablaPedidos', titulo: 'La tabla', texto: 'El menú de tres puntos de cada fila abre «Ver resumen» (solo consulta, con botón de imprimir) o «Editar», con las líneas, el histórico de estados y el seguimiento.' },
             { selector: '#botonExportarCsv', titulo: 'Exportar CSV', texto: 'Descarga la lista de pedidos filtrada tal como se ve en la tabla.' },
             { selector: '.panel-lateral a[href="calendario.html"]', titulo: 'Calendario', texto: 'Las entregas previstas, a partir de la fecha estimada de cada pedido. Se rellena solo. Desde aquí también se crean las hojas de ruta del reparto (botón «Crear hoja de ruta»).' },
             { selector: '.panel-lateral a[href="estadisticas.html"]', titulo: 'Estadísticas', texto: 'Una vista rápida del volumen de pedidos y la actividad de clientes y comerciales.' },
