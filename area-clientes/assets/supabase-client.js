@@ -153,8 +153,10 @@ window.aplicarCacheRolSidebar_ = function () {
 // (Usuarios/Accesos/Configuración/Actividad) — a petición de Eloy
 // (3/12/2026): antes "Actividad" la veía cualquier interno, y daba
 // demasiada información de la empresa (altas, bajas, accesos…) a quien
-// no debía. "Estadísticas" la ve cualquiera EXCEPTO oficina (misma
-// petición). Centralizado aquí porque las 10 páginas de gestión
+// no debía. "Estadísticas" solo la ven comercial y administrador —
+// oficina y almacén NO (petición de Eloy, 3/12/2026 y, tras validar,
+// ampliada el 4/12/2026 para excluir también a almacén). Centralizado
+// aquí porque las 10 páginas de gestión
 // repetían exactamente la misma lógica — se llama con el ROL YA
 // CONFIRMADO por exigirRolAreaClientes_/resolverRolAreaClientesConSimulacion_
 // (real o, durante una simulación interna, el del usuario simulado),
@@ -163,7 +165,7 @@ window.aplicarVisibilidadMenuGestion_ = function (rol) {
     ['enlaceUsuarios', 'enlaceAccesos', 'enlaceConfiguracion', 'enlaceActividad'].forEach(function (id) {
         document.querySelectorAll('#' + id).forEach(function (el) { el.style.display = rol === 'administrador' ? 'block' : 'none'; });
     });
-    document.querySelectorAll('#enlaceEstadisticas').forEach(function (el) { el.style.display = rol === 'oficina' ? 'none' : 'block'; });
+    document.querySelectorAll('#enlaceEstadisticas').forEach(function (el) { el.style.display = (rol === 'comercial' || rol === 'administrador') ? 'block' : 'none'; });
 };
 
 // Igual que exigirRolAreaClientes_, pero además entiende "?simulacion=1"
