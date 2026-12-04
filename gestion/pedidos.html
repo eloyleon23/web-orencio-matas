@@ -191,9 +191,31 @@
         border-radius: 8px; margin-top: 4px; background: var(--white);
     }
     .buscador-producto__resultados:empty { display: none; border: none; margin: 0; }
-    .buscador-producto__item { padding: 7px 10px; font-size: 0.82rem; cursor: pointer; border-bottom: 1px solid var(--border); }
+    .buscador-producto__item {
+        display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 0.82rem;
+        cursor: pointer; border-bottom: 1px solid var(--border);
+    }
     .buscador-producto__item:last-child { border-bottom: none; }
     .buscador-producto__item:hover { background: var(--light); }
+    .buscador-producto__img {
+        width: 36px; height: 36px; object-fit: contain; border-radius: 6px; background: var(--light);
+        flex: none;
+    }
+    .buscador-producto__texto { flex: 1; min-width: 0; }
+    /* Producto ya en el pedido — sigue a la vista (si no, parece que
+       el buscador no lo conoce), pero no se puede volver a añadir: lo
+       mismo que antes acababa chocando con la restricción de la base
+       de datos ("duplicate key"), ahora se ve venir de antemano. */
+    .buscador-producto__item--deshabilitado { cursor: not-allowed; opacity: 0.6; }
+    .buscador-producto__item--deshabilitado:hover { background: none; }
+    .buscador-producto__aviso-ya { color: var(--danger); font-weight: 700; font-size: 0.76rem; }
+    .buscador-producto__ver {
+        flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border);
+        background: var(--white); color: var(--muted); display: flex; align-items: center; justify-content: center;
+        cursor: pointer; padding: 0;
+    }
+    .buscador-producto__ver:hover { border-color: var(--blue); color: var(--blue); }
+    .buscador-producto__ver svg { width: 15px; height: 15px; }
     .buscador-producto__vacio { padding: 8px 10px; font-size: 0.8rem; color: var(--muted); }
 
     .bloque-anadir-producto {
@@ -364,8 +386,8 @@
         <a href="clientes.html" id="enlaceClientes">Clientes</a>
         <a href="pedidos.html" class="activo">Pedidos</a>
         <a href="calendario.html">Calendario</a>
-        <a href="estadisticas.html">Estadísticas</a>
-        <a href="actividad.html">Actividad</a>
+        <a href="estadisticas.html" id="enlaceEstadisticas">Estadísticas</a>
+        <a href="actividad.html" id="enlaceActividad" style="display:none;">Actividad</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
         <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
         <a href="configuracion.html" id="enlaceConfiguracion" style="display:none;">Configuración</a>
@@ -473,7 +495,7 @@
 <script>
 (async function () {
     window.aplicarCacheRolSidebar_();
-    const resultado = await window.exigirRolAreaClientes_(
+    const resultado = await window.resolverRolAreaClientesConSimulacion_(
         ['comercial', 'almacen', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
@@ -487,13 +509,7 @@
             document.getElementById(id).remove();
         });
     }
-    if (rol === 'administrador') {
-        document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
-        document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
-        document.querySelectorAll('#enlaceConfiguracion').forEach(function (el) { el.style.display = 'block'; });
-    } else {
-        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos, #enlaceConfiguracion').forEach(function (el) { el.style.display = 'none'; });
-    }
+    window.aplicarVisibilidadMenuGestion_(rol);
 
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');
@@ -1124,10 +1140,58 @@
             return (p.ref && p.ref.toLowerCase().includes(t)) || (p.nombre && p.nombre.toLowerCase().includes(t));
         }).slice(0, 15);
     }
+    // Miniatura de un producto del catálogo estático — mismo criterio
+    // que urlImagenProducto_ en catalogo.html (campo "img" = id de
+    // archivo de Google Drive), sin importarlo entero por una sola
+    // función. "../" porque esto vive en gestion/, un nivel por debajo
+    // de area-clientes/.
+    function urlImagenProductoBuscador_(p, tamano) {
+        if (!p.img) return '../assets/placeholder-producto.png';
+        return 'https://lh3.googleusercontent.com/d/' + p.img + '=w' + (tamano || 120);
+    }
+
+    // Modal pequeña de "ver detalle" de un resultado del buscador — a
+    // petición de Eloy (4/12/2026), para poder confirmar de un vistazo
+    // que es el producto correcto antes de añadirlo/sustituir por él.
+    // Se crea una sola vez y se reutiliza (igual criterio que
+    // confirmarModal_ en supabase-client.js).
+    function abrirMiniDetalleProducto_(p) {
+        let overlay = document.getElementById('modalMiniDetalleOverlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'modalMiniDetalleOverlay';
+            overlay.className = 'modal-confirmar-overlay';
+            overlay.innerHTML =
+                '<div class="modal-confirmar" style="max-width:320px; text-align:center;">' +
+                    '<img id="modalMiniDetalleImg" style="width:140px; height:140px; object-fit:contain; margin:0 auto 12px; display:block;" alt="">' +
+                    '<h3 class="modal-confirmar__titulo" id="modalMiniDetalleNombre"></h3>' +
+                    '<p class="modal-confirmar__texto" id="modalMiniDetalleInfo" style="margin-bottom:4px;"></p>' +
+                    '<div class="modal-confirmar__botones"><button type="button" class="boton-secundario" id="modalMiniDetalleCerrar">Cerrar</button></div>' +
+                '</div>';
+            document.body.appendChild(overlay);
+            overlay.addEventListener('click', function (ev) { if (ev.target === overlay) overlay.classList.remove('activo'); });
+            document.getElementById('modalMiniDetalleCerrar').addEventListener('click', function () { overlay.classList.remove('activo'); });
+        }
+        document.getElementById('modalMiniDetalleImg').src = urlImagenProductoBuscador_(p, 280);
+        document.getElementById('modalMiniDetalleNombre').textContent = p.nombre;
+        const precio = parsearPrecio_(p.precio_con);
+        document.getElementById('modalMiniDetalleInfo').textContent =
+            'Ref. ' + p.ref + (precio !== null ? ' — ' + formatearEuros_(precio) : '');
+        overlay.classList.add('activo');
+    }
+
     // Pinta el buscador dentro de "contenedor" y llama a onSeleccionar_(p)
-    // con el producto del catálogo elegido.
-    async function pintarBuscadorProducto_(contenedor, onSeleccionar_) {
+    // con el producto del catálogo elegido. "refsExcluidos" (opcional):
+    // referencias que YA están en este pedido — a petición de Eloy
+    // (4/12/2026), siguen apareciendo en los resultados (para que no
+    // parezca que el buscador no los conoce) pero deshabilitadas, con
+    // el motivo a la vista, en vez de dejar que se intenten añadir e
+    // ir a chocar con la restricción de la base de datos (antes eso
+    // disparaba un error de "duplicate key" que además se veía mal,
+    // fuera de la vista — ver mostrarAvisoToast_ en supabase-client.js).
+    async function pintarBuscadorProducto_(contenedor, onSeleccionar_, refsExcluidos) {
         const productos = await cargarCatalogoProductos_();
+        const excluidos = new Set(refsExcluidos || []);
         contenedor.innerHTML =
             '<div class="buscador-producto">' +
                 '<input type="text" class="buscador-producto__input" placeholder="Buscar por referencia o nombre…" autocomplete="off">' +
@@ -1143,13 +1207,35 @@
                 const coincidencias = buscarProductosCatalogo_(productos, input.value);
                 resultadosDiv.innerHTML = coincidencias.map(function (p, i) {
                     const precio = parsearPrecio_(p.precio_con);
-                    return '<div class="buscador-producto__item" data-indice="' + i + '">' +
-                        '<strong>' + escapar_(p.nombre) + '</strong><br>' +
-                        '<span style="color:var(--muted);">Ref. ' + escapar_(p.ref) + (precio !== null ? ' — ' + formatearEuros_(precio) : '') + '</span>' +
+                    const yaEnPedido = excluidos.has(p.ref);
+                    return '<div class="buscador-producto__item' + (yaEnPedido ? ' buscador-producto__item--deshabilitado' : '') + '" data-indice="' + i + '">' +
+                        '<img class="buscador-producto__img" src="' + urlImagenProductoBuscador_(p, 120) + '" alt="" loading="lazy">' +
+                        '<div class="buscador-producto__texto">' +
+                            '<strong>' + escapar_(p.nombre) + '</strong><br>' +
+                            '<span style="color:var(--muted);">Ref. ' + escapar_(p.ref) + (precio !== null ? ' — ' + formatearEuros_(precio) : '') + '</span>' +
+                            (yaEnPedido ? '<br><span class="buscador-producto__aviso-ya">Ya está en este pedido</span>' : '') +
+                        '</div>' +
+                        '<button type="button" class="buscador-producto__ver" data-indice="' + i + '" title="Ver" aria-label="Ver detalle">' +
+                            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>' +
+                        '</button>' +
                     '</div>';
                 }).join('') || (input.value.trim().length >= 2 ? '<div class="buscador-producto__vacio">Sin coincidencias.</div>' : '');
                 resultadosDiv.querySelectorAll('.buscador-producto__item').forEach(function (item) {
-                    item.addEventListener('click', function () { onSeleccionar_(coincidencias[Number(item.dataset.indice)]); });
+                    item.addEventListener('click', function (ev) {
+                        if (ev.target.closest('.buscador-producto__ver')) return; // el icono de ver tiene su propio manejador
+                        const p = coincidencias[Number(item.dataset.indice)];
+                        if (excluidos.has(p.ref)) {
+                            window.mostrarAvisoToast_('"' + p.nombre + '" ya está en este pedido — no se puede añadir dos veces.', 'aviso');
+                            return;
+                        }
+                        onSeleccionar_(p);
+                    });
+                });
+                resultadosDiv.querySelectorAll('.buscador-producto__ver').forEach(function (boton) {
+                    boton.addEventListener('click', function (ev) {
+                        ev.stopPropagation();
+                        abrirMiniDetalleProducto_(coincidencias[Number(boton.dataset.indice)]);
+                    });
                 });
             }, 150);
         });
@@ -2545,8 +2631,12 @@
                             })
                             .eq('id', lineaId);
                         if (errorSustituir) {
-                            modalAvisoError.textContent = 'No se ha podido sustituir el producto: ' + errorSustituir.message;
-                            modalAvisoError.classList.add('activo');
+                            window.mostrarAvisoToast_(
+                                errorSustituir.code === '23505'
+                                    ? '"' + nuevoProducto.nombre + '" ya está en este pedido — no se puede sustituir por uno que ya está.'
+                                    : 'No se ha podido sustituir el producto: ' + errorSustituir.message,
+                                errorSustituir.code === '23505' ? 'aviso' : 'error'
+                            );
                             return;
                         }
                         Object.assign(lineaActual, {
@@ -2558,11 +2648,10 @@
                         await registrarHistorialLinea_(p, 'sustituido', descripcionCambio, motivo, nombreManual);
                         await notificarCambioLineaAlCliente_(p, 'Sustituimos "' + nombreAnterior + '" por "' + nuevoProducto.nombre + '"', motivo);
                         await marcarEditadoPorMi_(p, nombreManual);
-                        modalAvisoOk.textContent = 'Producto sustituido.';
-                        modalAvisoOk.classList.add('activo');
+                        window.mostrarAvisoToast_('Producto sustituido.', 'confirmacion');
                         repintar_();
                         pintarModal_(p);
-                    });
+                    }, p.lineas.filter(function (l) { return l.id !== lineaId; }).map(function (l) { return l.ref; }));
                 });
             });
 
@@ -2584,8 +2673,7 @@
                     const { error: errorQuitar } = await cliente.from('propuesta_pedido_lineas').delete().eq('id', lineaId);
                     if (errorQuitar) {
                         boton.disabled = false;
-                        modalAvisoError.textContent = 'No se ha podido quitar el producto: ' + errorQuitar.message;
-                        modalAvisoError.classList.add('activo');
+                        window.mostrarAvisoToast_('No se ha podido quitar el producto: ' + errorQuitar.message, 'error');
                         return;
                     }
                     p.lineas = p.lineas.filter(function (l) { return l.id !== lineaId; });
@@ -2593,8 +2681,7 @@
                     await registrarHistorialLinea_(p, 'quitado', descripcionQuitado, motivo, nombreManual);
                     await notificarCambioLineaAlCliente_(p, 'Quitamos ' + descripcionQuitado + ' de tu pedido', motivo);
                     await marcarEditadoPorMi_(p, nombreManual);
-                    modalAvisoOk.textContent = 'Producto quitado del pedido.';
-                    modalAvisoOk.classList.add('activo');
+                    window.mostrarAvisoToast_('Producto quitado del pedido.', 'confirmacion');
                     repintar_();
                     pintarModal_(p);
                 });
@@ -2639,20 +2726,28 @@
                         .single();
                     if (errorInsertar) {
                         boton.disabled = false;
-                        modalAvisoError.textContent = 'No se ha podido añadir el producto: ' + errorInsertar.message;
-                        modalAvisoError.classList.add('activo');
+                        // Defensa por si acaso (el buscador ya deja estos
+                        // productos deshabilitados, ver pintarBuscadorProducto_)
+                        // — un 23505 es la restricción unique(propuesta_id, ref)
+                        // de la base de datos: ya está esta referencia en el
+                        // pedido, nunca un fallo real.
+                        window.mostrarAvisoToast_(
+                            errorInsertar.code === '23505'
+                                ? '"' + productoElegido.nombre + '" ya está en este pedido — no se puede añadir dos veces.'
+                                : 'No se ha podido añadir el producto: ' + errorInsertar.message,
+                            errorInsertar.code === '23505' ? 'aviso' : 'error'
+                        );
                         return;
                     }
                     p.lineas.push(insertada);
                     recomputarTotal_(p);
                     await registrarHistorialLinea_(p, 'anadido', cantidad + ' × "' + productoElegido.nombre + '" (Ref. ' + productoElegido.ref + ')', null, nombreManual);
                     await marcarEditadoPorMi_(p, nombreManual);
-                    modalAvisoOk.textContent = 'Producto añadido al pedido.';
-                    modalAvisoOk.classList.add('activo');
+                    window.mostrarAvisoToast_('Producto añadido al pedido.', 'confirmacion');
                     repintar_();
                     pintarModal_(p);
                 });
-            });
+            }, p.lineas.map(function (l) { return l.ref; }));
         }
 
         document.getElementById('botonChatPedido').addEventListener('click', async function () {

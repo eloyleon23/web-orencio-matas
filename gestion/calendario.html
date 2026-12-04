@@ -429,8 +429,8 @@
         <a href="clientes.html" id="enlaceClientes">Clientes</a>
         <a href="pedidos.html">Pedidos</a>
         <a href="calendario.html" class="activo">Calendario</a>
-        <a href="estadisticas.html">Estadísticas</a>
-        <a href="actividad.html">Actividad</a>
+        <a href="estadisticas.html" id="enlaceEstadisticas">Estadísticas</a>
+        <a href="actividad.html" id="enlaceActividad" style="display:none;">Actividad</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
         <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
         <a href="configuracion.html" id="enlaceConfiguracion" style="display:none;">Configuración</a>
@@ -524,7 +524,7 @@
 <script>
 (async function () {
     window.aplicarCacheRolSidebar_();
-    const resultado = await window.exigirRolAreaClientes_(
+    const resultado = await window.resolverRolAreaClientesConSimulacion_(
         ['comercial', 'almacen', 'oficina', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
@@ -535,13 +535,7 @@
     if (rol === 'almacen') {
         document.getElementById('enlaceClientes').remove();
     }
-    if (rol === 'administrador') {
-        document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
-        document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
-        document.querySelectorAll('#enlaceConfiguracion').forEach(function (el) { el.style.display = 'block'; });
-    } else {
-        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos, #enlaceConfiguracion').forEach(function (el) { el.style.display = 'none'; });
-    }
+    window.aplicarVisibilidadMenuGestion_(rol);
 
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');

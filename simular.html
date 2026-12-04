@@ -56,6 +56,37 @@
         return;
     }
 
+    // A quién se acaba de autenticar aquí dentro — puede ser un
+    // CLIENTE (como hasta ahora) o, desde el 3/12/2026, un usuario
+    // INTERNO (comercial/almacén/oficina/administrador), simulado por
+    // un administrador desde gestion/usuarios.html — ver
+    // supabase/functions/simular-acceso-interno. Un solo enlace de
+    // simulación, dos destinos posibles según el rol real del
+    // simulado; nunca hace falta que quien llama lo indique de
+    // antemano.
+    const { data: perfilSimulado, error: errorPerfil } = await clienteSim
+        .from('profiles')
+        .select('rol')
+        .eq('id', data.session.user.id)
+        .single();
+
+    if (errorPerfil || !perfilSimulado) {
+        titulo.textContent = 'No se ha podido comprobar el perfil simulado.';
+        ayuda.textContent = errorPerfil ? errorPerfil.message : '';
+        return;
+    }
+
+    if (perfilSimulado.rol !== 'cliente') {
+        // Simulación de un usuario interno: sin bloqueos de acciones
+        // (ver el aviso que pinta resolverRolAreaClientesConSimulacion_
+        // en supabase-client.js) — se entra directamente al panel de
+        // gestión, con la misma página por defecto que al iniciar
+        // sesión normalmente.
+        titulo.textContent = 'Entrando…';
+        window.location.href = 'gestion/pedidos.html?simulacion=1';
+        return;
+    }
+
     // Quién ha abierto esta simulación (id + nombre, llegados en la
     // URL desde gestion/clientes.html) — a petición de Eloy
     // (3/12/2026): ahora se puede crear un pedido en nombre del
