@@ -42,8 +42,8 @@
         <a href="clientes.html" id="enlaceClientes">Clientes</a>
         <a href="pedidos.html">Pedidos</a>
         <a href="calendario.html">Calendario</a>
-        <a href="estadisticas.html" class="activo">Estadísticas</a>
-        <a href="actividad.html">Actividad</a>
+        <a href="estadisticas.html" id="enlaceEstadisticas" class="activo">Estadísticas</a>
+        <a href="actividad.html" id="enlaceActividad" style="display:none;">Actividad</a>
         <a href="usuarios.html" id="enlaceUsuarios" style="display:none;">Usuarios</a>
         <a href="accesos.html" id="enlaceAccesos" style="display:none;">Accesos</a>
         <a href="configuracion.html" id="enlaceConfiguracion" style="display:none;">Configuración</a>
@@ -110,8 +110,12 @@
 <script>
 (async function () {
     window.aplicarCacheRolSidebar_();
-    const resultado = await window.exigirRolAreaClientes_(
-        ['comercial', 'almacen', 'oficina', 'administrador'], '../index.html', '../app.html'
+    // Oficina no tiene estadísticas propias que ver aquí (ni ventas, ni
+    // "preparados", que es de almacén) — a petición de Eloy
+    // (3/12/2026) se le quita el acceso a esta página entera, no solo
+    // el enlace del menú.
+    const resultado = await window.resolverRolAreaClientesConSimulacion_(
+        ['comercial', 'almacen', 'administrador'], '../index.html', '../app.html'
     );
     if (!resultado) return;
     const rol = resultado.perfil.rol;
@@ -124,13 +128,7 @@
             document.getElementById(id).remove();
         });
     }
-    if (rol === 'administrador') {
-        document.querySelectorAll('#enlaceUsuarios').forEach(function (el) { el.style.display = 'block'; });
-        document.querySelectorAll('#enlaceAccesos').forEach(function (el) { el.style.display = 'block'; });
-        document.querySelectorAll('#enlaceConfiguracion').forEach(function (el) { el.style.display = 'block'; });
-    } else {
-        document.querySelectorAll('#enlaceUsuarios, #enlaceAccesos, #enlaceConfiguracion').forEach(function (el) { el.style.display = 'none'; });
-    }
+    window.aplicarVisibilidadMenuGestion_(rol);
 
     const cliente = window.obtenerClienteSupabase_();
     const ayuda = document.getElementById('ayuda');
@@ -147,7 +145,7 @@
     // administrador todo lo que no sea borrador) ──────────────────────
     const { data: propuestasBrutas, error } = await cliente
         .from('propuestas_pedido')
-        .select('id, confirmado_por, confirmado_en, preparado_por, preparado_en, cerrado_por, cerrado_en, entregado_por, entregado_en, estado')
+        .select('id, comercial_id, confirmado_por, confirmado_en, preparado_por, preparado_en, cerrado_por, cerrado_en, entregado_por, entregado_en, estado')
         .neq('estado', 'borrador');
 
     if (error) {
@@ -180,7 +178,7 @@
     // ── Selector de usuario — solo administrador ve a todos (sin
     // limitaciones); el resto de roles solo se ve a sí mismo (sin
     // selector) ────────────────────────────────────────────────────
-    let usuarios_ = [{ id: miId, etiqueta: 'Yo (' + rol + ')' }];
+    let usuarios_ = [{ id: miId, rol: rol, etiqueta: 'Yo (' + rol + ')' }];
     if (rol === 'administrador') {
         const { data: todosUsuarios } = await cliente
             .from('profiles')
@@ -191,7 +189,7 @@
             const ETIQUETAS_ROL_ = { comercial: 'Comercial', almacen: 'Almacén', oficina: 'Oficina', administrador: 'Administrador' };
             usuarios_ = todosUsuarios.map(function (u) {
                 const nombre = [u.nombre, u.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
-                return { id: u.id, etiqueta: nombre + ' — ' + ETIQUETAS_ROL_[u.rol] + (u.id === miId ? ' (yo)' : '') };
+                return { id: u.id, rol: u.rol, etiqueta: nombre + ' — ' + ETIQUETAS_ROL_[u.rol] + (u.id === miId ? ' (yo)' : '') };
             });
         }
         document.getElementById('bloqueSelectorUsuario').style.display = 'flex';
@@ -200,6 +198,7 @@
         selector.value = miId;
         selector.addEventListener('change', function () { pintarEstadisticas_(selector.value); });
     }
+    function rolDe_(userId) { return (usuarios_.find(function (u) { return u.id === userId; }) || {}).rol || rol; }
 
     function formatearMes_(clave) {
         const [anio, mes] = clave.split('-');
@@ -209,7 +208,23 @@
 
     function filaVacia_() { return { confirmados: 0, preparados: 0, cerrados: 0, entregados: 0, ventas: 0 }; }
 
-    function calcularEstadisticas_(userId) {
+    // Para un COMERCIAL (o al administrador viendo a uno), las
+    // estadísticas son del comercial que gestionó cada pedido — el que
+    // estaba asignado al cliente en el momento de crearlo
+    // (propuestas_pedido.comercial_id, fijado solo una vez, al crear
+    // el pedido — ver supabase/area_clientes_schema_fase29_comercial_pedido_y_permisos.sql), NUNCA
+    // el comercial ACTUAL del cliente. Así, si a un comercial le
+    // reasignan sus clientes a otro, no pierde sus ventas ya hechas —
+    // a petición expresa de Eloy (3/12/2026). Por eso aquí se cuentan
+    // las 4 fases con independencia de quién pulsó cada botón (dar de
+    // alta, preparar y entregar normalmente lo hacen otros roles, no
+    // el comercial, pero la VENTA es suya igualmente).
+    //
+    // Para almacén/oficina/administrador (viéndose a sí mismos), las
+    // estadísticas siguen siendo "qué ha hecho cada uno" (quién pulsó
+    // cada fase) — tiene sentido como medida de su propio trabajo, no
+    // de ventas.
+    function calcularEstadisticas_(userId, rolUsuario) {
         const porMes = {};
         const porAnio = {};
         function sumar(bucket, clave, campo) {
@@ -220,6 +235,7 @@
             if (!bucket[clave]) bucket[clave] = filaVacia_();
             bucket[clave].ventas += importe;
         }
+        const esComercial = rolUsuario === 'comercial';
         const FASES = [
             ['confirmado_por', 'confirmado_en', 'confirmados'],
             ['preparado_por', 'preparado_en', 'preparados'],
@@ -227,9 +243,11 @@
             ['entregado_por', 'entregado_en', 'entregados'],
         ];
         propuestasBrutas.forEach(function (p) {
+            const esDelComercial = esComercial && p.comercial_id === userId;
             FASES.forEach(function (fase) {
                 const campoPor = fase[0], campoEn = fase[1], campoContador = fase[2];
-                if (p[campoPor] === userId && p[campoEn]) {
+                const cuenta = esComercial ? (esDelComercial && p[campoEn]) : (p[campoPor] === userId && p[campoEn]);
+                if (cuenta) {
                     const fecha = p[campoEn];
                     const mes = fecha.slice(0, 7);
                     const anio = fecha.slice(0, 4);
@@ -238,9 +256,9 @@
                 }
             });
             // Volumen de ventas €: se cuenta en el mes/año en que el
-            // pedido se confirmó (ver comentario más arriba), atribuido
-            // a quien lo confirmó.
-            if (p.confirmado_por === userId && p.confirmado_en) {
+            // pedido se confirmó (ver comentario más arriba).
+            const cuentaVenta = esComercial ? (esDelComercial && p.confirmado_en) : (p.confirmado_por === userId && p.confirmado_en);
+            if (cuentaVenta) {
                 const fecha = p.confirmado_en;
                 sumarVentas(porMes, fecha.slice(0, 7), p.totalPedido);
                 sumarVentas(porAnio, fecha.slice(0, 4), p.totalPedido);
@@ -255,7 +273,7 @@
     }
 
     function pintarEstadisticas_(userId) {
-        const { porMes, porAnio } = calcularEstadisticas_(userId);
+        const { porMes, porAnio } = calcularEstadisticas_(userId, rolDe_(userId));
 
         const ahora = new Date();
         const claveMesActual = ahora.toISOString().slice(0, 7);
