@@ -222,8 +222,34 @@ window.resolverRolAreaClientesConSimulacion_ = async function (rolesPermitidos, 
     const nombreSimulado = [perfil.nombre, perfil.apellidos].filter(Boolean).join(' ') || '(sin nombre)';
     const banda = document.createElement('div');
     banda.className = 'banda-simulacion';
-    banda.textContent = 'MODO SIMULACIÓN — estás viendo el panel como ' + nombreSimulado + ' (' + perfil.rol +
+    banda.style.display = 'flex';
+    banda.style.alignItems = 'center';
+    banda.style.justifyContent = 'center';
+    banda.style.gap = '14px';
+    banda.style.flexWrap = 'wrap';
+    const textoBanda = document.createElement('span');
+    textoBanda.textContent = 'MODO SIMULACIÓN — estás viendo el panel como ' + nombreSimulado + ' (' + perfil.rol +
         '). Cualquier acción que hagas aquí queda registrada como si la hubiera hecho esa persona.';
+    // Botón propio de salir — igual que en la simulación de clientes
+    // (catalogo.html): cierra la sesión simulada (nunca la de quien
+    // simula, que vive en otro almacenamiento) y cierra la pestaña.
+    // Se añade aquí, no reutilizando el "Cerrar sesión" normal del
+    // navbar (cada página de gestión ya lo cablea a su manera después
+    // de esta llamada), para no pisarle su propio manejador. Bug real
+    // reportado por Eloy (4/12/2026): faltaba este botón.
+    const botonSalirSimulacion = document.createElement('button');
+    botonSalirSimulacion.type = 'button';
+    botonSalirSimulacion.textContent = 'Salir de la simulación';
+    botonSalirSimulacion.style.cssText =
+        'flex:none; width:auto; margin:0; padding:5px 12px; font-size:0.8rem; font-weight:700; ' +
+        'border:1px solid rgba(255,255,255,0.6); border-radius:6px; background:transparent; color:#fff; cursor:pointer;';
+    botonSalirSimulacion.addEventListener('click', async function () {
+        botonSalirSimulacion.disabled = true;
+        try { await cliente.auth.signOut(); } catch (e) { /* no crítico — se cierra igual */ }
+        window.close();
+    });
+    banda.appendChild(textoBanda);
+    banda.appendChild(botonSalirSimulacion);
     document.body.prepend(banda);
     document.body.style.paddingTop = '34px';
 

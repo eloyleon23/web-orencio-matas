@@ -468,6 +468,12 @@
         font-size: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }
     .boton-carrito-anadir:hover { border-color: var(--blue); color: var(--blue); }
+    /* Mientras el precio de mayor todavía está "calculando…" el botón
+       se deshabilita (ver crearBotonCarritoAnadir_) — sin este estilo
+       se veía exactamente igual que habilitado, sin ninguna pista de
+       por qué no reacciona al tocarlo. */
+    .boton-carrito-anadir:disabled { opacity: 0.45; cursor: not-allowed; }
+    .boton-carrito-anadir:disabled:hover { border-color: var(--border); color: var(--muted); }
     .boton-carrito-anadir__mas {
         position: absolute; bottom: -2px; right: -2px;
         width: 14px; height: 14px; border-radius: 50%;
@@ -1152,7 +1158,16 @@ window.abrirDetalleProducto_ = function (p, descuentoPct) {
     botonCarritoDetalle.style.display = 'inline-flex';
     botonCarritoDetalle.dataset.ref = p.ref;
     botonCarritoDetalle.classList.toggle('boton-carrito-anadir--en-pedido', !!window.lineasEnPedido_[p.ref]);
-    botonCarritoDetalle.onclick = function () { window.abrirModalAnadirPedido_(p, precioFinalParaPedido); };
+    // Mismo motivo que crearBotonCarritoAnadir_ en la rejilla: con el
+    // precio todavía "calculando…" se deshabilita, para no guardar una
+    // línea sin precio_unitario cuando el producto sí tiene precio de
+    // mayor de verdad (solo que aún no había llegado).
+    botonCarritoDetalle.disabled = !!p._precioProvisional;
+    botonCarritoDetalle.title = p._precioProvisional ? 'Calculando el precio todavía — espera un momento' : '';
+    botonCarritoDetalle.onclick = function () {
+        if (p._precioProvisional) return;
+        window.abrirModalAnadirPedido_(p, precioFinalParaPedido);
+    };
 
     document.getElementById('modalDetalleOverlay').classList.add('activo');
 };
@@ -2135,12 +2150,28 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         boton.type = 'button';
         boton.className = 'boton-carrito-anadir';
         boton.dataset.ref = p.ref;
-        boton.title = 'Añadir al pedido';
         boton.setAttribute('aria-label', 'Añadir al pedido');
         boton.innerHTML = iconoFA_('cart-shopping') + '<span class="boton-carrito-anadir__mas">+</span>';
         if (window.lineasEnPedido_[p.ref]) boton.classList.add('boton-carrito-anadir--en-pedido');
+        // Mientras el precio de mayor todavía está "calculando…"
+        // (p._precioProvisional, ver crearTarjetaProducto_) se deshabilita
+        // del todo — bug real reportado por Eloy (4/12/2026): si se
+        // añadía al pedido justo en ese momento, la línea se guardaba
+        // sin precio unitario (ni por tanto total), porque
+        // precioFinalParaPedido todavía era null aquí, aunque el
+        // producto SÍ tuviera precio de mayor de verdad (solo que aún
+        // no había llegado). La tarjeta se vuelve a pintar entera en
+        // cuanto llega el precio real, así que el botón se habilita
+        // solo, sin nada más que hacer aquí.
+        if (p._precioProvisional) {
+            boton.disabled = true;
+            boton.title = 'Calculando el precio todavía — espera un momento';
+        } else {
+            boton.title = 'Añadir al pedido';
+        }
         boton.addEventListener('click', function (ev) {
             ev.stopPropagation(); // no abrir el detalle
+            if (p._precioProvisional) return; // defensa extra por si el disabled se saltó algo
             window.abrirModalAnadirPedido_(p, precioFinalParaPedido);
         });
         return boton;
