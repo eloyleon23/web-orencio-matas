@@ -47,6 +47,14 @@
     .fila-accion-notif .interruptor { width: 38px; height: 22px; }
     .fila-accion-notif .interruptor__pista::before { width: 16px; height: 16px; }
     .fila-accion-notif .interruptor input:checked + .interruptor__pista::before { transform: translateX(16px); }
+    .fila-personal-almacen input { padding: 6px 8px; font-size: 0.85rem; margin: 0; }
+    .fila-personal-almacen--inactivo { opacity: 0.55; }
+    .tarjeta-config .tabla-scroll table { font-size: 0.88rem; }
+    .enlace-boton-tabla {
+        border: none; background: none; color: var(--blue); cursor: pointer; font-size: 0.82rem;
+        font-weight: 600; padding: 0; margin-right: 10px;
+    }
+    .enlace-boton-tabla--peligro { color: var(--danger); }
 </style>
 </head>
 <body>
@@ -114,6 +122,32 @@
                     <p class="aviso aviso--ok" id="avisoGuardadoClientes" style="margin-top:12px;">Preferencia guardada.</p>
                     <p class="aviso aviso--error" id="avisoErrorClientes" style="margin-top:12px;"></p>
                     <p class="ayuda" id="ultimaModificacionClientes" style="margin-top:10px; font-size:0.8rem;"></p>
+                </div>
+
+                <div class="tarjeta-config" style="max-width:720px;">
+                    <h2>Personal de almacén</h2>
+                    <p class="tarjeta-config__ayuda">Personas que trabajan en la gestión de pedidos — se usan para elegir quién edita cada pedido. El número es el mismo que tienen en Sage, para poder relacionar.</p>
+
+                    <form id="formNuevoPersonal" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px;">
+                        <div style="flex:1; min-width:160px;">
+                            <label for="nuevoPersonalNombre" style="font-size:0.8rem; font-weight:600;">Nombre</label>
+                            <input id="nuevoPersonalNombre" required style="margin:4px 0 0;">
+                        </div>
+                        <div style="width:140px;">
+                            <label for="nuevoPersonalNumero" style="font-size:0.8rem; font-weight:600;">Número (Sage)</label>
+                            <input id="nuevoPersonalNumero" required style="margin:4px 0 0;">
+                        </div>
+                        <button type="submit" class="boton-principal" style="width:auto; margin:0; padding:9px 16px;">Añadir</button>
+                    </form>
+                    <div class="aviso aviso--error" id="avisoErrorPersonal" style="margin-bottom:10px;"></div>
+
+                    <div class="tabla-scroll tabla-adaptativa">
+                    <table>
+                        <thead><tr><th>Nombre</th><th>Número</th><th>Estado</th><th></th></tr></thead>
+                        <tbody id="tablaPersonalAlmacen"></tbody>
+                    </table>
+                    </div>
+                    <p class="ayuda" id="ayudaPersonalVacio" style="display:none; margin-top:10px;">Todavía no hay nadie dado de alta.</p>
                 </div>
             </div>
 
@@ -273,6 +307,124 @@
         avisoGuardadoClientes.classList.add('activo');
         setTimeout(function () { avisoGuardadoClientes.classList.remove('activo'); }, 2500);
     });
+
+    // ── Tarjeta 3: personal de almacén (Fase 33, 4/12/2026) ──────────
+    const tablaPersonal = document.getElementById('tablaPersonalAlmacen');
+    const avisoErrorPersonal = document.getElementById('avisoErrorPersonal');
+    const ayudaPersonalVacio = document.getElementById('ayudaPersonalVacio');
+    let filasPersonal_ = [];
+
+    async function cargarPersonal_() {
+        const { data, error: errorCarga } = await cliente
+            .from('personal_almacen')
+            .select('id, nombre, numero_sage, activo')
+            .order('activo', { ascending: false })
+            .order('nombre', { ascending: true });
+        if (errorCarga) {
+            avisoErrorPersonal.textContent = 'No se ha podido cargar el personal: ' + errorCarga.message;
+            avisoErrorPersonal.classList.add('activo');
+            return;
+        }
+        filasPersonal_ = data || [];
+        pintarPersonal_();
+    }
+
+    function pintarPersonal_() {
+        ayudaPersonalVacio.style.display = filasPersonal_.length ? 'none' : 'block';
+        tablaPersonal.innerHTML = filasPersonal_.map(function (p) {
+            return '<tr class="fila-personal-almacen' + (p.activo === false ? ' fila-personal-almacen--inactivo' : '') + '" data-id="' + p.id + '">' +
+                '<td class="celda-nombre">' + escapar_(p.nombre) + '</td>' +
+                '<td class="celda-numero">' + escapar_(p.numero_sage) + '</td>' +
+                '<td>' + (p.activo === false ? 'Baja' : 'Activo') + '</td>' +
+                '<td style="white-space:nowrap;">' +
+                    '<button type="button" class="enlace-boton-tabla" data-accion="editar">Editar</button>' +
+                    '<button type="button" class="enlace-boton-tabla' + (p.activo === false ? '' : ' enlace-boton-tabla--peligro') + '" data-accion="baja">' + (p.activo === false ? 'Reactivar' : 'Dar de baja') + '</button>' +
+                '</td>' +
+            '</tr>';
+        }).join('');
+    }
+
+    tablaPersonal.addEventListener('click', async function (ev) {
+        const boton = ev.target.closest('button[data-accion]');
+        if (!boton) return;
+        const fila = boton.closest('tr');
+        const id = fila.dataset.id;
+        const persona = filasPersonal_.find(function (p) { return p.id === id; });
+        if (!persona) return;
+
+        if (boton.dataset.accion === 'baja') {
+            const confirmado = await window.confirmarModal_(
+                persona.activo === false ? 'Reactivar persona' : 'Dar de baja',
+                persona.activo === false
+                    ? '"' + persona.nombre + '" volverá a aparecer para elegir como editor de un pedido.'
+                    : '"' + persona.nombre + '" dejará de aparecer para elegir como editor de un pedido (no se borra: queda registrada en lo ya hecho).',
+                persona.activo === false ? 'Reactivar' : 'Dar de baja',
+                persona.activo !== false
+            );
+            if (!confirmado) return;
+            const { error: errorBaja } = await cliente.from('personal_almacen').update({ activo: persona.activo === false }).eq('id', id);
+            if (errorBaja) {
+                avisoErrorPersonal.textContent = 'No se ha podido actualizar: ' + errorBaja.message;
+                avisoErrorPersonal.classList.add('activo');
+                return;
+            }
+            await cargarPersonal_();
+            return;
+        }
+
+        if (boton.dataset.accion === 'editar') {
+            const celdaNombre = fila.querySelector('.celda-nombre');
+            const celdaNumero = fila.querySelector('.celda-numero');
+            celdaNombre.innerHTML = '<input value="' + escapar_(persona.nombre) + '">';
+            celdaNumero.innerHTML = '<input value="' + escapar_(persona.numero_sage) + '" style="width:90px;">';
+            boton.textContent = 'Guardar';
+            boton.dataset.accion = 'guardar';
+            return;
+        }
+
+        if (boton.dataset.accion === 'guardar') {
+            const nuevoNombre = fila.querySelector('.celda-nombre input').value.trim();
+            const nuevoNumero = fila.querySelector('.celda-numero input').value.trim();
+            if (!nuevoNombre || !nuevoNumero) return;
+            boton.disabled = true;
+            const { error: errorGuardar } = await cliente.from('personal_almacen')
+                .update({ nombre: nuevoNombre, numero_sage: nuevoNumero }).eq('id', id);
+            boton.disabled = false;
+            if (errorGuardar) {
+                avisoErrorPersonal.textContent = 'No se ha podido guardar: ' + errorGuardar.message;
+                avisoErrorPersonal.classList.add('activo');
+                return;
+            }
+            await cargarPersonal_();
+        }
+    });
+
+    document.getElementById('formNuevoPersonal').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        avisoErrorPersonal.classList.remove('activo');
+        const inputNombre = document.getElementById('nuevoPersonalNombre');
+        const inputNumero = document.getElementById('nuevoPersonalNumero');
+        const nombre = inputNombre.value.trim();
+        const numero = inputNumero.value.trim();
+        if (!nombre || !numero) return;
+
+        const boton = this.querySelector('button[type="submit"]');
+        boton.disabled = true;
+        const { error: errorAlta } = await cliente.from('personal_almacen').insert({
+            nombre: nombre, numero_sage: numero, creado_por: resultado.sesion.user.id,
+        });
+        boton.disabled = false;
+        if (errorAlta) {
+            avisoErrorPersonal.textContent = 'No se ha podido añadir: ' + errorAlta.message;
+            avisoErrorPersonal.classList.add('activo');
+            return;
+        }
+        inputNombre.value = '';
+        inputNumero.value = '';
+        await cargarPersonal_();
+    });
+
+    await cargarPersonal_();
 })();
 </script>
 </body>
