@@ -252,8 +252,8 @@
     .modal-etiquetas__campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
     .modal-etiquetas__campo label { font-size: 0.8rem; color: var(--muted); }
     .modal-etiquetas__campo input, .modal-etiquetas__campo select { margin: 0; }
-    .modal-etiquetas__fila { display: flex; gap: 10px; }
-    .modal-etiquetas__fila > .modal-etiquetas__campo { flex: 1; }
+    .modal-etiquetas__fila { display: flex; gap: 10px; flex-wrap: wrap; }
+    .modal-etiquetas__fila > .modal-etiquetas__campo { flex: 1; min-width: 140px; }
     .modal-etiquetas__check {
         display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 0.85rem;
         color: var(--dark); font-weight: 600;
@@ -3262,6 +3262,12 @@
                 modalAvisoError.classList.add('activo');
                 return false;
             }
+            // Ya guardado en Supabase y en "p" — repintar ya, sin
+            // esperar a que además cambie de estado: si el cambio de
+            // estado que viene después falla (p.ej. una transición no
+            // permitida), estos datos ya guardados no deben quedarse
+            // sin verse en la tabla hasta un refresco manual.
+            repintar_();
             return true;
         }
 

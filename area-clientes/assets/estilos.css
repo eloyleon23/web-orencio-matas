@@ -218,6 +218,23 @@ input:focus, textarea:focus {
     outline-offset: 1px;
 }
 
+/* Un <input type="date"> vacío, en móvil, puede renderizar más alto
+   que el resto de inputs de la misma fila (el hueco reservado para el
+   icono nativo del calendario no se ajusta igual que el texto) y
+   además el propio icono puede quedar invisible cuando no hay fecha
+   seleccionada (bug real reportado por Eloy, 5/12/2026): se fuerza
+   aquí la misma altura/padding que un input normal y se garantiza que
+   el icono siempre se vea, con o sin valor. */
+input[type="date"] {
+    min-height: 44px;
+    line-height: normal;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 1;
+    filter: none;
+    cursor: pointer;
+}
+
 select {
     /* Mismo motivo que "input, textarea" de arriba: sin un "width"
        propio, un <select> se dimensiona de forma nativa al ancho de
