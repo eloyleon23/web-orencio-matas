@@ -2579,7 +2579,7 @@
         abrirModal_(pedidoIdDestacado);
     }
 
-    function pintarModal_(p) {
+    function pintarModal_(p, omitirConservarSeguimientoSinGuardar) {
         // Antes de reconstruir el HTML (lo que pasa cada vez que se
         // sustituye/quita/añade un producto, no solo al pulsar
         // "Guardar"), se vuelcan a "p.lineas" los valores que el
@@ -2609,21 +2609,37 @@
             // Mismo problema y mismo arreglo con el bloque de
             // transportista/albarán/factura/bultos/fecha estimada —
             // también se guarda a mano con el mismo botón "Guardar".
-            const inputTransportistaPrevio = contenido.querySelector('#inputTransportista');
-            if (inputTransportistaPrevio) p.transportista = (inputTransportistaPrevio.value || '').trim() || 'Reparto propio';
-            const inputSeguimientoPrevio = contenido.querySelector('#inputSeguimiento');
-            if (inputSeguimientoPrevio) p.numero_seguimiento = (inputSeguimientoPrevio.value || '').trim();
-            const inputAlbaranPrevio = contenido.querySelector('#inputAlbaran');
-            if (inputAlbaranPrevio) p.albaran = (inputAlbaranPrevio.value || '').trim();
-            const inputFacturaPrevio = contenido.querySelector('#inputFactura');
-            if (inputFacturaPrevio) p.factura = (inputFacturaPrevio.value || '').trim();
-            const inputBultosPrevio = contenido.querySelector('#inputBultos');
-            if (inputBultosPrevio) {
-                const valorBultosPrevio = (inputBultosPrevio.value || '').trim();
-                p.bultos = valorBultosPrevio ? parseInt(valorBultosPrevio, 10) : null;
+            //
+            // "omitirConservarSeguimientoSinGuardar" (bug real
+            // reportado por Eloy, 5/12/2026, fase 36): cuando este
+            // repintado viene de haber AVANZADO DE ESTADO (con bultos/
+            // albarán/factura ya recién guardados en Supabase y en "p"
+            // por avanzarEstadoPedido_), el formulario QUE TODAVÍA SE
+            // VE en pantalla es el de ANTES de la transición — sin
+            // esos valores. Sin este flag, el bloque de abajo los
+            // leía de ese formulario ya desactualizado y SOBRESCRIBÍA
+            // los valores recién guardados en "p" con los viejos
+            // (vacíos), justo antes de volver a pintar con ellos ya
+            // vacíos — se perdían de la modal (y, al ser el mismo "p"
+            // que usa la tabla, también de la tabla en el siguiente
+            // repintado) hasta refrescar la página entera.
+            if (!omitirConservarSeguimientoSinGuardar) {
+                const inputTransportistaPrevio = contenido.querySelector('#inputTransportista');
+                if (inputTransportistaPrevio) p.transportista = (inputTransportistaPrevio.value || '').trim() || 'Reparto propio';
+                const inputSeguimientoPrevio = contenido.querySelector('#inputSeguimiento');
+                if (inputSeguimientoPrevio) p.numero_seguimiento = (inputSeguimientoPrevio.value || '').trim();
+                const inputAlbaranPrevio = contenido.querySelector('#inputAlbaran');
+                if (inputAlbaranPrevio) p.albaran = (inputAlbaranPrevio.value || '').trim();
+                const inputFacturaPrevio = contenido.querySelector('#inputFactura');
+                if (inputFacturaPrevio) p.factura = (inputFacturaPrevio.value || '').trim();
+                const inputBultosPrevio = contenido.querySelector('#inputBultos');
+                if (inputBultosPrevio) {
+                    const valorBultosPrevio = (inputBultosPrevio.value || '').trim();
+                    p.bultos = valorBultosPrevio ? parseInt(valorBultosPrevio, 10) : null;
+                }
+                const inputFechaEstimadaPrevio = contenido.querySelector('#inputFechaEstimadaEntrega');
+                if (inputFechaEstimadaPrevio) p.fecha_estimada_entrega = inputFechaEstimadaPrevio.value || '';
             }
-            const inputFechaEstimadaPrevio = contenido.querySelector('#inputFechaEstimadaEntrega');
-            if (inputFechaEstimadaPrevio) p.fecha_estimada_entrega = inputFechaEstimadaPrevio.value || '';
         }
         const puedeRectificar = (rol === 'almacen' || rol === 'administrador') && ESTADOS_EDITABLES_LINEAS_.includes(p.estado);
         const siguienteEstado = (TRANSICION_POR_ROL_[rol] || {})[p.estado];
@@ -3359,7 +3375,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                try { pintarModal_(p); } catch (e) { console.error('Error al repintar la modal tras avanzar de estado:', e); }
+                try { pintarModal_(p, true); } catch (e) { console.error('Error al repintar la modal tras avanzar de estado:', e); }
                 if (resultadoExtra.imprimirEtiquetas) abrirModalEtiquetas_(p);
             });
         }
@@ -3385,7 +3401,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                try { pintarModal_(p); } catch (e) { console.error('Error al repintar la modal tras retroceder de estado:', e); }
+                try { pintarModal_(p, true); } catch (e) { console.error('Error al repintar la modal tras retroceder de estado:', e); }
             });
         }
 
@@ -3409,7 +3425,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                try { pintarModal_(p); } catch (e) { console.error('Error al repintar la modal tras rechazar el pedido:', e); }
+                try { pintarModal_(p, true); } catch (e) { console.error('Error al repintar la modal tras rechazar el pedido:', e); }
             });
         }
 
@@ -3432,7 +3448,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                try { pintarModal_(p); } catch (e) { console.error('Error al repintar la modal tras reactivar el pedido:', e); }
+                try { pintarModal_(p, true); } catch (e) { console.error('Error al repintar la modal tras reactivar el pedido:', e); }
             });
         }
     }
