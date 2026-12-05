@@ -1412,12 +1412,28 @@
         const { error: errorEstado } = await cliente.from('propuestas_pedido').update(cambiosEstado).eq('id', p.id);
         if (errorEstado) return { ok: false, error: errorEstado.message };
 
-        p.estado = nuevoEstado;
-        if (extra) Object.assign(p, extra);
-        if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
-        p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
-        await marcarEditadoPorMi_(p, nombreManual);
-        repintar_();
+        // A partir de aquí ya está guardado en Supabase — el resto es
+        // reflejarlo en memoria y repintar. Se envuelve en try/catch
+        // (bug real reportado por Eloy, 5/12/2026): si algo de esto
+        // lanzaba una excepción sin capturar (p.ej. al repintar una fila
+        // con un dato inesperado), toda la función quedaba colgada a
+        // medias — el cambio ya guardado en la base de datos no se veía
+        // reflejado ni en la tabla ni en la propia modal hasta refrescar
+        // la página, aunque el estado SÍ hubiera avanzado de verdad.
+        try {
+            p.estado = nuevoEstado;
+            if (extra) Object.assign(p, extra);
+            if (nuevoEstado === 'entregada') p.entregado_en = new Date().toISOString();
+            p.dias = diasEntre_(p.enviado_en || p.creado_en, p.entregado_en || new Date());
+            await marcarEditadoPorMi_(p, nombreManual);
+        } catch (e) {
+            console.error('Error al reflejar el cambio de estado ya guardado:', e);
+        }
+        try {
+            repintar_();
+        } catch (e) {
+            console.error('Error al repintar la tabla tras el cambio de estado:', e);
+        }
 
         // Aviso por correo (Fase 6) — al cliente en en_reparto/entregada,
         // a almacén/administrador en en_preparacion, a oficina/
@@ -3343,7 +3359,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                pintarModal_(p);
+                try { pintarModal_(p); } catch (e) { console.error('Error al repintar la modal tras avanzar de estado:', e); }
                 if (resultadoExtra.imprimirEtiquetas) abrirModalEtiquetas_(p);
             });
         }
@@ -3369,7 +3385,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                pintarModal_(p);
+                try { pintarModal_(p); } catch (e) { console.error('Error al repintar la modal tras retroceder de estado:', e); }
             });
         }
 
@@ -3393,7 +3409,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                pintarModal_(p);
+                try { pintarModal_(p); } catch (e) { console.error('Error al repintar la modal tras rechazar el pedido:', e); }
             });
         }
 
@@ -3416,7 +3432,7 @@
                     modalAvisoError.classList.add('activo');
                     return;
                 }
-                pintarModal_(p);
+                try { pintarModal_(p); } catch (e) { console.error('Error al repintar la modal tras reactivar el pedido:', e); }
             });
         }
     }
