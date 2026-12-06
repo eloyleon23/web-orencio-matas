@@ -815,6 +815,16 @@
                 '<div class="bloque-validacion-cliente">' +
                     '<div class="interruptor-fila">' +
                         '<div class="interruptor-fila__texto">' +
+                            '<div class="interruptor-fila__titulo">Cliente activo</div>' +
+                            '<div class="interruptor-fila__ayuda">Si se desactiva, este cliente deja de poder entrar al área de clientes de inmediato — igual que "Bloquear"/"Reactivar" en el menú de la fila.</div>' +
+                        '</div>' +
+                        '<label class="interruptor">' +
+                            '<input type="checkbox" id="editarClienteActivo"' + (c.activo ? ' checked' : '') + '>' +
+                            '<span class="interruptor__pista"></span>' +
+                        '</label>' +
+                    '</div>' +
+                    '<div class="interruptor-fila">' +
+                        '<div class="interruptor-fila__texto">' +
                             '<div class="interruptor-fila__titulo">Permite hacer pedidos online</div>' +
                             '<div class="interruptor-fila__ayuda" id="ayudaPermitePedidosCliente"></div>' +
                         '</div>' +
@@ -847,6 +857,41 @@
         // de la fila, para que surtan efecto (y, en el caso de
         // activar pedidos, avisen al cliente) al momento, sin
         // depender de que además se guarde el resto del formulario.
+        // "Cliente activo" — mismo UPDATE inmediato y mismo criterio de
+        // confirmación que el botón "Bloquear"/"Reactivar" del menú de
+        // tres puntos de la fila (confirmación extra solo al bloquear,
+        // para evitar un clic accidental que deje a un cliente sin
+        // acceso sin querer; nunca al reactivar).
+        const checkActivo = document.getElementById('editarClienteActivo');
+        checkActivo.addEventListener('change', async function () {
+            const activar = checkActivo.checked;
+            if (!activar) {
+                const confirmado = await window.confirmarModal_(
+                    'Bloquear acceso',
+                    'Este cliente dejará de poder entrar al área de clientes de inmediato. Podrás reactivarlo cuando quieras — no se borra nada.',
+                    'Bloquear acceso',
+                    true
+                );
+                if (!confirmado) { checkActivo.checked = true; return; }
+            }
+
+            checkActivo.disabled = true;
+            const { error: errorActivo } = await cliente.from('clientes').update({ activo: activar }).eq('id', c.id);
+            checkActivo.disabled = false;
+
+            if (errorActivo) {
+                const avisoModalError = document.getElementById('modalEditarClienteAvisoError');
+                avisoModalError.textContent = 'No se ha podido guardar: ' + errorActivo.message;
+                avisoModalError.classList.add('activo');
+                checkActivo.checked = !activar;
+                return;
+            }
+
+            c.activo = activar;
+            c.textoBusqueda = construirTextoBusqueda_(c);
+            repintar_();
+        });
+
         const checkPermitePedidos = document.getElementById('editarClientePermitePedidos');
         const ayudaPermitePedidos = document.getElementById('ayudaPermitePedidosCliente');
         function actualizarAyudaPermitePedidos_() {
