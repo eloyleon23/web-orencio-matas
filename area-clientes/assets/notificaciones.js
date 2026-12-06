@@ -297,7 +297,7 @@ window.iniciarNotificaciones_ = async function (cliente, miId, miToken) {
         banner.style.background = activado ? 'var(--ok-soft)' : 'var(--danger-soft)';
         banner.style.color = activado ? 'var(--ok)' : 'var(--danger)';
         banner.innerHTML =
-            '<span>' + (activado ? 'Ya puedes hacer pedidos online — recarga la página para empezar.' : 'Tu cuenta ya no permite hacer pedidos online.') + '</span>' +
+            '<span>' + (activado ? 'Ya puedes hacer pedidos online — recarga la página para empezar.' : 'Se ha deshabilitado temporalmente la realización de pedidos online.') + '</span>' +
             '<button type="button" class="boton-principal" style="width:auto; margin:0; padding:8px 16px;" id="botonRecargarAvisoPedidos">Recargar</button>' +
             '<button type="button" class="boton-secundario" style="width:auto; margin:0; padding:8px 16px;" id="botonCerrarAvisoPedidos" aria-label="Cerrar">✕</button>';
         document.getElementById('botonRecargarAvisoPedidos').addEventListener('click', function () { window.location.reload(); });
