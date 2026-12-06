@@ -96,6 +96,14 @@ window.generarResumenClientePdf_ = async function (resumen) {
     ]);
     y += 6;
 
+    tituloSeccion_('Validación y pedidos online');
+    filaDatos_([
+        ['Cliente validado', config.validado ? 'Sí' : 'No'],
+        ['Fecha de validación', config.validado && config.validado_en ? formatearFecha_(config.validado_en) : '—'],
+        ['Puede hacer pedidos online', config.permite_pedidos_online ? 'Habilitado' : 'Deshabilitado'],
+    ]);
+    y += 6;
+
     tituloSeccion_('Configuración comercial');
     filaDatos_([
         ['Descuento general', (config.descuento_pct || 0) + ' %'],

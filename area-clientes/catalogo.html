@@ -1156,7 +1156,10 @@ window.abrirDetalleProducto_ = function (p, descuentoPct) {
     // detalle abierto a la vez) al que se le actualiza la referencia y
     // el estado verde/gris en cada apertura.
     const botonCarritoDetalle = document.getElementById('modalDetalleBotonCarrito');
-    botonCarritoDetalle.style.display = 'inline-flex';
+    // Fase 34 (6/12/2026): sin pedidos activados, la vista de detalle
+    // no ofrece ninguna forma de añadir al pedido (ni el botón ni, por
+    // tanto, la modal de unidades sueltas/cajas que abre).
+    botonCarritoDetalle.style.display = window.permitePedidosOnlineCliente_ === false ? 'none' : 'inline-flex';
     botonCarritoDetalle.dataset.ref = p.ref;
     botonCarritoDetalle.classList.toggle('boton-carrito-anadir--en-pedido', !!window.lineasEnPedido_[p.ref]);
     // Mismo motivo que crearBotonCarritoAnadir_ en la rejilla: con el
@@ -1850,6 +1853,19 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // "actuar en nombre del cliente": visible también en simulación.
     window.iniciarAyudaCliente_();
 
+    // "?guia=1" (Fase 34, 6/12/2026) — enlace del correo/chat de
+    // bienvenida al activar los pedidos: abre la ayuda y arranca
+    // directamente el recorrido guiado, sin que el cliente tenga que
+    // encontrar el botón de Ayuda por su cuenta.
+    if (new URLSearchParams(window.location.search).get('guia') === '1') {
+        const botonAyuda = document.getElementById('botonAyuda');
+        if (botonAyuda) {
+            botonAyuda.click();
+            const botonTour = document.getElementById('botonIniciarTourCliente');
+            if (botonTour) botonTour.click();
+        }
+    }
+
     const promesaDatosCliente_ = cliente
         .from('clientes')
         .select(
@@ -1904,6 +1920,17 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
         document.getElementById('modalPedidoEnviar').style.display = 'none';
         document.getElementById('modalPedidoAvisoMinimo').textContent = 'Tu cuenta no permite enviar pedidos online — contacta con tu comercial para tramitarlo.';
         document.getElementById('modalPedidoAvisoMinimo').style.display = 'block';
+
+        // Fase 34 (6/12/2026): mientras el cliente no tenga los
+        // pedidos activados, se quita del DOM (no solo se oculta con
+        // CSS) todo lo que invite a comprar — el enlace "Mis pedidos",
+        // el botón flotante "Ver mi pedido" y, más abajo en
+        // crearBotonCarritoAnadir_/abrirDetalleProducto_, los botones
+        // de añadir al carrito del grid y de la vista de detalle.
+        const enlaceMisPedidosEl = document.getElementById('enlaceMisPedidos');
+        if (enlaceMisPedidosEl) enlaceMisPedidosEl.remove();
+        const botonMiPedidoEl = document.getElementById('btnMiPedido');
+        if (botonMiPedidoEl) botonMiPedidoEl.remove();
     }
 
     // Descuento por familia/artículo (Fase 32, 4/12/2026): cuando
@@ -2212,6 +2239,9 @@ document.getElementById('modalPedidoEnviar').addEventListener('click', async fun
     // administrador pueden crear un pedido en nombre del cliente
     // mientras lo simulan.
     function crearBotonCarritoAnadir_(p, precioFinalParaPedido) {
+        // Fase 34 (6/12/2026): sin pedidos activados, ni rastro del
+        // botón de añadir al carrito en el grid.
+        if (window.permitePedidosOnlineCliente_ === false) return null;
         const boton = document.createElement('button');
         boton.type = 'button';
         boton.className = 'boton-carrito-anadir';
