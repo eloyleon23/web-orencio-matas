@@ -188,11 +188,10 @@
         return;
     }
 
-    document.getElementById('enlaceMisPedidos').style.display = '';
     if (enSimulacion) document.getElementById('enlaceMisPedidos').href = 'mis-pedidos.html?simulacion=1';
 
     const [{ data: datosCliente }, { data: ultimoPedido }] = await Promise.all([
-        cliente.from('clientes').select('empresa, created_at, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)').eq('id', perfil.cliente_id).maybeSingle(),
+        cliente.from('clientes').select('empresa, created_at, permite_pedidos_online, comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)').eq('id', perfil.cliente_id).maybeSingle(),
         cliente.from('propuestas_pedido').select('creado_en, enviado_en').eq('cliente_id', perfil.cliente_id).neq('estado', 'borrador').order('creado_en', { ascending: false }).limit(1).maybeSingle(),
     ]);
 
@@ -207,6 +206,14 @@
     document.getElementById('datoUltimoPedido').textContent = ultimoPedido ? formatearFecha_(ultimoPedido.enviado_en || ultimoPedido.creado_en) : 'Todavía no has hecho ningún pedido';
     document.getElementById('datoUltimoAcceso').textContent = formatearFechaHora_(perfil.ultimo_acceso_en);
     document.getElementById('datoAlta').textContent = datosCliente ? formatearFecha_(datosCliente.created_at) : '—';
+
+    // Fase 34 (6/12/2026): sin pedidos activados, ni rastro en el DOM
+    // del enlace "Mis pedidos" — mismo criterio que catalogo.html.
+    if (datosCliente && datosCliente.permite_pedidos_online === false) {
+        document.getElementById('enlaceMisPedidos').remove();
+    } else {
+        document.getElementById('enlaceMisPedidos').style.display = '';
+    }
 
     // Acciones concretas que desencadenan un correo al cliente — a
     // petición de Eloy (1/12/2026), además del interruptor general

@@ -275,13 +275,63 @@ window.iniciarNotificaciones_ = async function (cliente, miId, miToken) {
         boton.classList.remove('boton-recargar-tabla--girando');
     });
 
+    // Fase 34 (6/12/2026): solo para un cliente (en gestión
+    // "miClienteId" sale siempre null, ver más arriba) — en cada
+    // refresco se comprueba si se le ha bloqueado el acceso
+    // (clientes.activo) o si se le ha activado/desactivado la
+    // posibilidad de hacer pedidos online, por si pasa mientras ya
+    // tiene la página abierta, sin esperar a que recargue o vuelva a
+    // entrar. Nunca bloquea nada si la consulta falla.
+    let permitePedidosConocido_ = null;
+    function mostrarAvisoCambioPedidos_(activado) {
+        let banner = document.getElementById('avisoCambioPedidosOnline');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'avisoCambioPedidosOnline';
+            banner.style.cssText =
+                'position:fixed; left:0; right:0; bottom:0; z-index:500; padding:12px 16px; ' +
+                'display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; ' +
+                'font-size:0.9rem; font-weight:600; box-shadow:0 -2px 10px rgba(15,23,42,0.15);';
+            document.body.appendChild(banner);
+        }
+        banner.style.background = activado ? 'var(--ok-soft)' : 'var(--danger-soft)';
+        banner.style.color = activado ? 'var(--ok)' : 'var(--danger)';
+        banner.innerHTML =
+            '<span>' + (activado ? 'Ya puedes hacer pedidos online — recarga la página para empezar.' : 'Se ha deshabilitado temporalmente la realización de pedidos online.') + '</span>' +
+            '<button type="button" class="boton-principal" style="width:auto; margin:0; padding:8px 16px;" id="botonRecargarAvisoPedidos">Recargar</button>' +
+            '<button type="button" class="boton-secundario" style="width:auto; margin:0; padding:8px 16px;" id="botonCerrarAvisoPedidos" aria-label="Cerrar">✕</button>';
+        document.getElementById('botonRecargarAvisoPedidos').addEventListener('click', function () { window.location.reload(); });
+        document.getElementById('botonCerrarAvisoPedidos').addEventListener('click', function () { banner.remove(); });
+    }
+    async function comprobarEstadoCliente_() {
+        if (!miClienteId) return;
+        try {
+            const { data: estadoCliente } = await cliente.from('clientes').select('activo, permite_pedidos_online').eq('id', miClienteId).maybeSingle();
+            if (!estadoCliente) return;
+            if (estadoCliente.activo === false) {
+                await cliente.auth.signOut();
+                window.location.href = 'index.html';
+                return;
+            }
+            const permiteAhora = estadoCliente.permite_pedidos_online !== false;
+            if (permitePedidosConocido_ === null) {
+                permitePedidosConocido_ = permiteAhora;
+            } else if (permiteAhora !== permitePedidosConocido_) {
+                permitePedidosConocido_ = permiteAhora;
+                mostrarAvisoCambioPedidos_(permiteAhora);
+            }
+        } catch (e) { /* nunca bloquea nada si falla */ }
+    }
+
     await cargar_();
     actualizarBadge_();
+    await comprobarEstadoCliente_();
 
     // Refresco periódico — así un cambio de estado hecho por otro
     // usuario (u otra pestaña propia) acaba encendiendo la campana sin
     // tener que recargar la página.
     setInterval(async function () {
+        await comprobarEstadoCliente_();
         // Para detectar qué avisos son NUEVOS desde el refresco
         // anterior (y no simplemente "todavía sin leer") — si la
         // modal de chat está abierta y le llega un mensaje nuevo, se

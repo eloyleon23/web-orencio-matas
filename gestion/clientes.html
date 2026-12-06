@@ -61,6 +61,8 @@
                         <th data-campo="comercialNombre">Comercial <span class="icono-orden">▾</span></th>
                         <th data-campo="ultimo_acceso">Último acceso <span class="icono-orden">▾</span></th>
                         <th data-campo="estado">Estado <span class="icono-orden">▾</span></th>
+                        <th data-campo="permitePedidosOnline">Pedidos <span class="icono-orden">▾</span></th>
+                        <th data-campo="validadoEn">Validado el <span class="icono-orden">▾</span></th>
                     </tr></thead>
                     <tbody id="cuerpoTabla"></tbody>
                 </table>
@@ -116,9 +118,75 @@
     .modal-editar-cliente h2 { margin: 0 0 14px; padding-right: 30px; }
     .modal-editar-cliente__acciones { margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px; }
     .modal-editar-cliente__acciones button { width: auto; margin: 0; }
+
+    /* Interruptor (slide) — Fase 34 (6/12/2026): mismo componente que
+       configuracion.html (no compartido en estilos.css porque allí
+       tampoco lo está), para "Permite hacer pedidos online". */
+    .interruptor-fila { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 16px 0 4px; }
+    .interruptor-fila__texto { min-width: 0; }
+    .interruptor-fila__titulo { font-weight: 600; font-size: 0.92rem; }
+    .interruptor-fila__ayuda { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .interruptor { position: relative; display: inline-block; width: 44px; height: 26px; flex: none; }
+    .interruptor input { opacity: 0; width: 0; height: 0; }
+    .interruptor__pista {
+        position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 999px;
+        transition: background 0.2s ease;
+    }
+    .interruptor__pista::before {
+        content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+        background: var(--white); border-radius: 50%; transition: transform 0.2s ease;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    }
+    .interruptor input:checked + .interruptor__pista { background: var(--blue); }
+    .interruptor input:checked + .interruptor__pista::before { transform: translateX(18px); }
+    .interruptor input:disabled + .interruptor__pista { opacity: 0.5; cursor: default; }
+
+    .bloque-validacion-cliente {
+        margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+    }
+    .bloque-validacion-cliente__botones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .bloque-validacion-cliente__botones a, .bloque-validacion-cliente__botones button { width: auto; margin: 0; }
+    .bloque-validacion-cliente__fecha { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+
+    /* Modal "¿Ya has revisado la configuración?" — mismo patrón visual
+       que .modal-confirmar (supabase-client.js) pero con un botón
+       intermedio además de "Aceptar"/X, así que se construye aparte. */
+    .modal-validar-overlay {
+        display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+        align-items: center; justify-content: center; z-index: 260; padding: 16px;
+    }
+    .modal-validar-overlay.activo { display: flex; }
+    .modal-validar {
+        background: var(--white); border-radius: var(--radius); max-width: 420px; width: 100%;
+        padding: 22px 24px; box-shadow: var(--sombra); position: relative;
+    }
+    .modal-validar__cerrar-x {
+        position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%;
+        border: none; background: var(--light); color: var(--muted); font-size: 1.05rem; cursor: pointer;
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .modal-validar__cerrar-x:hover { background: var(--danger-soft); color: var(--danger); }
+    .modal-validar h3 { margin: 0 0 10px; padding-right: 26px; font-size: 1.05rem; }
+    .modal-validar p { margin: 0 0 18px; color: var(--dark); font-size: 0.92rem; line-height: 1.5; }
+    .modal-validar__botones { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+    .modal-validar__botones button { width: auto; margin: 0; }
 </style>
 <div class="modal-editar-cliente-overlay" id="modalEditarClienteOverlay">
     <div class="modal-editar-cliente" id="modalEditarClienteContenido"></div>
+</div>
+
+<!-- Modal "¿Ya has revisado la configuración?" — Fase 34 (6/12/2026),
+     se abre al pulsar "Cliente validado" en el modal de Editar. -->
+<div class="modal-validar-overlay" id="modalValidarOverlay">
+    <div class="modal-validar">
+        <button type="button" class="modal-validar__cerrar-x" id="modalValidarCerrarX" aria-label="Cerrar">✕</button>
+        <h3>¿Ya has revisado la configuración?</h3>
+        <p>Antes de marcar este cliente como validado, confirma que ya has revisado y actualizado su configuración comercial (descuentos, condiciones, pedido mínimo…) en "Personalizar".</p>
+        <div class="modal-validar__botones">
+            <button type="button" class="boton-secundario" id="modalValidarIrConfiguracion">Ir a configuración</button>
+            <button type="button" class="boton-principal" id="modalValidarAceptar">Aceptar</button>
+        </div>
+    </div>
 </div>
 
 <!-- Modal "Nuevo cliente" — antes era la página aparte
@@ -246,7 +314,7 @@
                 // "clientes" tiene DOS referencias a "profiles" (id y
                 // comercial_id) — hay que decirle a PostgREST cuál de las dos
                 // seguir aquí (la del propio cliente, no la del comercial).
-                .select('id, crm_id, empresa, telefono, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, comercial_id, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)')
+                .select('id, crm_id, empresa, telefono, activo, ultimo_acceso, direccion_calle, direccion_cp, direccion_poblacion, comercial_id, validado, validado_en, permite_pedidos_online, profiles!clientes_id_fkey(nombre, apellidos, email), comercial:profiles!clientes_comercial_id_fkey(nombre, apellidos)')
                 .order('created_at', { ascending: false }),
             // Pedidos en curso (ni borrador ni ya entregados) de todos los
             // clientes — solo para calcular, por cliente, el más antiguo sin
@@ -291,6 +359,9 @@
                 comercialId: c.comercial_id || '',
                 comercialNombre: c.comercial ? [c.comercial.nombre, c.comercial.apellidos].filter(Boolean).join(' ') : '',
                 activo: c.activo !== false,
+                validado: !!c.validado,
+                validadoEn: c.validado_en || null,
+                permitePedidosOnline: c.permite_pedidos_online !== false,
                 ultimo_acceso: c.ultimo_acceso ? new Date(c.ultimo_acceso).getTime() : -1,
                 ultimoAccesoTexto: formatearUltimoAcceso_(c.ultimo_acceso),
                 tienePendiente: fechaPendienteMasAntigua !== undefined,
@@ -411,7 +482,11 @@
             '<td>' + c.ultimoAccesoTexto + '</td>' +
             '<td><span class="insignia-estado" style="font-size:0.75rem; font-weight:700; padding:3px 9px; border-radius:999px; ' +
                 (c.activo ? 'color:var(--ok); background:var(--ok-soft);' : 'color:var(--danger); background:var(--danger-soft);') +
-                '">' + (c.activo ? 'Activo' : 'Desactivado') + '</span></td>';
+                '">' + (c.activo ? 'Activo' : 'Desactivado') + '</span></td>' +
+            '<td><span class="insignia-estado" style="font-size:0.75rem; font-weight:700; padding:3px 9px; border-radius:999px; ' +
+                (c.permitePedidosOnline ? 'color:var(--ok); background:var(--ok-soft);' : 'color:var(--muted); background:var(--light);') +
+                '">' + (c.permitePedidosOnline ? 'Habilitados' : 'Deshabilitados') + '</span></td>' +
+            '<td>' + (c.validadoEn ? formatearUltimoAcceso_(c.validadoEn) : '—') + '</td>';
         return fila;
     }
 
@@ -422,6 +497,8 @@
     function comparar_(a, b, campo) {
         if (campo === 'ultimo_acceso') return a.ultimo_acceso - b.ultimo_acceso;
         if (campo === 'estado') return (a.activo === b.activo) ? 0 : (a.activo ? 1 : -1);
+        if (campo === 'permitePedidosOnline') return (a.permitePedidosOnline === b.permitePedidosOnline) ? 0 : (a.permitePedidosOnline ? 1 : -1);
+        if (campo === 'validadoEn') return (a.validadoEn ? new Date(a.validadoEn).getTime() : -1) - (b.validadoEn ? new Date(b.validadoEn).getTime() : -1);
         return String(a[campo] || '').localeCompare(String(b[campo] || ''), 'es', { sensitivity: 'base' });
     }
 
@@ -549,7 +626,7 @@
 
         const [{ data: config, error: errorConfig }, { data: descFamilia }, { data: descArticulo }, { data: pedidosCliente }] = await Promise.all([
             cliente.from('clientes')
-                .select('descuento_pct, ver_precios, permite_pedidos_online, pedido_minimo_importe, portes_incluidos, transporte_tipo, transporte_minimo_gratis, gastos_envio, condiciones_particulares')
+                .select('descuento_pct, ver_precios, permite_pedidos_online, validado, validado_en, pedido_minimo_importe, portes_incluidos, transporte_tipo, transporte_minimo_gratis, gastos_envio, condiciones_particulares')
                 .eq('id', idCliente).single(),
             cliente.from('clientes_descuento_familia').select('familia, descuento_pct').eq('cliente_id', idCliente),
             cliente.from('clientes_descuento_articulo').select('ref, descuento_pct').eq('cliente_id', idCliente),
@@ -649,6 +726,14 @@
                 '</div>' +
             '</div>' +
             '<div class="resumen-cliente__seccion">' +
+                '<h3>Validación y pedidos online</h3>' +
+                '<div class="resumen-cliente__grid">' +
+                    '<div><span>Cliente validado</span>' + (config.validado ? 'Sí' : 'No') + '</div>' +
+                    '<div><span>Fecha de validación</span>' + (config.validado && config.validado_en ? formatearUltimoAcceso_(config.validado_en) : '—') + '</div>' +
+                    '<div><span>Puede hacer pedidos online</span>' + (config.permite_pedidos_online ? 'Habilitado' : 'Deshabilitado') + '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="resumen-cliente__seccion">' +
                 '<h3>Configuración comercial</h3>' +
                 '<div class="resumen-cliente__grid">' +
                     '<div><span>Descuento general</span>' + (config.descuento_pct || 0) + ' %</div>' +
@@ -658,7 +743,6 @@
                     '<div><span>Transporte gratis desde</span>' + (config.transporte_minimo_gratis !== null && config.transporte_minimo_gratis !== undefined ? formatearEurosResumen_(config.transporte_minimo_gratis) : 'No aplica') + '</div>' +
                     '<div><span>Gastos de envío</span>' + (config.gastos_envio !== null && config.gastos_envio !== undefined ? formatearEurosResumen_(config.gastos_envio) : '—') + '</div>' +
                     '<div><span>Ve precios en el catálogo</span>' + (config.ver_precios === false ? 'No' : 'Sí') + '</div>' +
-                    '<div><span>Puede enviar pedidos online</span>' + (config.permite_pedidos_online === false ? 'No' : 'Sí') + '</div>' +
                 '</div>' +
                 (config.condiciones_particulares ? '<p style="margin-top:10px; font-size:0.85rem;"><strong>Condiciones particulares:</strong> ' + escaparChip_(config.condiciones_particulares) + '</p>' : '') +
             '</div>' +
@@ -728,6 +812,33 @@
                 '<input id="editarClienteCp" type="text" value="' + escaparChip_(c.direccionCp) + '">' +
                 '<label for="editarClientePoblacion">Población</label>' +
                 '<input id="editarClientePoblacion" type="text" value="' + escaparChip_(c.direccionPoblacion) + '">' +
+                '<div class="bloque-validacion-cliente">' +
+                    '<div class="interruptor-fila">' +
+                        '<div class="interruptor-fila__texto">' +
+                            '<div class="interruptor-fila__titulo">Cliente activo</div>' +
+                            '<div class="interruptor-fila__ayuda">Si se desactiva, este cliente deja de poder entrar al área de clientes de inmediato — igual que "Bloquear"/"Reactivar" en el menú de la fila.</div>' +
+                        '</div>' +
+                        '<label class="interruptor">' +
+                            '<input type="checkbox" id="editarClienteActivo"' + (c.activo ? ' checked' : '') + '>' +
+                            '<span class="interruptor__pista"></span>' +
+                        '</label>' +
+                    '</div>' +
+                    '<div class="interruptor-fila">' +
+                        '<div class="interruptor-fila__texto">' +
+                            '<div class="interruptor-fila__titulo">Permite hacer pedidos online</div>' +
+                            '<div class="interruptor-fila__ayuda" id="ayudaPermitePedidosCliente"></div>' +
+                        '</div>' +
+                        '<label class="interruptor">' +
+                            '<input type="checkbox" id="editarClientePermitePedidos"' + (c.permitePedidosOnline ? ' checked' : '') + (!c.validado ? ' disabled' : '') + '>' +
+                            '<span class="interruptor__pista"></span>' +
+                        '</label>' +
+                    '</div>' +
+                    '<div class="bloque-validacion-cliente__botones">' +
+                        '<a class="boton-secundario" style="text-decoration:none; display:inline-flex; align-items:center;" href="personalizar-cliente.html?id=' + c.id + '">Ver configuración</a>' +
+                        '<button type="button" class="boton-secundario" id="botonClienteValidado"' + (c.validado ? ' disabled' : '') + '>Cliente validado</button>' +
+                    '</div>' +
+                    '<p class="bloque-validacion-cliente__fecha" id="textoValidadoEn">' + (c.validado && c.validadoEn ? 'Configuración validada el ' + formatearUltimoAcceso_(c.validadoEn) + '.' : 'Todavía no se ha validado la configuración de este cliente.') + '</p>' +
+                '</div>' +
                 '<div class="aviso aviso--error" id="modalEditarClienteAvisoError"></div>' +
                 '<div class="modal-editar-cliente__acciones">' +
                     '<button type="button" class="boton-secundario" id="cancelarEditarCliente">Cancelar</button>' +
@@ -738,6 +849,151 @@
 
         document.getElementById('cerrarEditarCliente').addEventListener('click', cerrarModalEditarCliente_);
         document.getElementById('cancelarEditarCliente').addEventListener('click', cerrarModalEditarCliente_);
+
+        // "Permite hacer pedidos online" / "Cliente validado" — Fase 34
+        // (6/12/2026): acciones INMEDIATAS (su propio UPDATE a
+        // Supabase, con confirmación), no parte del "Guardar cambios"
+        // de más abajo — igual que "Bloquear"/"Reactivar" en el menú
+        // de la fila, para que surtan efecto (y, en el caso de
+        // activar pedidos, avisen al cliente) al momento, sin
+        // depender de que además se guarde el resto del formulario.
+        // "Cliente activo" — mismo UPDATE inmediato y mismo criterio de
+        // confirmación que el botón "Bloquear"/"Reactivar" del menú de
+        // tres puntos de la fila (confirmación extra solo al bloquear,
+        // para evitar un clic accidental que deje a un cliente sin
+        // acceso sin querer; nunca al reactivar).
+        const checkActivo = document.getElementById('editarClienteActivo');
+        checkActivo.addEventListener('change', async function () {
+            const activar = checkActivo.checked;
+            if (!activar) {
+                const confirmado = await window.confirmarModal_(
+                    'Bloquear acceso',
+                    'Este cliente dejará de poder entrar al área de clientes de inmediato. Podrás reactivarlo cuando quieras — no se borra nada.',
+                    'Bloquear acceso',
+                    true
+                );
+                if (!confirmado) { checkActivo.checked = true; return; }
+            }
+
+            checkActivo.disabled = true;
+            const { error: errorActivo } = await cliente.from('clientes').update({ activo: activar }).eq('id', c.id);
+            checkActivo.disabled = false;
+
+            if (errorActivo) {
+                const avisoModalError = document.getElementById('modalEditarClienteAvisoError');
+                avisoModalError.textContent = 'No se ha podido guardar: ' + errorActivo.message;
+                avisoModalError.classList.add('activo');
+                checkActivo.checked = !activar;
+                return;
+            }
+
+            c.activo = activar;
+            c.textoBusqueda = construirTextoBusqueda_(c);
+            repintar_();
+        });
+
+        const checkPermitePedidos = document.getElementById('editarClientePermitePedidos');
+        const ayudaPermitePedidos = document.getElementById('ayudaPermitePedidosCliente');
+        function actualizarAyudaPermitePedidos_() {
+            ayudaPermitePedidos.textContent = !c.validado
+                ? 'Se habilita en cuanto el cliente quede marcado como validado.'
+                : 'Activarlo/desactivarlo es una acción manual — se pedirá confirmación.';
+        }
+        actualizarAyudaPermitePedidos_();
+
+        checkPermitePedidos.addEventListener('change', async function () {
+            const activar = checkPermitePedidos.checked;
+            const confirmado = await window.confirmarModal_(
+                activar ? 'Activar pedidos online' : 'Desactivar pedidos online',
+                activar
+                    ? 'Vas a activar la posibilidad de hacer pedidos online para este cliente. Se le notificará por correo, junto con una guía de uso.'
+                    : 'Vas a desactivar la posibilidad de hacer pedidos online para este cliente — no podrá enviar más pedidos hasta que se reactive.',
+                activar ? 'Activar' : 'Desactivar',
+                !activar
+            );
+            if (!confirmado) { checkPermitePedidos.checked = !activar; return; }
+
+            checkPermitePedidos.disabled = true;
+            const { error: errorToggle } = await cliente.from('clientes').update({ permite_pedidos_online: activar }).eq('id', c.id);
+            checkPermitePedidos.disabled = false;
+
+            if (errorToggle) {
+                const avisoModalError = document.getElementById('modalEditarClienteAvisoError');
+                avisoModalError.textContent = 'No se ha podido guardar: ' + errorToggle.message;
+                avisoModalError.classList.add('activo');
+                checkPermitePedidos.checked = !activar;
+                return;
+            }
+
+            c.permitePedidosOnline = activar;
+            repintar_();
+
+            if (activar) {
+                // Aviso al cliente (correo con guía de uso) y al correo
+                // general — nunca bloquea ni deshace la activación si
+                // falla, solo se registra para depurar.
+                cliente.from('chat_mensajes').insert({
+                    cliente_id: c.id,
+                    autor_id: resultado.sesion.user.id,
+                    autor_rol: resultado.perfil.rol,
+                    texto: '¡Tu perfil ya está completo! Ya puedes hacer pedidos online desde tu catálogo. Entra en "Ver catálogo" y pulsa el botón de Ayuda (?) para ver la guía de uso y un recorrido guiado paso a paso.',
+                }).then(function (r) { if (r.error) console.warn('No se ha podido avisar al cliente por chat:', r.error); });
+
+                fetch(window.SUPABASE_URL + '/functions/v1/notificar-cliente-activado', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + resultado.sesion.access_token },
+                    body: JSON.stringify({ cliente_id: c.id }),
+                }).then(function (r) { return r.json(); }).then(function (json) {
+                    if (!json.ok) console.warn('Aviso de "cliente activado" no enviado:', json.error || json);
+                }).catch(function (e) { console.warn('Error de red al avisar de "cliente activado":', e); });
+            }
+        });
+
+        document.getElementById('botonClienteValidado').addEventListener('click', function () {
+            if (c.validado) return;
+            const overlayValidar = document.getElementById('modalValidarOverlay');
+            overlayValidar.classList.add('activo');
+
+            function cerrarValidar_() { overlayValidar.classList.remove('activo'); limpiar_(); }
+            function limpiar_() {
+                document.getElementById('modalValidarCerrarX').removeEventListener('click', cerrarValidar_);
+                document.getElementById('modalValidarIrConfiguracion').removeEventListener('click', onIrConfiguracion_);
+                document.getElementById('modalValidarAceptar').removeEventListener('click', onAceptar_);
+                overlayValidar.removeEventListener('click', onFondo_);
+            }
+            function onFondo_(ev) { if (ev.target === overlayValidar) cerrarValidar_(); }
+            function onIrConfiguracion_() {
+                window.location.href = 'personalizar-cliente.html?id=' + c.id;
+            }
+            async function onAceptar_() {
+                const botonAceptar = document.getElementById('modalValidarAceptar');
+                botonAceptar.disabled = true;
+                const ahora = new Date().toISOString();
+                const { error: errorValidar } = await cliente.from('clientes').update({ validado: true, validado_en: ahora }).eq('id', c.id);
+                botonAceptar.disabled = false;
+                if (errorValidar) {
+                    const avisoModalError = document.getElementById('modalEditarClienteAvisoError');
+                    avisoModalError.textContent = 'No se ha podido validar al cliente: ' + errorValidar.message;
+                    avisoModalError.classList.add('activo');
+                    cerrarValidar_();
+                    return;
+                }
+                c.validado = true;
+                c.validadoEn = ahora;
+                document.getElementById('botonClienteValidado').disabled = true;
+                document.getElementById('botonClienteValidado').textContent = 'Cliente validado';
+                document.getElementById('textoValidadoEn').textContent = 'Configuración validada el ' + formatearUltimoAcceso_(ahora) + '.';
+                checkPermitePedidos.disabled = false;
+                actualizarAyudaPermitePedidos_();
+                repintar_();
+                cerrarValidar_();
+            }
+
+            document.getElementById('modalValidarCerrarX').addEventListener('click', cerrarValidar_);
+            document.getElementById('modalValidarIrConfiguracion').addEventListener('click', onIrConfiguracion_);
+            document.getElementById('modalValidarAceptar').addEventListener('click', onAceptar_);
+            overlayValidar.addEventListener('click', onFondo_);
+        });
 
         document.getElementById('formEditarCliente').addEventListener('submit', async function (ev) {
             ev.preventDefault();
@@ -906,6 +1162,7 @@
                     email: cuerpoPeticion.email.toLowerCase(), empresa: cuerpoPeticion.empresa || '',
                     direccion: direccionTexto_({ direccion_calle: cuerpoPeticion.direccion_calle, direccion_cp: cuerpoPeticion.direccion_cp, direccion_poblacion: cuerpoPeticion.direccion_poblacion }),
                     crm: cuerpoPeticion.crm_id || '', activo: true,
+                    validado: false, validadoEn: null, permitePedidosOnline: false,
                     ultimo_acceso: -1, ultimoAccesoTexto: 'Nunca',
                     tienePendiente: false, fechaPendienteMasAntigua: undefined,
                     indiceOriginal: -1,
@@ -1268,6 +1525,15 @@
     if (filtroClienteId_ && new URLSearchParams(window.location.search).get('chat') === '1') {
         const c = clientesPreparados_.find(function (c) { return c.id === filtroClienteId_; });
         if (c) window.abrirChatCliente_(cliente, resultado.sesion.user.id, resultado.perfil.rol, resultado.sesion.access_token, c.id, c.empresa || c.nombre);
+    }
+
+    // Llegado desde "Ir a edición de cliente" (personalizar-cliente.html)
+    // — ?editar=<id>: abre directamente el modal de Editar, sin tener
+    // que buscar la fila y abrir su menú de tres puntos a mano.
+    const idEditarDesdeUrl_ = new URLSearchParams(window.location.search).get('editar');
+    if (idEditarDesdeUrl_) {
+        const cEditar = clientesPreparados_.find(function (c) { return c.id === idEditarDesdeUrl_; });
+        if (cEditar) abrirModalEditarCliente_(cEditar);
     }
 
     let temporizadorFiltro_ = null;
