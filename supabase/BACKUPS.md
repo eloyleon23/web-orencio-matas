@@ -20,21 +20,33 @@ secret**, dos secretos:
 
 ### 1. `SUPABASE_DB_URL`
 
-La cadena de conexión a Postgres. En el panel de Supabase:
-**Project Settings → Database → Connection string → URI**.
+La cadena de conexión a Postgres. En el panel de Supabase: botón
+**"Connect"** (arriba, junto al nombre del proyecto) o **Project
+Settings → Database**.
 
-Importante: usa la **conexión directa** (puerto `5432`), **no** la del
-"Connection pooler" (puerto `6543`) — el pooler no es compatible con
-`pg_dump` en modo "transaction" y puede fallar o dar un volcado
-incompleto.
+Importante — corregido el 6/12/2026 tras un fallo real en el workflow:
+usa el **"Session pooler"** (puerto `5432`, modo "Session"), **no** la
+conexión directa (`db.<project-ref>.supabase.co`) ni el "Transaction
+pooler" (puerto `6543`):
+- La conexión directa es **solo IPv6** en los proyectos nuevos de
+  Supabase, y los runners de GitHub Actions no tienen salida IPv6 —
+  falla con "Network is unreachable".
+- El "Transaction pooler" no es compatible con `pg_dump` en modo
+  "transaction" y puede fallar o dar un volcado incompleto.
+- El "Session pooler" sí tiene IPv4 y sí es compatible con `pg_dump` —
+  es la única de las tres opciones que funciona aquí.
 
-La cadena tiene esta forma (sustituye `[PASSWORD]` por la contraseña real
-de la base de datos, la misma que se usó al crear el proyecto o la que
-se resetee en ese mismo panel):
+La cadena del Session pooler tiene esta forma (el usuario YA incluye el
+ID del proyecto, con un punto — eso es correcto, no lo quites; sustituye
+`[PASSWORD]` por la contraseña real de la base de datos):
 
 ```
-postgresql://postgres:[PASSWORD]@db.ptuwaqfrphmsmaadedta.supabase.co:5432/postgres
+postgresql://postgres.ptuwaqfrphmsmaadedta:[PASSWORD]@aws-0-eu-west-1.pooler.supabase.com:5432/postgres
 ```
+
+(La región del host `aws-0-eu-west-1` puede variar según el proyecto —
+usa exactamente la que te dé el panel de Supabase en la pestaña
+"Session" del botón "Connect".)
 
 ### 2. `BACKUP_GPG_PASSPHRASE`
 
