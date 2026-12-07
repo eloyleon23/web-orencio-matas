@@ -685,6 +685,7 @@
         .btn-escanear-codigo:active { background: #0f172a; }
 
         #espaciador-buscador-movil { display: none; }
+        #espaciador-navbar-movil { display: none; }
 
         @media (max-width: 768px) {
             .filtro-grupo.collapsable .familias-lista {
@@ -716,10 +717,9 @@
             .layout { padding-top: 10px; }
 
             /* A petición de Eloy: en móvil, para ganar pantalla, la
-               cabecera del sitio (logo + menú, .navbar-wrapper, siempre
-               visible porque es position:sticky) se oculta al hacer
-               scroll hacia abajo y el bloque del buscador/filtros (fijo,
-               justo debajo) sube a ocupar su sitio — ver
+               cabecera del sitio (logo + menú, .navbar-wrapper) se oculta
+               al hacer scroll hacia abajo y el bloque del buscador/filtros
+               (fijo, justo debajo) sube a ocupar su sitio — ver
                actualizarVisibilidadNavbarMovil_ más abajo, que calcula el
                "top" de #grupo-buscador-principal según corresponda. Al
                subir en el scroll, llegar arriba del todo o pulsar
@@ -728,9 +728,38 @@
                probó antes (ver el comentario junto a
                actualizarVisibilidadBotonSubir) y se descartó porque
                obligaba a subir/bajar solo para poder buscar; aquí el
-               buscador se queda siempre visible, solo cambia de sitio. */
-            .navbar-wrapper { transition: transform .25s ease; }
+               buscador se queda siempre visible, solo cambia de sitio.
+
+               Bug real reportado por Eloy (7/12/2026): con
+               "position:sticky" (heredado de navbar.css, pensado solo para
+               escritorio, donde nunca se oculta/reaparece) combinado con
+               el "transform" de arriba/abajo, al volver a quitar la clase
+               "--oculta" la cabecera dejaba de "engancharse" arriba del
+               todo — se quedaba varada en su posición normal del
+               documento (muy por encima del viewport, dado que hay mucho
+               scroll acumulado), dejando un hueco en blanco permanente
+               justo donde debería verse. position:sticky + transform
+               alternando entre sí es justo la combinación que, por este
+               mismo motivo, se evitó a propósito para el buscador (ver
+               comentario junto a #grupo-buscador-principal más abajo:
+               "position:fixed, no sticky"). Aquí, solo en móvil (en
+               escritorio la cabecera nunca se oculta, se deja su
+               position:sticky de navbar.css intacta), se aplica la misma
+               solución: position:fixed de verdad, ligado siempre al
+               viewport pase lo que pase con el scroll acumulado — con
+               #espaciador-navbar-movil cubriendo el hueco que deja en el
+               flujo normal del documento (misma técnica que
+               #espaciador-buscador-movil, ver más abajo). */
+            .navbar-wrapper {
+                position: fixed; top: 0; left: 0; right: 0;
+                transition: transform .25s ease;
+            }
             .navbar-wrapper.navbar-wrapper--oculta { transform: translateY(-100%); }
+            /* Misma duración que la transición de arriba: la altura de
+               este espaciador (puesta por JS) cambia en sincronía con el
+               deslizamiento de la cabecera, en vez de dar un salto de
+               layout instantáneo que compita visualmente con ella. */
+            #espaciador-navbar-movil { display: block; transition: height .25s ease; }
 
             /* ── Filtros como panel modal lateral en móvil ──
                Por defecto en móvil solo se ve la fila compacta: botón
@@ -770,7 +799,21 @@
                    navegador. El valor de "top" se calcula por JS según la
                    altura real del navbar (ver ajustarPosicionBuscadorFijo).
                    Al salir del flujo normal, el hueco lo cubre
-                   #espaciador-buscador-movil. */
+                   #espaciador-buscador-movil.
+
+                   Bug real reportado por Eloy (7/12/2026): al subir en el
+                   scroll, la cabecera (.navbar-wrapper) reaparece
+                   deslizándose hacia abajo con su propia transición de
+                   0.25s (transform), pero este "top" lo cambiaba JS al
+                   instante — el buscador saltaba de golpe a su posición
+                   final mientras la cabecera aún estaba a medio deslizar,
+                   dejando un hueco visible entre los dos durante ese
+                   cuarto de segundo. Misma transición aquí (duración y
+                   curva) para que ambos se muevan EN SINC: al coincidir
+                   la distancia que recorre la cabecera (su alto, vía
+                   transform) con el cambio de "top" de este bloque, quedan
+                   pegados todo el tiempo, no solo al final. */
+                transition: top .25s ease;
                 position: fixed;
                 left: 0;
                 right: 0;
@@ -6534,6 +6577,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </button>
   </div>
 </header>
+<!-- Ver comentario junto a ".navbar-wrapper" (móvil, arriba): cubre el
+     hueco que deja en el flujo normal del documento al pasar la cabecera
+     a position:fixed en móvil. Altura puesta por JS (ajustarPosicionBuscadorFijo). -->
+<div id="espaciador-navbar-movil"></div>
 
 <div class="buscador-header">
     <div class="inner">
@@ -30673,12 +30720,14 @@ if (window.OM_PREPRODUCCION) {
     function ajustarPosicionBuscadorFijo() {
         const grupoBuscador = $('grupo-buscador-principal');
         const espaciador = $('espaciador-buscador-movil');
+        const espaciadorNavbar = $('espaciador-navbar-movil');
         const navbar = document.querySelector('.navbar-wrapper');
         if (!grupoBuscador || !navbar) return;
         const alturaNavbar = navbar.getBoundingClientRect().height;
         if (window.innerWidth > 768) {
             grupoBuscador.style.top = ''; // en escritorio no es fixed, no aplica
             if (espaciador) espaciador.style.height = '';
+            if (espaciadorNavbar) espaciadorNavbar.style.height = ''; // en escritorio la cabecera sigue sticky/en flujo, no aplica
             // A petición de Eloy: la barra de búsqueda (sticky a partir de
             // 769px, ver #toolbar-buscador-pc y .filtros) quedaba un poco
             // escondida bajo la cabecera del sitio al hacer scroll — el
@@ -30696,6 +30745,12 @@ if (window.OM_PREPRODUCCION) {
         grupoBuscador.style.top = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
         const alturaBuscadorFijo = grupoBuscador.getBoundingClientRect().height;
         if (espaciador) espaciador.style.height = alturaBuscadorFijo + 'px';
+        // Ahora que .navbar-wrapper es position:fixed en móvil (ver CSS),
+        // este espaciador cubre el hueco que deja en el flujo normal del
+        // documento — se colapsa a 0 cuando la cabecera está oculta, para
+        // que el contenido de abajo (el propio buscador) suba a ocupar su
+        // sitio exactamente igual que antes.
+        if (espaciadorNavbar) espaciadorNavbar.style.height = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
         // Limpia el "top" de escritorio por si se redimensiona desde una
         // pantalla ancha a una estrecha sin recargar la página.
         const toolbarPc = $('toolbar-buscador-pc');
@@ -30784,6 +30839,22 @@ if (window.OM_PREPRODUCCION) {
     // cargar la página ya con scroll restaurado por el navegador.
     const navbarMovil_ = document.querySelector('.navbar-wrapper');
     const UMBRAL_OCULTAR_NAVBAR_MOVIL_ = 80;
+    // Bug real reportado por Eloy (7/12/2026), tras pasar la cabecera a
+    // position:fixed (ver CSS más arriba): "ultimoScrollYNavbar_" se
+    // actualizaba en CADA llamada (cada frame de scroll), así que
+    // cualquier ruido de un solo pixel entre dos frames (habitual en
+    // iOS durante el scroll por inercia, por redondeos de subpíxel)
+    // bastaba para invertir "bajando" de un frame a otro — con la
+    // cabecera ya "fixed" (en vez de "sticky", que disimulaba esto) y el
+    // buscador con su propia transición de "top" (ver más abajo), cada
+    // inversión relanzaba las animaciones a medio camino, visible como
+    // un tembleque constante mientras se mantenía el dedo en mitad del
+    // scroll. Se exige ahora un DESPLAZAMIENTO MÍNIMO real (no solo de
+    // signo) antes de decidir ocultar/mostrar, y la referencia
+    // ("ultimoScrollYNavbar_") solo se actualiza cuando de verdad se
+    // actúa — así el ruido por debajo del umbral no se acumula ni
+    // dispara nada.
+    const UMBRAL_DELTA_NAVBAR_MOVIL_ = 10;
     let ultimoScrollYNavbar_ = window.scrollY;
     function ocultarNavbarMovil_() {
         if (!navbarMovil_ || navbarMovilOculta_ || window.innerWidth > 768) return;
@@ -30799,13 +30870,22 @@ if (window.OM_PREPRODUCCION) {
     }
     function actualizarVisibilidadNavbarMovil_(scrollActual) {
         if (window.innerWidth > 768) { ultimoScrollYNavbar_ = scrollActual; return; }
-        const bajando = scrollActual > ultimoScrollYNavbar_;
-        if (scrollActual > UMBRAL_OCULTAR_NAVBAR_MOVIL_ && bajando) {
-            ocultarNavbarMovil_();
-        } else if (!bajando || scrollActual <= UMBRAL_OCULTAR_NAVBAR_MOVIL_) {
+        if (scrollActual <= UMBRAL_OCULTAR_NAVBAR_MOVIL_) {
             mostrarNavbarMovil_();
+            ultimoScrollYNavbar_ = scrollActual;
+            return;
         }
-        ultimoScrollYNavbar_ = scrollActual;
+        const delta = scrollActual - ultimoScrollYNavbar_;
+        if (delta > UMBRAL_DELTA_NAVBAR_MOVIL_) {
+            ocultarNavbarMovil_();
+            ultimoScrollYNavbar_ = scrollActual;
+        } else if (delta < -UMBRAL_DELTA_NAVBAR_MOVIL_) {
+            mostrarNavbarMovil_();
+            ultimoScrollYNavbar_ = scrollActual;
+        }
+        // Dentro del margen de ruido (±UMBRAL_DELTA_NAVBAR_MOVIL_): no se
+        // actúa ni se mueve la referencia, precisamente para no acumular
+        // ese ruido en pequeños pasos que acaben disparando un cambio.
     }
 
     function actualizarVisibilidadBotonSubir() {
