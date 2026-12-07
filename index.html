@@ -685,6 +685,7 @@
         .btn-escanear-codigo:active { background: #0f172a; }
 
         #espaciador-buscador-movil { display: none; }
+        #espaciador-navbar-movil { display: none; }
 
         @media (max-width: 768px) {
             .filtro-grupo.collapsable .familias-lista {
@@ -716,10 +717,9 @@
             .layout { padding-top: 10px; }
 
             /* A petición de Eloy: en móvil, para ganar pantalla, la
-               cabecera del sitio (logo + menú, .navbar-wrapper, siempre
-               visible porque es position:sticky) se oculta al hacer
-               scroll hacia abajo y el bloque del buscador/filtros (fijo,
-               justo debajo) sube a ocupar su sitio — ver
+               cabecera del sitio (logo + menú, .navbar-wrapper) se oculta
+               al hacer scroll hacia abajo y el bloque del buscador/filtros
+               (fijo, justo debajo) sube a ocupar su sitio — ver
                actualizarVisibilidadNavbarMovil_ más abajo, que calcula el
                "top" de #grupo-buscador-principal según corresponda. Al
                subir en el scroll, llegar arriba del todo o pulsar
@@ -728,9 +728,34 @@
                probó antes (ver el comentario junto a
                actualizarVisibilidadBotonSubir) y se descartó porque
                obligaba a subir/bajar solo para poder buscar; aquí el
-               buscador se queda siempre visible, solo cambia de sitio. */
-            .navbar-wrapper { transition: transform .25s ease; }
+               buscador se queda siempre visible, solo cambia de sitio.
+
+               Bug real reportado por Eloy (7/12/2026): con
+               "position:sticky" (heredado de navbar.css, pensado solo para
+               escritorio, donde nunca se oculta/reaparece) combinado con
+               el "transform" de arriba/abajo, al volver a quitar la clase
+               "--oculta" la cabecera dejaba de "engancharse" arriba del
+               todo — se quedaba varada en su posición normal del
+               documento (muy por encima del viewport, dado que hay mucho
+               scroll acumulado), dejando un hueco en blanco permanente
+               justo donde debería verse. position:sticky + transform
+               alternando entre sí es justo la combinación que, por este
+               mismo motivo, se evitó a propósito para el buscador (ver
+               comentario junto a #grupo-buscador-principal más abajo:
+               "position:fixed, no sticky"). Aquí, solo en móvil (en
+               escritorio la cabecera nunca se oculta, se deja su
+               position:sticky de navbar.css intacta), se aplica la misma
+               solución: position:fixed de verdad, ligado siempre al
+               viewport pase lo que pase con el scroll acumulado — con
+               #espaciador-navbar-movil cubriendo el hueco que deja en el
+               flujo normal del documento (misma técnica que
+               #espaciador-buscador-movil, ver más abajo). */
+            .navbar-wrapper {
+                position: fixed; top: 0; left: 0; right: 0;
+                transition: transform .25s ease;
+            }
             .navbar-wrapper.navbar-wrapper--oculta { transform: translateY(-100%); }
+            #espaciador-navbar-movil { display: block; }
 
             /* ── Filtros como panel modal lateral en móvil ──
                Por defecto en móvil solo se ve la fila compacta: botón
@@ -6548,6 +6573,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </button>
   </div>
 </header>
+<!-- Ver comentario junto a ".navbar-wrapper" (móvil, arriba): cubre el
+     hueco que deja en el flujo normal del documento al pasar la cabecera
+     a position:fixed en móvil. Altura puesta por JS (ajustarPosicionBuscadorFijo). -->
+<div id="espaciador-navbar-movil"></div>
 
 <div class="buscador-header">
     <div class="inner">
@@ -30687,12 +30716,14 @@ if (window.OM_PREPRODUCCION) {
     function ajustarPosicionBuscadorFijo() {
         const grupoBuscador = $('grupo-buscador-principal');
         const espaciador = $('espaciador-buscador-movil');
+        const espaciadorNavbar = $('espaciador-navbar-movil');
         const navbar = document.querySelector('.navbar-wrapper');
         if (!grupoBuscador || !navbar) return;
         const alturaNavbar = navbar.getBoundingClientRect().height;
         if (window.innerWidth > 768) {
             grupoBuscador.style.top = ''; // en escritorio no es fixed, no aplica
             if (espaciador) espaciador.style.height = '';
+            if (espaciadorNavbar) espaciadorNavbar.style.height = ''; // en escritorio la cabecera sigue sticky/en flujo, no aplica
             // A petición de Eloy: la barra de búsqueda (sticky a partir de
             // 769px, ver #toolbar-buscador-pc y .filtros) quedaba un poco
             // escondida bajo la cabecera del sitio al hacer scroll — el
@@ -30710,6 +30741,12 @@ if (window.OM_PREPRODUCCION) {
         grupoBuscador.style.top = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
         const alturaBuscadorFijo = grupoBuscador.getBoundingClientRect().height;
         if (espaciador) espaciador.style.height = alturaBuscadorFijo + 'px';
+        // Ahora que .navbar-wrapper es position:fixed en móvil (ver CSS),
+        // este espaciador cubre el hueco que deja en el flujo normal del
+        // documento — se colapsa a 0 cuando la cabecera está oculta, para
+        // que el contenido de abajo (el propio buscador) suba a ocupar su
+        // sitio exactamente igual que antes.
+        if (espaciadorNavbar) espaciadorNavbar.style.height = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
         // Limpia el "top" de escritorio por si se redimensiona desde una
         // pantalla ancha a una estrecha sin recargar la página.
         const toolbarPc = $('toolbar-buscador-pc');
