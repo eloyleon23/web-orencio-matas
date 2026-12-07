@@ -770,7 +770,21 @@
                    navegador. El valor de "top" se calcula por JS según la
                    altura real del navbar (ver ajustarPosicionBuscadorFijo).
                    Al salir del flujo normal, el hueco lo cubre
-                   #espaciador-buscador-movil. */
+                   #espaciador-buscador-movil.
+
+                   Bug real reportado por Eloy (7/12/2026): al subir en el
+                   scroll, la cabecera (.navbar-wrapper) reaparece
+                   deslizándose hacia abajo con su propia transición de
+                   0.25s (transform), pero este "top" lo cambiaba JS al
+                   instante — el buscador saltaba de golpe a su posición
+                   final mientras la cabecera aún estaba a medio deslizar,
+                   dejando un hueco visible entre los dos durante ese
+                   cuarto de segundo. Misma transición aquí (duración y
+                   curva) para que ambos se muevan EN SINC: al coincidir
+                   la distancia que recorre la cabecera (su alto, vía
+                   transform) con el cambio de "top" de este bloque, quedan
+                   pegados todo el tiempo, no solo al final. */
+                transition: top .25s ease;
                 position: fixed;
                 left: 0;
                 right: 0;
