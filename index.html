@@ -755,7 +755,11 @@
                 transition: transform .25s ease;
             }
             .navbar-wrapper.navbar-wrapper--oculta { transform: translateY(-100%); }
-            #espaciador-navbar-movil { display: block; }
+            /* Misma duración que la transición de arriba: la altura de
+               este espaciador (puesta por JS) cambia en sincronía con el
+               deslizamiento de la cabecera, en vez de dar un salto de
+               layout instantáneo que compita visualmente con ella. */
+            #espaciador-navbar-movil { display: block; transition: height .25s ease; }
 
             /* ── Filtros como panel modal lateral en móvil ──
                Por defecto en móvil solo se ve la fila compacta: botón
@@ -30835,6 +30839,22 @@ if (window.OM_PREPRODUCCION) {
     // cargar la página ya con scroll restaurado por el navegador.
     const navbarMovil_ = document.querySelector('.navbar-wrapper');
     const UMBRAL_OCULTAR_NAVBAR_MOVIL_ = 80;
+    // Bug real reportado por Eloy (7/12/2026), tras pasar la cabecera a
+    // position:fixed (ver CSS más arriba): "ultimoScrollYNavbar_" se
+    // actualizaba en CADA llamada (cada frame de scroll), así que
+    // cualquier ruido de un solo pixel entre dos frames (habitual en
+    // iOS durante el scroll por inercia, por redondeos de subpíxel)
+    // bastaba para invertir "bajando" de un frame a otro — con la
+    // cabecera ya "fixed" (en vez de "sticky", que disimulaba esto) y el
+    // buscador con su propia transición de "top" (ver más abajo), cada
+    // inversión relanzaba las animaciones a medio camino, visible como
+    // un tembleque constante mientras se mantenía el dedo en mitad del
+    // scroll. Se exige ahora un DESPLAZAMIENTO MÍNIMO real (no solo de
+    // signo) antes de decidir ocultar/mostrar, y la referencia
+    // ("ultimoScrollYNavbar_") solo se actualiza cuando de verdad se
+    // actúa — así el ruido por debajo del umbral no se acumula ni
+    // dispara nada.
+    const UMBRAL_DELTA_NAVBAR_MOVIL_ = 10;
     let ultimoScrollYNavbar_ = window.scrollY;
     function ocultarNavbarMovil_() {
         if (!navbarMovil_ || navbarMovilOculta_ || window.innerWidth > 768) return;
@@ -30850,13 +30870,22 @@ if (window.OM_PREPRODUCCION) {
     }
     function actualizarVisibilidadNavbarMovil_(scrollActual) {
         if (window.innerWidth > 768) { ultimoScrollYNavbar_ = scrollActual; return; }
-        const bajando = scrollActual > ultimoScrollYNavbar_;
-        if (scrollActual > UMBRAL_OCULTAR_NAVBAR_MOVIL_ && bajando) {
-            ocultarNavbarMovil_();
-        } else if (!bajando || scrollActual <= UMBRAL_OCULTAR_NAVBAR_MOVIL_) {
+        if (scrollActual <= UMBRAL_OCULTAR_NAVBAR_MOVIL_) {
             mostrarNavbarMovil_();
+            ultimoScrollYNavbar_ = scrollActual;
+            return;
         }
-        ultimoScrollYNavbar_ = scrollActual;
+        const delta = scrollActual - ultimoScrollYNavbar_;
+        if (delta > UMBRAL_DELTA_NAVBAR_MOVIL_) {
+            ocultarNavbarMovil_();
+            ultimoScrollYNavbar_ = scrollActual;
+        } else if (delta < -UMBRAL_DELTA_NAVBAR_MOVIL_) {
+            mostrarNavbarMovil_();
+            ultimoScrollYNavbar_ = scrollActual;
+        }
+        // Dentro del margen de ruido (±UMBRAL_DELTA_NAVBAR_MOVIL_): no se
+        // actúa ni se mueve la referencia, precisamente para no acumular
+        // ese ruido en pequeños pasos que acaben disparando un cambio.
     }
 
     function actualizarVisibilidadBotonSubir() {
