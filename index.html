@@ -30920,7 +30920,7 @@ if (window.OM_PREPRODUCCION) {
     // (no solo estar por debajo del umbral) evita ocultarla de golpe al
     // cargar la página ya con scroll restaurado por el navegador.
     const navbarMovil_ = document.querySelector('.navbar-wrapper');
-    const UMBRAL_OCULTAR_NAVBAR_MOVIL_ = 80;
+    const UMBRAL_OCULTAR_NAVBAR_MOVIL_ = 150;
     // Bug real reportado por Eloy (7/12/2026), tras pasar la cabecera a
     // position:fixed (ver CSS más arriba): "ultimoScrollYNavbar_" se
     // actualizaba en CADA llamada (cada frame de scroll), así que
@@ -30936,7 +30936,20 @@ if (window.OM_PREPRODUCCION) {
     // ("ultimoScrollYNavbar_") solo se actualiza cuando de verdad se
     // actúa — así el ruido por debajo del umbral no se acumula ni
     // dispara nada.
-    const UMBRAL_DELTA_NAVBAR_MOVIL_ = 10;
+    // Octavo bug real reportado por Eloy (11/12/2026): "mientras haces
+    // scroll hacia abajo la cabecera aparece y desaparece todo el
+    // tiempo, en una transición de parpadeo lento" — un ciclo que se
+    // repite al ritmo de la propia animación (justo lo que pasa si,
+    // nada más desbloquearse tras una ocultación, un pequeño rebote del
+    // scroll — algo normal en iOS, sobre todo mientras la barra de
+    // direcciones del navegador todavía se está plegando, en los
+    // primeros ~150px — hace que el siguiente fotograma lea un
+    // "ultimoScrollYNavbar_" que ya había quedado un poco desfasado
+    // mientras la animación anterior bloqueaba toda nueva decisión).
+    // Umbrales mucho más generosos (antes 10 y 80px) para que ese tipo
+    // de rebote real, no solo ruido de subpíxel, quede claramente por
+    // debajo y nunca llegue a disparar un cambio de sentido él solo.
+    const UMBRAL_DELTA_NAVBAR_MOVIL_ = 40;
     let ultimoScrollYNavbar_ = window.scrollY;
     // Quinto bug real reportado por Eloy (11/12/2026): "sigue parpadeando
     // y sigue mal al subir o bajar despacio el scroll" — con un scroll
