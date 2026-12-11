@@ -755,6 +755,25 @@
                 transition: transform .25s ease;
             }
             .navbar-wrapper.navbar-wrapper--oculta { transform: translateY(-100%); }
+            /* Cuarto bug real reportado por Eloy (11/12/2026), tras el
+               arreglo anterior ("menos, pero lo sigue haciendo"):
+               recomponer un "backdrop-filter" (cristal esmerilado) en
+               cada fotograma, mientras el elemento se desplaza, es caro
+               de verdad en Safari/iOS — tiene que volver a difuminar el
+               contenido que queda detrás en cada nueva posición — y es
+               la causa más probable del parpadeo que quedaba ya sin el
+               recálculo de layout de antes. Se desactiva el
+               "backdrop-filter" de la cabecera Y del buscador (clase
+               puesta por JS justo antes de empezar a moverse, quitada al
+               terminar — ver animarCabeceraMovil_) mientras dura el
+               deslizamiento, con un fondo sólido en su lugar; se
+               recupera el cristal esmerilado en cuanto se para, que es
+               cuando de verdad se aprecia el efecto. */
+            .navbar-wrapper.cabecera-slide-en-curso {
+                background: #fff;
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
+            }
             /* Sin transición (bug real reportado por Eloy, 11/12/2026):
                animar la altura de este espaciador dispara un recálculo
                de layout en cada fotograma, que en móvil de verdad competía
@@ -853,6 +872,13 @@
                 -webkit-backdrop-filter: blur(10px);
                 padding: 8px 20px;
                 box-shadow: 0 2px 10px rgba(0,0,0,.06);
+            }
+            /* Ver comentario junto a .navbar-wrapper.cabecera-slide-en-curso
+               — mismo arreglo aquí, el buscador tiene el mismo problema. */
+            #grupo-buscador-principal.cabecera-slide-en-curso {
+                background: #fff;
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
             }
             #grupo-buscador-principal label.titulo { display: none; }
 
@@ -30739,7 +30765,12 @@ if (window.OM_PREPRODUCCION) {
     // fijo sube a ocupar su sitio (top:0) en vez de dejar su hueco en
     // blanco.
     let navbarMovilOculta_ = false;
-    let espaciadorNavbarTimeoutId_ = null;
+    // Si hay un deslizamiento en curso (ver animarCabeceraMovil_ más
+    // abajo), esto guarda cómo darlo por terminado ya mismo — se usa al
+    // redimensionar a escritorio a medio deslizar, para no dejar la
+    // cabecera/buscador con el fondo sólido puesto o el salto de altura
+    // pendiente para siempre.
+    let terminarAnimacionCabeceraMovil_ = null;
     function ajustarPosicionBuscadorFijo(opts) {
         opts = opts || {};
         const grupoBuscador = $('grupo-buscador-principal');
@@ -30749,9 +30780,7 @@ if (window.OM_PREPRODUCCION) {
         if (!grupoBuscador || !navbar) return;
         const alturaNavbar = navbar.getBoundingClientRect().height;
         if (window.innerWidth > 768) {
-            // Por si quedaba un salto de altura pendiente (ver más abajo)
-            // de cuando la pantalla aún era estrecha.
-            if (espaciadorNavbarTimeoutId_) { clearTimeout(espaciadorNavbarTimeoutId_); espaciadorNavbarTimeoutId_ = null; }
+            if (terminarAnimacionCabeceraMovil_) terminarAnimacionCabeceraMovil_();
             grupoBuscador.style.top = ''; // en escritorio no es fixed, no aplica
             grupoBuscador.style.transform = ''; // idem — el ocultar/mostrar de la cabecera no existe en escritorio
             if (espaciador) espaciador.style.height = '';
@@ -30795,18 +30824,14 @@ if (window.OM_PREPRODUCCION) {
         // el salto ocurría ANTES de que la cabecera llegase a cubrir esa
         // zona (que entonces empieza vacía, deslizándose desde arriba del
         // todo) — un parpadeo real de contenido durante esa fracción de
-        // segundo. Al mostrar, se retrasa el salto hasta que termine el
-        // deslizamiento (mismo tiempo que su transición, con un pequeño
-        // margen) — al ocultar se mantiene inmediato, que es el caso que
-        // sí queda tapado.
-        if (espaciadorNavbar) {
-            if (espaciadorNavbarTimeoutId_) { clearTimeout(espaciadorNavbarTimeoutId_); espaciadorNavbarTimeoutId_ = null; }
-            const alturaEspaciadorNavbar = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
-            if (opts.diferirEspaciadorNavbar) {
-                espaciadorNavbarTimeoutId_ = setTimeout(() => { espaciadorNavbar.style.height = alturaEspaciadorNavbar; }, 260);
-            } else {
-                espaciadorNavbar.style.height = alturaEspaciadorNavbar;
-            }
+        // segundo. Al mostrar, este salto se retrasa hasta que termine de
+        // verdad el deslizamiento — no aquí con un tiempo fijo, sino
+        // desde animarCabeceraMovil_ (más abajo), que usa el propio
+        // evento de fin de transición para no depender de lo rápido o
+        // lento que vaya el dispositivo. Aquí basta con poder SALTARSE
+        // este paso cuando toca diferirlo.
+        if (espaciadorNavbar && !opts.omitirEspaciadorNavbar) {
+            espaciadorNavbar.style.height = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
         }
         // Limpia el "top" de escritorio por si se redimensiona desde una
         // pantalla ancha a una estrecha sin recargar la página.
@@ -30913,17 +30938,62 @@ if (window.OM_PREPRODUCCION) {
     // dispara nada.
     const UMBRAL_DELTA_NAVBAR_MOVIL_ = 10;
     let ultimoScrollYNavbar_ = window.scrollY;
+
+    // Cuarto bug real reportado por Eloy (11/12/2026, "menos, pero lo
+    // sigue haciendo" tras el arreglo anterior): con el recálculo de
+    // layout ya descartado, lo que quedaba era el propio
+    // "backdrop-filter" (cristal esmerilado) de la cabecera y el
+    // buscador recomponiéndose en cada fotograma mientras se mueven —
+    // caro de verdad en Safari/iOS. Esta función pone la clase que lo
+    // desactiva (ver CSS: ".cabecera-slide-en-curso") justo antes de
+    // empezar a deslizar y la quita al terminar — usando el propio
+    // evento "transitionend" de la cabecera, no un tiempo fijo, para que
+    // encaje exactamente con lo que tarde CADA dispositivo, con un
+    // tiempo de seguridad por si la transición se interrumpe a medio
+    // camino (p. ej. varios cambios de dirección seguidos) y
+    // "transitionend" no llega a dispararse.
+    function animarCabeceraMovil_(alTerminar) {
+        if (terminarAnimacionCabeceraMovil_) terminarAnimacionCabeceraMovil_();
+        const grupoBuscador = $('grupo-buscador-principal');
+        navbarMovil_.classList.add('cabecera-slide-en-curso');
+        if (grupoBuscador) grupoBuscador.classList.add('cabecera-slide-en-curso');
+        let avisoSeguridadId = null;
+        function terminar() {
+            navbarMovil_.removeEventListener('transitionend', alTransicionar);
+            if (avisoSeguridadId) { clearTimeout(avisoSeguridadId); avisoSeguridadId = null; }
+            navbarMovil_.classList.remove('cabecera-slide-en-curso');
+            if (grupoBuscador) grupoBuscador.classList.remove('cabecera-slide-en-curso');
+            if (terminarAnimacionCabeceraMovil_ === terminar) terminarAnimacionCabeceraMovil_ = null;
+            if (alTerminar) alTerminar();
+        }
+        function alTransicionar(e) {
+            if (e.target === navbarMovil_ && e.propertyName === 'transform') terminar();
+        }
+        navbarMovil_.addEventListener('transitionend', alTransicionar);
+        avisoSeguridadId = setTimeout(terminar, 400);
+        terminarAnimacionCabeceraMovil_ = terminar;
+    }
+
     function ocultarNavbarMovil_() {
         if (!navbarMovil_ || navbarMovilOculta_ || window.innerWidth > 768) return;
         navbarMovil_.classList.add('navbar-wrapper--oculta');
         navbarMovilOculta_ = true;
+        // El salto de altura del espaciador es inmediato al ocultar —
+        // queda tapado por la propia cabecera/buscador mientras se
+        // deslizan por encima (ver comentario en ajustarPosicionBuscadorFijo).
         ajustarPosicionBuscadorFijo();
+        animarCabeceraMovil_();
     }
     function mostrarNavbarMovil_() {
         if (!navbarMovil_ || !navbarMovilOculta_) return;
         navbarMovil_.classList.remove('navbar-wrapper--oculta');
         navbarMovilOculta_ = false;
-        ajustarPosicionBuscadorFijo({ diferirEspaciadorNavbar: true });
+        // Al mostrar, el salto de altura del espaciador se omite aquí y
+        // se aplica solo al terminar de verdad el deslizamiento (ver
+        // animarCabeceraMovil_) — si no, ese salto queda al descubierto
+        // antes de que la cabecera llegue a cubrirlo.
+        ajustarPosicionBuscadorFijo({ omitirEspaciadorNavbar: true });
+        animarCabeceraMovil_(() => ajustarPosicionBuscadorFijo());
     }
     function actualizarVisibilidadNavbarMovil_(scrollActual) {
         if (window.innerWidth > 768) { ultimoScrollYNavbar_ = scrollActual; return; }
