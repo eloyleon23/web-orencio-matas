@@ -755,11 +755,17 @@
                 transition: transform .25s ease;
             }
             .navbar-wrapper.navbar-wrapper--oculta { transform: translateY(-100%); }
-            /* Misma duración que la transición de arriba: la altura de
-               este espaciador (puesta por JS) cambia en sincronía con el
-               deslizamiento de la cabecera, en vez de dar un salto de
-               layout instantáneo que compita visualmente con ella. */
-            #espaciador-navbar-movil { display: block; transition: height .25s ease; }
+            /* Sin transición (bug real reportado por Eloy, 11/12/2026):
+               animar la altura de este espaciador dispara un recálculo
+               de layout en cada fotograma, que en móvil de verdad competía
+               con el deslizamiento (por transform, compuesto por GPU) de
+               la cabecera y el buscador, dando un parpadeo visible a
+               mitad de la animación. El salto de altura ahora es
+               instantáneo — pasa desapercibido porque ocurre tapado por
+               la propia cabecera/buscador, que son más altos que este
+               espaciador y lo cubren durante toda su propia transición
+               (ver #grupo-buscador-principal y .navbar-wrapper). */
+            #espaciador-navbar-movil { display: block; }
 
             /* ── Filtros como panel modal lateral en móvil ──
                Por defecto en móvil solo se ve la fila compacta: botón
@@ -808,12 +814,28 @@
                    instante — el buscador saltaba de golpe a su posición
                    final mientras la cabecera aún estaba a medio deslizar,
                    dejando un hueco visible entre los dos durante ese
-                   cuarto de segundo. Misma transición aquí (duración y
-                   curva) para que ambos se muevan EN SINC: al coincidir
-                   la distancia que recorre la cabecera (su alto, vía
-                   transform) con el cambio de "top" de este bloque, quedan
-                   pegados todo el tiempo, no solo al final. */
-                transition: top .25s ease;
+                   cuarto de segundo.
+
+                   Segundo bug real reportado por Eloy (11/12/2026), tras
+                   el primer intento de arreglo: animar el "top" (en vez
+                   de "transform") obliga al navegador a recalcular el
+                   layout en cada fotograma de la animación — en móvil de
+                   verdad (no en las pruebas de escritorio) eso competía
+                   con la propia animación de la cabecera y con el
+                   "backdrop-filter" (cristal esmerilado) de ambos
+                   bloques, dando un parpadeo visible a mitad de la
+                   animación. "top" se fija ahora a un valor CONSTANTE
+                   (la altura de la cabecera — ver
+                   ajustarPosicionBuscadorFijo) y es "transform" quien
+                   mueve este bloque esos mismos píxeles hacia arriba
+                   cuando la cabecera se oculta — exactamente el mismo
+                   mecanismo que ya usa la propia cabecera (ver
+                   .navbar-wrapper), así que los dos quedan pegados por
+                   construcción (mismo valor, misma transición) y, al ser
+                   "transform" (compuesto por la GPU, no dispara layout),
+                   no hay recálculo de página de por medio — sin layout
+                   que recalcular, no hay parpadeo. */
+                transition: transform .25s ease;
                 position: fixed;
                 left: 0;
                 right: 0;
@@ -30717,7 +30739,9 @@ if (window.OM_PREPRODUCCION) {
     // fijo sube a ocupar su sitio (top:0) en vez de dejar su hueco en
     // blanco.
     let navbarMovilOculta_ = false;
-    function ajustarPosicionBuscadorFijo() {
+    let espaciadorNavbarTimeoutId_ = null;
+    function ajustarPosicionBuscadorFijo(opts) {
+        opts = opts || {};
         const grupoBuscador = $('grupo-buscador-principal');
         const espaciador = $('espaciador-buscador-movil');
         const espaciadorNavbar = $('espaciador-navbar-movil');
@@ -30725,7 +30749,11 @@ if (window.OM_PREPRODUCCION) {
         if (!grupoBuscador || !navbar) return;
         const alturaNavbar = navbar.getBoundingClientRect().height;
         if (window.innerWidth > 768) {
+            // Por si quedaba un salto de altura pendiente (ver más abajo)
+            // de cuando la pantalla aún era estrecha.
+            if (espaciadorNavbarTimeoutId_) { clearTimeout(espaciadorNavbarTimeoutId_); espaciadorNavbarTimeoutId_ = null; }
             grupoBuscador.style.top = ''; // en escritorio no es fixed, no aplica
+            grupoBuscador.style.transform = ''; // idem — el ocultar/mostrar de la cabecera no existe en escritorio
             if (espaciador) espaciador.style.height = '';
             if (espaciadorNavbar) espaciadorNavbar.style.height = ''; // en escritorio la cabecera sigue sticky/en flujo, no aplica
             // A petición de Eloy: la barra de búsqueda (sticky a partir de
@@ -30742,7 +30770,14 @@ if (window.OM_PREPRODUCCION) {
             if (filtrosAside) filtrosAside.style.top = top;
             return;
         }
-        grupoBuscador.style.top = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
+        // "top" se queda CONSTANTE (la altura de la cabecera, no cambia
+        // según esté oculta o no) y es "transform" quien desplaza este
+        // bloque hacia arriba esos mismos píxeles al ocultarse la
+        // cabecera — igual mecanismo que .navbar-wrapper (ver su CSS),
+        // para que ambos se compongan por GPU sin disparar layout (ver
+        // comentario junto a la regla CSS de #grupo-buscador-principal).
+        grupoBuscador.style.top = alturaNavbar + 'px';
+        grupoBuscador.style.transform = navbarMovilOculta_ ? ('translateY(-' + alturaNavbar + 'px)') : '';
         const alturaBuscadorFijo = grupoBuscador.getBoundingClientRect().height;
         if (espaciador) espaciador.style.height = alturaBuscadorFijo + 'px';
         // Ahora que .navbar-wrapper es position:fixed en móvil (ver CSS),
@@ -30750,7 +30785,29 @@ if (window.OM_PREPRODUCCION) {
         // documento — se colapsa a 0 cuando la cabecera está oculta, para
         // que el contenido de abajo (el propio buscador) suba a ocupar su
         // sitio exactamente igual que antes.
-        if (espaciadorNavbar) espaciadorNavbar.style.height = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
+        //
+        // Tercer bug real reportado por Eloy (11/12/2026): este salto de
+        // altura es instantáneo (ver comentario junto a la regla CSS) —
+        // al OCULTAR la cabecera eso no se nota, porque en ese instante
+        // la propia cabecera+buscador (más altos que el hueco que cubre
+        // este espaciador) siguen tapando toda esa zona y se van
+        // deslizando hacia arriba por encima; pero al MOSTRARLA nuevamente
+        // el salto ocurría ANTES de que la cabecera llegase a cubrir esa
+        // zona (que entonces empieza vacía, deslizándose desde arriba del
+        // todo) — un parpadeo real de contenido durante esa fracción de
+        // segundo. Al mostrar, se retrasa el salto hasta que termine el
+        // deslizamiento (mismo tiempo que su transición, con un pequeño
+        // margen) — al ocultar se mantiene inmediato, que es el caso que
+        // sí queda tapado.
+        if (espaciadorNavbar) {
+            if (espaciadorNavbarTimeoutId_) { clearTimeout(espaciadorNavbarTimeoutId_); espaciadorNavbarTimeoutId_ = null; }
+            const alturaEspaciadorNavbar = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
+            if (opts.diferirEspaciadorNavbar) {
+                espaciadorNavbarTimeoutId_ = setTimeout(() => { espaciadorNavbar.style.height = alturaEspaciadorNavbar; }, 260);
+            } else {
+                espaciadorNavbar.style.height = alturaEspaciadorNavbar;
+            }
+        }
         // Limpia el "top" de escritorio por si se redimensiona desde una
         // pantalla ancha a una estrecha sin recargar la página.
         const toolbarPc = $('toolbar-buscador-pc');
@@ -30866,7 +30923,7 @@ if (window.OM_PREPRODUCCION) {
         if (!navbarMovil_ || !navbarMovilOculta_) return;
         navbarMovil_.classList.remove('navbar-wrapper--oculta');
         navbarMovilOculta_ = false;
-        ajustarPosicionBuscadorFijo();
+        ajustarPosicionBuscadorFijo({ diferirEspaciadorNavbar: true });
     }
     function actualizarVisibilidadNavbarMovil_(scrollActual) {
         if (window.innerWidth > 768) { ultimoScrollYNavbar_ = scrollActual; return; }
