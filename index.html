@@ -30789,6 +30789,32 @@ if (window.OM_PREPRODUCCION) {
     // botón "subir arriba" (ver más abajo), una acción explícita y
     // puntual del usuario, no ligada al propio scroll.
     let navbarOcultoPx_ = 0;
+    // Séptimo bug real reportado por Eloy (11/12/2026): "ahora al bajar
+    // despacio hace parpadeo, incluso bajando rápido hace un poco de
+    // parpadeo" — PEOR que antes del seguimiento continuo. Causa real:
+    // tanto aquí como en actualizarVisibilidadNavbarMovil_ se llamaba a
+    // "getBoundingClientRect()" para medir la altura de la cabecera/el
+    // buscador EN CADA FOTOGRAMA de scroll, justo después de haberles
+    // cambiado el "transform" — leer una medida justo después de escribir
+    // un estilo obliga al navegador a recalcular el layout de forma
+    // SÍNCRONA antes de poder responder ("layout thrashing"), ahora en
+    // cada uno de los ~60 fotogramas por segundo que dura todo el
+    // scroll, no solo en los puntos concretos de las versiones
+    // anteriores — mucho más caro, de ahí que fuera a peor. Ambas
+    // alturas son constantes mientras no cambie el ancho de pantalla (el
+    // "transform" nunca afecta a la altura de un elemento, solo a su
+    // posición), así que se miden UNA SOLA VEZ (recalcularMedidasCabeceraMovil_,
+    // al cargar la página y al redimensionar) y se reutiliza ese valor
+    // en cada fotograma de scroll — sin medir nada durante el scroll, no
+    // hay layout que recalcular de por medio, no hay parpadeo.
+    let alturaNavbarCache_ = 0;
+    let alturaBuscadorCache_ = 0;
+    function recalcularMedidasCabeceraMovil_() {
+        const navbar = document.querySelector('.navbar-wrapper');
+        const grupoBuscador = $('grupo-buscador-principal');
+        if (navbar) alturaNavbarCache_ = Math.round(navbar.getBoundingClientRect().height);
+        if (grupoBuscador) alturaBuscadorCache_ = Math.round(grupoBuscador.getBoundingClientRect().height);
+    }
     function ajustarPosicionBuscadorFijo() {
         const grupoBuscador = $('grupo-buscador-principal');
         const espaciador = $('espaciador-buscador-movil');
@@ -30801,10 +30827,9 @@ if (window.OM_PREPRODUCCION) {
         // distinta y dejar una línea de un pixel de hueco o solape entre
         // cabecera y buscador — un parpadeo muy fino pero real en
         // pantallas de alta densidad. Con el mismo entero en los dos no
-        // hay margen para que diverjan. El "transform" no cambia la
-        // altura de un elemento (solo su posición), así que esto vale
-        // aunque la cabecera ya esté parcialmente oculta ahora mismo.
-        const alturaNavbar = Math.round(navbar.getBoundingClientRect().height);
+        // hay margen para que diverjan. Valor CACHEADO — ver comentario
+        // junto a "alturaNavbarCache_", nunca medido aquí.
+        const alturaNavbar = alturaNavbarCache_;
         if (window.innerWidth > 768) {
             navbar.style.transform = ''; // el ocultar/mostrar de la cabecera no existe en escritorio
             grupoBuscador.style.top = ''; // en escritorio no es fixed, no aplica
@@ -30834,8 +30859,7 @@ if (window.OM_PREPRODUCCION) {
         // ambos se compongan por GPU sin disparar layout.
         grupoBuscador.style.top = alturaNavbar + 'px';
         grupoBuscador.style.transform = oculto > 0 ? ('translateY(-' + oculto + 'px)') : '';
-        const alturaBuscadorFijo = grupoBuscador.getBoundingClientRect().height;
-        if (espaciador) espaciador.style.height = alturaBuscadorFijo + 'px';
+        if (espaciador) espaciador.style.height = alturaBuscadorCache_ + 'px';
         // Este espaciador cubre, en el flujo normal del documento, el
         // hueco que deja la cabecera al ser position:fixed — ahora se
         // reduce en la misma proporción exacta en que la cabecera está
@@ -30852,7 +30876,8 @@ if (window.OM_PREPRODUCCION) {
         if (toolbarPc) toolbarPc.style.top = '';
         if (filtrosAside) filtrosAside.style.top = '';
     }
-    window.addEventListener('resize', debounce(ajustarPosicionBuscadorFijo, 200));
+    window.addEventListener('resize', debounce(() => { recalcularMedidasCabeceraMovil_(); ajustarPosicionBuscadorFijo(); }, 200));
+    recalcularMedidasCabeceraMovil_();
     ajustarPosicionBuscadorFijo();
 
     // ── Barra de búsqueda de escritorio (estilo Amazon) ──
@@ -30941,7 +30966,9 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
         if (!navbarMovil_) return;
-        const alturaNavbar = Math.round(navbarMovil_.getBoundingClientRect().height);
+        // Valor CACHEADO (ver comentario junto a "alturaNavbarCache_",
+        // más arriba) — nunca medido aquí, en cada fotograma de scroll.
+        const alturaNavbar = alturaNavbarCache_;
         if (scrollActual <= UMBRAL_OCULTAR_NAVBAR_MOVIL_) {
             navbarOcultoPx_ = 0;
         } else {
