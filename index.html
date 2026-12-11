@@ -30938,6 +30938,21 @@ if (window.OM_PREPRODUCCION) {
     // dispara nada.
     const UMBRAL_DELTA_NAVBAR_MOVIL_ = 10;
     let ultimoScrollYNavbar_ = window.scrollY;
+    // Quinto bug real reportado por Eloy (11/12/2026): "sigue parpadeando
+    // y sigue mal al subir o bajar despacio el scroll" — con un scroll
+    // LENTO (a diferencia del scroll rápido por inercia, que es un solo
+    // gesto en una dirección), es normal que el dedo tenga pequeños
+    // vaivenes de verdad (no solo ruido de subpíxel, que ya se filtraba
+    // con UMBRAL_DELTA_NAVBAR_MOVIL_) — cada vaivén que supera el umbral
+    // cambia de sentido genuinamente, y cada cambio de sentido relanzaba
+    // una animación nueva que interrumpía a la anterior A MEDIO CAMINO,
+    // visible como parpadeo. Mientras dura un deslizamiento (ver
+    // animarCabeceraMovil_) se ignoran nuevos cambios de sentido —
+    // "ultimoScrollYNavbar_" tampoco se actualiza mientras tanto, para
+    // que en cuanto termine se compare contra el scroll real de antes de
+    // empezar a animar y se decida con el movimiento NETO ocurrido
+    // mientras tanto, no con un trocito que ya haya quedado obsoleto.
+    let cabeceraMovilAnimando_ = false;
 
     // Avisa cuándo termina DE VERDAD el deslizamiento de la cabecera
     // (transform), con el propio evento "transitionend" en vez de un
@@ -30958,11 +30973,13 @@ if (window.OM_PREPRODUCCION) {
     // "background"/"backdrop-filter" durante la animación.
     function animarCabeceraMovil_(alTerminar) {
         if (terminarAnimacionCabeceraMovil_) terminarAnimacionCabeceraMovil_();
+        cabeceraMovilAnimando_ = true;
         let avisoSeguridadId = null;
         function terminar() {
             navbarMovil_.removeEventListener('transitionend', alTransicionar);
             if (avisoSeguridadId) { clearTimeout(avisoSeguridadId); avisoSeguridadId = null; }
             if (terminarAnimacionCabeceraMovil_ === terminar) terminarAnimacionCabeceraMovil_ = null;
+            cabeceraMovilAnimando_ = false;
             if (alTerminar) alTerminar();
         }
         function alTransicionar(e) {
@@ -30996,6 +31013,11 @@ if (window.OM_PREPRODUCCION) {
     }
     function actualizarVisibilidadNavbarMovil_(scrollActual) {
         if (window.innerWidth > 768) { ultimoScrollYNavbar_ = scrollActual; return; }
+        // Ver comentario junto a "cabeceraMovilAnimando_": no se decide
+        // nada nuevo hasta que termine de verdad el deslizamiento en
+        // curso, ni se mueve la referencia — así lo que se compare al
+        // terminar refleja el movimiento real ocurrido entretanto.
+        if (cabeceraMovilAnimando_) return;
         if (scrollActual <= UMBRAL_OCULTAR_NAVBAR_MOVIL_) {
             mostrarNavbarMovil_();
             ultimoScrollYNavbar_ = scrollActual;
