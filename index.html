@@ -753,13 +753,37 @@
             .navbar-wrapper {
                 position: fixed; top: 0; left: 0; right: 0;
                 transition: transform .25s ease;
+                /* Avisa al navegador para que prepare de antemano la capa
+                   de composición (GPU) de este elemento, en vez de
+                   crearla de golpe justo al primer cambio de "transform"
+                   — crearla a mitad de un gesto de scroll puede perderse
+                   un fotograma y notarse como un parpadeo en el primer
+                   instante del deslizamiento. */
+                will-change: transform;
             }
             .navbar-wrapper.navbar-wrapper--oculta { transform: translateY(-100%); }
-            /* Misma duración que la transición de arriba: la altura de
-               este espaciador (puesta por JS) cambia en sincronía con el
-               deslizamiento de la cabecera, en vez de dar un salto de
-               layout instantáneo que compita visualmente con ella. */
-            #espaciador-navbar-movil { display: block; transition: height .25s ease; }
+            /* Probado y descartado (11/12/2026): desactivar el
+               "backdrop-filter" mientras dura el deslizamiento, con un
+               fondo sólido en su lugar, pensando que recomponer el
+               cristal esmerilado en cada fotograma era la causa del
+               parpadeo que quedaba — Eloy confirmó que así el parpadeo
+               era MÁS evidente, no menos: el propio cambio brusco entre
+               fondo translúcido+difuminado y fondo sólido (de golpe, al
+               empezar/terminar la animación) es en sí mismo un parpadeo
+               visible, peor que el que se quería arreglar. Revertido —
+               no tocar el "background"/"backdrop-filter" durante la
+               animación. */
+            /* Sin transición (bug real reportado por Eloy, 11/12/2026):
+               animar la altura de este espaciador dispara un recálculo
+               de layout en cada fotograma, que en móvil de verdad competía
+               con el deslizamiento (por transform, compuesto por GPU) de
+               la cabecera y el buscador, dando un parpadeo visible a
+               mitad de la animación. El salto de altura ahora es
+               instantáneo — pasa desapercibido porque ocurre tapado por
+               la propia cabecera/buscador, que son más altos que este
+               espaciador y lo cubren durante toda su propia transición
+               (ver #grupo-buscador-principal y .navbar-wrapper). */
+            #espaciador-navbar-movil { display: block; }
 
             /* ── Filtros como panel modal lateral en móvil ──
                Por defecto en móvil solo se ve la fila compacta: botón
@@ -808,12 +832,29 @@
                    instante — el buscador saltaba de golpe a su posición
                    final mientras la cabecera aún estaba a medio deslizar,
                    dejando un hueco visible entre los dos durante ese
-                   cuarto de segundo. Misma transición aquí (duración y
-                   curva) para que ambos se muevan EN SINC: al coincidir
-                   la distancia que recorre la cabecera (su alto, vía
-                   transform) con el cambio de "top" de este bloque, quedan
-                   pegados todo el tiempo, no solo al final. */
-                transition: top .25s ease;
+                   cuarto de segundo.
+
+                   Segundo bug real reportado por Eloy (11/12/2026), tras
+                   el primer intento de arreglo: animar el "top" (en vez
+                   de "transform") obliga al navegador a recalcular el
+                   layout en cada fotograma de la animación — en móvil de
+                   verdad (no en las pruebas de escritorio) eso competía
+                   con la propia animación de la cabecera y con el
+                   "backdrop-filter" (cristal esmerilado) de ambos
+                   bloques, dando un parpadeo visible a mitad de la
+                   animación. "top" se fija ahora a un valor CONSTANTE
+                   (la altura de la cabecera — ver
+                   ajustarPosicionBuscadorFijo) y es "transform" quien
+                   mueve este bloque esos mismos píxeles hacia arriba
+                   cuando la cabecera se oculta — exactamente el mismo
+                   mecanismo que ya usa la propia cabecera (ver
+                   .navbar-wrapper), así que los dos quedan pegados por
+                   construcción (mismo valor, misma transición) y, al ser
+                   "transform" (compuesto por la GPU, no dispara layout),
+                   no hay recálculo de página de por medio — sin layout
+                   que recalcular, no hay parpadeo. */
+                transition: transform .25s ease;
+                will-change: transform; /* ver comentario junto a .navbar-wrapper */
                 position: fixed;
                 left: 0;
                 right: 0;
@@ -30717,15 +30758,31 @@ if (window.OM_PREPRODUCCION) {
     // fijo sube a ocupar su sitio (top:0) en vez de dejar su hueco en
     // blanco.
     let navbarMovilOculta_ = false;
-    function ajustarPosicionBuscadorFijo() {
+    // Si hay un deslizamiento en curso (ver animarCabeceraMovil_ más
+    // abajo), esto guarda cómo darlo por terminado ya mismo — se usa al
+    // redimensionar a escritorio a medio deslizar, para no dejar la
+    // cabecera/buscador con el fondo sólido puesto o el salto de altura
+    // pendiente para siempre.
+    let terminarAnimacionCabeceraMovil_ = null;
+    function ajustarPosicionBuscadorFijo(opts) {
+        opts = opts || {};
         const grupoBuscador = $('grupo-buscador-principal');
         const espaciador = $('espaciador-buscador-movil');
         const espaciadorNavbar = $('espaciador-navbar-movil');
         const navbar = document.querySelector('.navbar-wrapper');
         if (!grupoBuscador || !navbar) return;
-        const alturaNavbar = navbar.getBoundingClientRect().height;
+        // Redondeado a entero: si cada bloque calculase su "top"/
+        // "transform" con el decimal exacto por separado (ej. 72.4px),
+        // el navegador puede redondear el pintado de cada uno de forma
+        // distinta y dejar una línea de un pixel de hueco o solape entre
+        // cabecera y buscador durante el deslizamiento — un parpadeo muy
+        // fino pero real en pantallas de alta densidad. Con el mismo
+        // entero en los dos no hay margen para que diverjan.
+        const alturaNavbar = Math.round(navbar.getBoundingClientRect().height);
         if (window.innerWidth > 768) {
+            if (terminarAnimacionCabeceraMovil_) terminarAnimacionCabeceraMovil_();
             grupoBuscador.style.top = ''; // en escritorio no es fixed, no aplica
+            grupoBuscador.style.transform = ''; // idem — el ocultar/mostrar de la cabecera no existe en escritorio
             if (espaciador) espaciador.style.height = '';
             if (espaciadorNavbar) espaciadorNavbar.style.height = ''; // en escritorio la cabecera sigue sticky/en flujo, no aplica
             // A petición de Eloy: la barra de búsqueda (sticky a partir de
@@ -30742,7 +30799,14 @@ if (window.OM_PREPRODUCCION) {
             if (filtrosAside) filtrosAside.style.top = top;
             return;
         }
-        grupoBuscador.style.top = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
+        // "top" se queda CONSTANTE (la altura de la cabecera, no cambia
+        // según esté oculta o no) y es "transform" quien desplaza este
+        // bloque hacia arriba esos mismos píxeles al ocultarse la
+        // cabecera — igual mecanismo que .navbar-wrapper (ver su CSS),
+        // para que ambos se compongan por GPU sin disparar layout (ver
+        // comentario junto a la regla CSS de #grupo-buscador-principal).
+        grupoBuscador.style.top = alturaNavbar + 'px';
+        grupoBuscador.style.transform = navbarMovilOculta_ ? ('translateY(-' + alturaNavbar + 'px)') : '';
         const alturaBuscadorFijo = grupoBuscador.getBoundingClientRect().height;
         if (espaciador) espaciador.style.height = alturaBuscadorFijo + 'px';
         // Ahora que .navbar-wrapper es position:fixed en móvil (ver CSS),
@@ -30750,7 +30814,25 @@ if (window.OM_PREPRODUCCION) {
         // documento — se colapsa a 0 cuando la cabecera está oculta, para
         // que el contenido de abajo (el propio buscador) suba a ocupar su
         // sitio exactamente igual que antes.
-        if (espaciadorNavbar) espaciadorNavbar.style.height = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
+        //
+        // Tercer bug real reportado por Eloy (11/12/2026): este salto de
+        // altura es instantáneo (ver comentario junto a la regla CSS) —
+        // al OCULTAR la cabecera eso no se nota, porque en ese instante
+        // la propia cabecera+buscador (más altos que el hueco que cubre
+        // este espaciador) siguen tapando toda esa zona y se van
+        // deslizando hacia arriba por encima; pero al MOSTRARLA nuevamente
+        // el salto ocurría ANTES de que la cabecera llegase a cubrir esa
+        // zona (que entonces empieza vacía, deslizándose desde arriba del
+        // todo) — un parpadeo real de contenido durante esa fracción de
+        // segundo. Al mostrar, este salto se retrasa hasta que termine de
+        // verdad el deslizamiento — no aquí con un tiempo fijo, sino
+        // desde animarCabeceraMovil_ (más abajo), que usa el propio
+        // evento de fin de transición para no depender de lo rápido o
+        // lento que vaya el dispositivo. Aquí basta con poder SALTARSE
+        // este paso cuando toca diferirlo.
+        if (espaciadorNavbar && !opts.omitirEspaciadorNavbar) {
+            espaciadorNavbar.style.height = (navbarMovilOculta_ ? 0 : alturaNavbar) + 'px';
+        }
         // Limpia el "top" de escritorio por si se redimensiona desde una
         // pantalla ancha a una estrecha sin recargar la página.
         const toolbarPc = $('toolbar-buscador-pc');
@@ -30838,7 +30920,7 @@ if (window.OM_PREPRODUCCION) {
     // (no solo estar por debajo del umbral) evita ocultarla de golpe al
     // cargar la página ya con scroll restaurado por el navegador.
     const navbarMovil_ = document.querySelector('.navbar-wrapper');
-    const UMBRAL_OCULTAR_NAVBAR_MOVIL_ = 80;
+    const UMBRAL_OCULTAR_NAVBAR_MOVIL_ = 150;
     // Bug real reportado por Eloy (7/12/2026), tras pasar la cabecera a
     // position:fixed (ver CSS más arriba): "ultimoScrollYNavbar_" se
     // actualizaba en CADA llamada (cada frame de scroll), así que
@@ -30854,22 +30936,101 @@ if (window.OM_PREPRODUCCION) {
     // ("ultimoScrollYNavbar_") solo se actualiza cuando de verdad se
     // actúa — así el ruido por debajo del umbral no se acumula ni
     // dispara nada.
-    const UMBRAL_DELTA_NAVBAR_MOVIL_ = 10;
+    // Octavo bug real reportado por Eloy (11/12/2026): "mientras haces
+    // scroll hacia abajo la cabecera aparece y desaparece todo el
+    // tiempo, en una transición de parpadeo lento" — un ciclo que se
+    // repite al ritmo de la propia animación (justo lo que pasa si,
+    // nada más desbloquearse tras una ocultación, un pequeño rebote del
+    // scroll — algo normal en iOS, sobre todo mientras la barra de
+    // direcciones del navegador todavía se está plegando, en los
+    // primeros ~150px — hace que el siguiente fotograma lea un
+    // "ultimoScrollYNavbar_" que ya había quedado un poco desfasado
+    // mientras la animación anterior bloqueaba toda nueva decisión).
+    // Umbrales mucho más generosos (antes 10 y 80px) para que ese tipo
+    // de rebote real, no solo ruido de subpíxel, quede claramente por
+    // debajo y nunca llegue a disparar un cambio de sentido él solo.
+    const UMBRAL_DELTA_NAVBAR_MOVIL_ = 40;
     let ultimoScrollYNavbar_ = window.scrollY;
+    // Quinto bug real reportado por Eloy (11/12/2026): "sigue parpadeando
+    // y sigue mal al subir o bajar despacio el scroll" — con un scroll
+    // LENTO (a diferencia del scroll rápido por inercia, que es un solo
+    // gesto en una dirección), es normal que el dedo tenga pequeños
+    // vaivenes de verdad (no solo ruido de subpíxel, que ya se filtraba
+    // con UMBRAL_DELTA_NAVBAR_MOVIL_) — cada vaivén que supera el umbral
+    // cambia de sentido genuinamente, y cada cambio de sentido relanzaba
+    // una animación nueva que interrumpía a la anterior A MEDIO CAMINO,
+    // visible como parpadeo. Mientras dura un deslizamiento (ver
+    // animarCabeceraMovil_) se ignoran nuevos cambios de sentido —
+    // "ultimoScrollYNavbar_" tampoco se actualiza mientras tanto, para
+    // que en cuanto termine se compare contra el scroll real de antes de
+    // empezar a animar y se decida con el movimiento NETO ocurrido
+    // mientras tanto, no con un trocito que ya haya quedado obsoleto.
+    let cabeceraMovilAnimando_ = false;
+
+    // Avisa cuándo termina DE VERDAD el deslizamiento de la cabecera
+    // (transform), con el propio evento "transitionend" en vez de un
+    // tiempo fijo — para que el salto de altura del espaciador (al
+    // mostrar, ver mostrarNavbarMovil_) encaje con precisión sea cual
+    // sea la velocidad real de CADA dispositivo. Tiempo de seguridad por
+    // si la transición se interrumpe a medio camino (p. ej. varios
+    // cambios de dirección seguidos) y "transitionend" no llega a
+    // dispararse.
+    //
+    // Probado y descartado (11/12/2026): esta misma función también
+    // desactivaba el "backdrop-filter" (cristal esmerilado) de la
+    // cabecera y el buscador mientras duraba el deslizamiento, pensando
+    // que recomponerlo en cada fotograma era la causa del parpadeo que
+    // quedaba — Eloy confirmó que así el parpadeo era MÁS evidente, no
+    // menos (el cambio brusco entre fondo difuminado y fondo sólido es
+    // en sí mismo un parpadeo). Revertido — ver CSS, no tocar el
+    // "background"/"backdrop-filter" durante la animación.
+    function animarCabeceraMovil_(alTerminar) {
+        if (terminarAnimacionCabeceraMovil_) terminarAnimacionCabeceraMovil_();
+        cabeceraMovilAnimando_ = true;
+        let avisoSeguridadId = null;
+        function terminar() {
+            navbarMovil_.removeEventListener('transitionend', alTransicionar);
+            if (avisoSeguridadId) { clearTimeout(avisoSeguridadId); avisoSeguridadId = null; }
+            if (terminarAnimacionCabeceraMovil_ === terminar) terminarAnimacionCabeceraMovil_ = null;
+            cabeceraMovilAnimando_ = false;
+            if (alTerminar) alTerminar();
+        }
+        function alTransicionar(e) {
+            if (e.target === navbarMovil_ && e.propertyName === 'transform') terminar();
+        }
+        navbarMovil_.addEventListener('transitionend', alTransicionar);
+        avisoSeguridadId = setTimeout(terminar, 400);
+        terminarAnimacionCabeceraMovil_ = terminar;
+    }
+
     function ocultarNavbarMovil_() {
         if (!navbarMovil_ || navbarMovilOculta_ || window.innerWidth > 768) return;
         navbarMovil_.classList.add('navbar-wrapper--oculta');
         navbarMovilOculta_ = true;
+        // El salto de altura del espaciador es inmediato al ocultar —
+        // queda tapado por la propia cabecera/buscador mientras se
+        // deslizan por encima (ver comentario en ajustarPosicionBuscadorFijo).
         ajustarPosicionBuscadorFijo();
+        animarCabeceraMovil_();
     }
     function mostrarNavbarMovil_() {
         if (!navbarMovil_ || !navbarMovilOculta_) return;
         navbarMovil_.classList.remove('navbar-wrapper--oculta');
         navbarMovilOculta_ = false;
-        ajustarPosicionBuscadorFijo();
+        // Al mostrar, el salto de altura del espaciador se omite aquí y
+        // se aplica solo al terminar de verdad el deslizamiento (ver
+        // animarCabeceraMovil_) — si no, ese salto queda al descubierto
+        // antes de que la cabecera llegue a cubrirlo.
+        ajustarPosicionBuscadorFijo({ omitirEspaciadorNavbar: true });
+        animarCabeceraMovil_(() => ajustarPosicionBuscadorFijo());
     }
     function actualizarVisibilidadNavbarMovil_(scrollActual) {
         if (window.innerWidth > 768) { ultimoScrollYNavbar_ = scrollActual; return; }
+        // Ver comentario junto a "cabeceraMovilAnimando_": no se decide
+        // nada nuevo hasta que termine de verdad el deslizamiento en
+        // curso, ni se mueve la referencia — así lo que se compare al
+        // terminar refleja el movimiento real ocurrido entretanto.
+        if (cabeceraMovilAnimando_) return;
         if (scrollActual <= UMBRAL_OCULTAR_NAVBAR_MOVIL_) {
             mostrarNavbarMovil_();
             ultimoScrollYNavbar_ = scrollActual;
