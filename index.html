@@ -4605,6 +4605,25 @@
            paginador no respondía). z-index aún mayor que el de arriba,
            para quedar también por encima de ella. */
         #modal-etiquetas-lista-overlay { z-index: 10001; }
+        /* Bug real reportado por Eloy en preproducción (12/12/2026): al
+           pulsar "Editar ficha técnica" o "productos relacionados" desde
+           dentro de la vista de detalle de un producto (#modal-producto-overlay,
+           que se deja abierta detrás con z-index:1500 — ver arriba, un
+           valor por encima del de la base .modal-overlay, 1000), estas
+           modales se abrían con el z-index BASE (1000, al no tener
+           ninguna regla propia) — por debajo de la de detalle, así que
+           quedaban tapadas detrás de ella y no se podía interactuar con
+           ellas. Mismo arreglo que #modal-editar-visibilidad-overlay (ya
+           tenía z-index:1600 asignado) para el resto de modales que se
+           abren igual, desde dentro de la de detalle. */
+        #modal-editar-ficha-overlay,
+        #modal-editar-subfamilia-overlay,
+        #modal-editar-envase-overlay,
+        #modal-editar-info-overlay,
+        #modal-info-adicional-overlay,
+        #modal-relacionados-overlay {
+            z-index: 1600;
+        }
         .modal-etiqueta-layout {
             display: flex;
             gap: 20px;
