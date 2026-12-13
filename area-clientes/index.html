@@ -148,9 +148,42 @@
         const email = document.getElementById('email').value.trim();
         const password = document.getElementById('password').value;
         const cliente = window.obtenerClienteSupabase_();
-        const { data, error } = await cliente.auth.signInWithPassword({ email, password });
 
-        if (error) {
+        // Seguridad (Fase 35, 13/12/2026, a petición de Eloy): en vez
+        // de llamar aquí mismo a cliente.auth.signInWithPassword(), se
+        // pasa por la Edge Function login-seguro, que lleva la cuenta
+        // de intentos fallidos y bloquea temporalmente un email tras
+        // varios fallos seguidos (y avisa por correo si detecta un
+        // posible ataque) — ver supabase/functions/login-seguro.
+        let respuestaLogin;
+        try {
+            const resp = await fetch(window.SUPABASE_URL + '/functions/v1/login-seguro', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + window.SUPABASE_ANON_KEY, 'apikey': window.SUPABASE_ANON_KEY },
+                body: JSON.stringify({ email, password }),
+            });
+            respuestaLogin = await resp.json();
+            if (!resp.ok) {
+                mostrarError_(respuestaLogin.bloqueado
+                    ? 'Demasiados intentos fallidos. Vuelve a intentarlo en unos minutos.'
+                    : (respuestaLogin.error || 'Email o contraseña incorrectos.'));
+                boton.disabled = false;
+                boton.textContent = 'Entrar';
+                return;
+            }
+        } catch (e) {
+            mostrarError_('No se ha podido comprobar el acceso. Revisa tu conexión e inténtalo de nuevo.');
+            boton.disabled = false;
+            boton.textContent = 'Entrar';
+            return;
+        }
+
+        const { data, error } = await cliente.auth.setSession({
+            access_token: respuestaLogin.access_token,
+            refresh_token: respuestaLogin.refresh_token,
+        });
+
+        if (error || !data.session) {
             mostrarError_('Email o contraseña incorrectos.');
             boton.disabled = false;
             boton.textContent = 'Entrar';
