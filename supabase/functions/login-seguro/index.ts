@@ -110,7 +110,11 @@ Deno.serve(async (req) => {
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
   const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
-  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+  // persistSession/autoRefreshToken en false: esto es una función de
+  // servidor de un solo uso por petición, nunca un navegador — sin
+  // esto, el cliente de Auth intentaría guardar la sesión y programar
+  // su propio refresco en segundo plano dentro de la propia función.
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const ahora = new Date();
 
@@ -132,7 +136,7 @@ Deno.serve(async (req) => {
   // Validación real contra Supabase Auth, con un cliente "anon" — se
   // tiene que comportar exactamente igual que si lo llamara el propio
   // navegador (nunca con la service role key para esto).
-  const anonCliente = createClient(SUPABASE_URL, ANON_KEY);
+  const anonCliente = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: resultado, error } = await anonCliente.auth.signInWithPassword({ email, password });
 
   if (error || !resultado.session) {
