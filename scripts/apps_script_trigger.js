@@ -4923,6 +4923,16 @@ function doPost(e) {
 // ── Procesar actualización de imagen ───────────────────────────────────────
 function procesarActualizarImagen(data) {
   try {
+    // Bug de seguridad real (13/12/2026): esta acción no comprobaba
+    // ningún PIN — cualquiera que conociera la URL del Web App (visible
+    // en el código fuente de la web pública) podía sustituir la imagen
+    // de cualquier producto sin autenticarse. Mismo PIN que ya protege
+    // el panel de administración (verificarPin_, con bloqueo anti
+    // fuerza bruta y aviso por email — ver esa función).
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarActualizarImagen iniciado');
     console.log('data:', data);
 
@@ -5104,6 +5114,12 @@ function testActualizarImagen() {
 // ── Procesar validación de imagen ─────────────────────────────────────────────
 function procesarValidarImagen(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — misma
+    // comprobación de PIN, mismo motivo.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarValidarImagen iniciado');
     console.log('data:', data);
 
@@ -5170,6 +5186,12 @@ function procesarValidarImagen(data) {
 // la imagen de un producto".
 function procesarActualizarRelacionados(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — misma
+    // comprobación de PIN, mismo motivo.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarActualizarRelacionados iniciado');
     console.log('data:', data);
 
@@ -5303,6 +5325,14 @@ function validarUrlFichaTecnica_(url) {
 // Soluciones.
 function procesarActualizarFichaUrl(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — aquí
+    // además particularmente importante: sin PIN, cualquiera podría
+    // apuntar la "ficha técnica" de un producto a una URL maliciosa
+    // (phishing, malware) que luego ven y pulsan los propios clientes.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarActualizarFichaUrl iniciado');
     console.log('data:', data);
 
@@ -5385,6 +5415,14 @@ function procesarActualizarFichaUrl(data) {
 // escribirlo, nunca se confía en que el cliente ya lo haya limpiado.
 function procesarActualizarInfoAdicional(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — aquí
+    // además particularmente importante: esta acción guarda HTML que se
+    // muestra tal cual en la ficha pública del producto, sin PIN
+    // cualquiera podría desfigurar esa ficha con contenido arbitrario.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarActualizarInfoAdicional iniciado');
 
     const referencia = (data.referencia || '').toString().trim();
@@ -5464,6 +5502,12 @@ const MAX_ENVASE_UNIDAD_CARACTERES_ = 40;
 const MAX_ENVASE_TIPO_CARACTERES_ = 40;
 function procesarActualizarEnvaseProducto(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — misma
+    // comprobación de PIN, mismo motivo.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarActualizarEnvaseProducto iniciado');
 
     const referencia = (data.referencia || '').toString().trim();
@@ -5544,6 +5588,12 @@ function procesarActualizarEnvaseProducto(data) {
 // sin PIN — igual que esos dos, se edita desde el propio buscador público.
 function procesarActualizarSubfamiliaProducto(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — misma
+    // comprobación de PIN, mismo motivo.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarActualizarSubfamiliaProducto iniciado');
 
     const referencia = (data.referencia || '').toString().trim();
@@ -9194,6 +9244,13 @@ function obtenerPropuestaPorId_(id) {
 // por defecto salvo que se active el filtro "Ver solo productos dados de baja".
 function procesarDarBajaProducto(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — aquí
+    // además particularmente grave: sin PIN, un script podría recorrer
+    // referencias y dar de baja el catálogo entero producto a producto.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarDarBajaProducto iniciado');
 
     const referencia = data.referencia;
@@ -9252,6 +9309,12 @@ function procesarDarBajaProducto(data) {
 // cualquier otro producto activo del catálogo.
 function procesarReactivarProducto(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — misma
+    // comprobación de PIN, mismo motivo.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarReactivarProducto iniciado');
 
     const referencia = data.referencia;
@@ -9326,6 +9389,14 @@ function procesarHabilitarProductoCatalogo(data) {
 
 function _procesarCambiarIncluirEnCatalogo_(data, valor) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — misma
+    // comprobación de PIN, mismo motivo (cubre tanto deshabilitar como
+    // habilitar un producto del catálogo público, ver las dos funciones
+    // que llaman a esta).
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     const referencia = data.referencia;
     if (!referencia) {
       throw new Error('Falta la referencia del producto');
@@ -9401,6 +9472,12 @@ function _procesarCambiarIncluirEnCatalogo_(data, valor) {
 // arriba), nunca por los dos campos a la vez.
 function procesarActualizarVisibilidadProducto(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — misma
+    // comprobación de PIN, mismo motivo.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     const referencia = data.referencia;
     if (!referencia) {
       throw new Error('Falta la referencia del producto');
@@ -9477,6 +9554,12 @@ function procesarActualizarVisibilidadProducto(data) {
 // en cuanto imagen_drive_id queda vacío.
 function procesarMarcarSinImagen(data) {
   try {
+    // Ver comentario de seguridad en procesarActualizarImagen — misma
+    // comprobación de PIN, mismo motivo.
+    if (!verificarPin_(data.pin)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'PIN incorrecto o no configurado.' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     console.log('procesarMarcarSinImagen iniciado');
 
     const referencia = data.referencia;
@@ -12030,13 +12113,20 @@ function generarExcelProductosSinImagen_() {
 // SEGURIDAD
 // El PIN se compara ÚNICAMENTE aquí, en el servidor (verificarPin_) —
 // nunca viaja embebido en el HTML que se sirve al navegador del móvil.
-// Las acciones YA EXISTENTES que usa el buscador público (actualizar_
-// imagen, validar_imagen, dar_baja_producto, reactivar_producto,
-// marcar_sin_imagen) siguen SIN pin, a propósito. El PIN solo protege
-// las acciones NUEVAS de este panel (panel_ejecutar, panel_buscar_
+// Las acciones que modifican el catálogo público (actualizar_imagen,
+// validar_imagen, actualizar_relacionados, actualizar_ficha_url,
+// actualizar_info_adicional, actualizar_envase_producto,
+// actualizar_subfamilia_producto, dar_baja_producto, reactivar_producto,
+// deshabilitar/habilitar_producto_catalogo, actualizar_visibilidad_
+// producto, marcar_sin_imagen) AHORA exigen el mismo PIN que el resto
+// del panel (verificarPin_), con el bloqueo por fuerza bruta y el aviso
+// por email descritos arriba — antes se dejaban sin pin a propósito,
+// pero eso permitía que cualquiera con la URL pública del script
+// pudiera editar o dar de baja productos del catálogo sin autenticarse.
+// Las acciones NUEVAS de este panel (panel_ejecutar, panel_buscar_
 // producto, panel_guardar_producto, panel_validar_pin,
-// obtener_estadisticas_juegos — ver más abajo. registrar_evento_juego,
-// en cambio, es deliberadamente SIN pin: la llama cualquier visitante
+// obtener_estadisticas_juegos — ver más abajo) siguen protegidas igual.
+// registrar_evento_juego, en cambio, es deliberadamente SIN pin: la llama cualquier visitante
 // jugando en lab/, como un evento de analítica cualquiera).
 
 // Alerta segura: funciona igual que avisar_('Aviso', ) al
@@ -12052,10 +12142,72 @@ function avisar_(titulo, mensaje) {
   }
 }
 
+// ── Protección anti fuerza bruta de los PIN (panel y acceso profesional) ──
+// A petición explícita de Eloy (13/12/2026, "prevenir ataques... y que me
+// notifique a mi correo si se está produciendo un ataque y cuál es la
+// solución aplicada"): tanto PANEL_PIN como PIN_PROFESIONAL son valores
+// cortos (ver comentarios de verificarPin_/verificarPinProfesional_, un
+// PIN de ejemplo citado por Eloy es "13005") y los endpoints que los
+// comprueban son de acceso público desde cualquier sitio de internet —
+// sin esto, cualquiera podría probar miles de combinaciones por fuerza
+// bruta sin que nadie se enterara nunca. Cada intento FALLIDO se cuenta
+// en CacheService (memoria compartida con caducidad propia del
+// proyecto — no hace falta una hoja ni limpieza manual) y, al superar un
+// umbral dentro de una ventana corta, se BLOQUEAN nuevos intentos
+// durante un tiempo de enfriamiento — y se avisa UNA SOLA VEZ por email
+// a Eloy mientras dure ese bloqueo (nunca en cada intento individual,
+// para no inundarle el correo), indicando también la propia solución ya
+// aplicada (el bloqueo automático, cuándo se levanta solo).
+const INTENTOS_PIN_MAXIMOS_ = 5;
+const VENTANA_PIN_SEGUNDOS_ = 300; // 5 minutos
+const BLOQUEO_PIN_SEGUNDOS_ = 900; // 15 minutos de enfriamiento tras superar el umbral
+const AVISO_EMAIL_SEGURIDAD_ = 'eloyleon23@gmail.com';
+
+function pinBloqueadoPorFuerzaBruta_(clave) {
+  return !!CacheService.getScriptCache().get(clave + '_bloqueado');
+}
+
+function registrarIntentoPinFallido_(tipoLegible, clave) {
+  const cache = CacheService.getScriptCache();
+  const actualStr = cache.get(clave);
+  const actual = (actualStr ? parseInt(actualStr, 10) : 0) + 1;
+  cache.put(clave, actual.toString(), VENTANA_PIN_SEGUNDOS_);
+  if (actual >= INTENTOS_PIN_MAXIMOS_) {
+    cache.put(clave + '_bloqueado', '1', BLOQUEO_PIN_SEGUNDOS_);
+    avisarPosibleAtaquePin_(tipoLegible, actual);
+  }
+}
+
+function avisarPosibleAtaquePin_(tipoLegible, intentos) {
+  const cache = CacheService.getScriptCache();
+  const claveAviso = 'aviso_ataque_enviado_' + tipoLegible;
+  if (cache.get(claveAviso)) return; // ya se avisó mientras dura este bloqueo, no repetir
+  cache.put(claveAviso, '1', BLOQUEO_PIN_SEGUNDOS_);
+  try {
+    MailApp.sendEmail({
+      to: AVISO_EMAIL_SEGURIDAD_,
+      subject: 'Posible ataque detectado en la web — PIN de ' + tipoLegible,
+      body: 'Se han detectado ' + intentos + ' intentos seguidos de adivinar el PIN de "' + tipoLegible + '" en menos de ' +
+        Math.round(VENTANA_PIN_SEGUNDOS_ / 60) + ' minutos, en el Apps Script que da servicio a la web pública — un patrón típico de ataque por fuerza bruta (probar muchas combinaciones seguidas hasta acertar).\n\n' +
+        'SOLUCIÓN YA APLICADA AUTOMÁTICAMENTE: se han bloqueado nuevos intentos de ese PIN durante ' + Math.round(BLOQUEO_PIN_SEGUNDOS_ / 60) +
+        ' minutos. Pasado ese tiempo el bloqueo se levanta solo y el contador vuelve a cero — no hace falta que hagas nada ahora mismo.\n\n' +
+        'Si este aviso se repite con frecuencia (el mismo ataque insistiendo tras cada bloqueo), valora cambiar ese PIN: editor de Apps Script → icono de engranaje "Configuración del proyecto" → "Propiedades del script" → edita "' +
+        (tipoLegible === 'panel de administración' ? 'PANEL_PIN' : 'PIN_PROFESIONAL') + '".',
+    });
+  } catch (err) {
+    console.log('No se pudo enviar el aviso de posible ataque por email: ' + err);
+  }
+}
+
 function verificarPin_(pin) {
   const pinCorrecto = PropertiesService.getScriptProperties().getProperty('PANEL_PIN');
   if (!pinCorrecto) return false; // sin PIN configurado, panel bloqueado por seguridad
-  return (pin || '').toString().trim() === pinCorrecto.toString().trim();
+  const clave = 'intentos_pin_panel';
+  if (pinBloqueadoPorFuerzaBruta_(clave)) return false;
+  const ok = (pin || '').toString().trim() === pinCorrecto.toString().trim();
+  if (ok) CacheService.getScriptCache().remove(clave);
+  else registrarIntentoPinFallido_('panel de administración', clave);
+  return ok;
 }
 
 // ── PIN del perfil profesional (web pública) ──────────────────────────
@@ -12072,7 +12224,12 @@ function verificarPin_(pin) {
 function verificarPinProfesional_(pin) {
   const pinCorrecto = PropertiesService.getScriptProperties().getProperty('PIN_PROFESIONAL');
   if (!pinCorrecto) return false;
-  return (pin || '').toString().trim() === pinCorrecto.toString().trim();
+  const clave = 'intentos_pin_profesional';
+  if (pinBloqueadoPorFuerzaBruta_(clave)) return false;
+  const ok = (pin || '').toString().trim() === pinCorrecto.toString().trim();
+  if (ok) CacheService.getScriptCache().remove(clave);
+  else registrarIntentoPinFallido_('acceso profesional', clave);
+  return ok;
 }
 
 // Cliente del Área de Clientes (desarrollo aparte, feature/area-clientes)

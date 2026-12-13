@@ -9640,6 +9640,31 @@ window.MOSTRAR_PANEL_ANALITICA = window.OM_PREPRODUCCION;
 // URL del web app de Google Apps Script para registrar productos y solicitudes de catálogos
 window.GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwqJOASK7XTqZ_XH2wt512Es5DlItsjIQn24JYGuuNMcuolzvi5P8L-m0N5Sf0oHzQ7/exec';
 
+// Seguridad: el backend de Apps Script ahora exige el mismo PIN del panel
+// (verificarPin_, ver apps_script_trigger.js) para las acciones que
+// modifican el catálogo desde aquí (editar ficha técnica, subfamilia,
+// envase, info adicional, relacionados, imagen, visibilidad, dar de
+// baja/reactivar, deshabilitar/habilitar en catálogo...) — antes se
+// aceptaban sin autenticar, lo que permitía a cualquiera con esta URL
+// pública modificar el catálogo sin permiso. Reutiliza la misma clave de
+// localStorage que panel_admin.html ("panelPinOM"), así que si ya se ha
+// iniciado sesión ahí no hace falta volver a introducirlo aquí.
+window.obtenerPinPanelOM_ = function() {
+    let pin = '';
+    try { pin = localStorage.getItem('panelPinOM') || ''; } catch (err) { /* almacenamiento no disponible */ }
+    if (!pin) {
+        pin = window.prompt('Introduce el PIN del panel para continuar con esta acción:') || '';
+        if (pin) { try { localStorage.setItem('panelPinOM', pin); } catch (err) { /* almacenamiento no disponible */ } }
+    }
+    return pin;
+};
+// Si el backend rechaza el PIN guardado (p. ej. porque cambió), hay que
+// olvidarlo para que la próxima acción vuelva a pedirlo en vez de
+// reintentar indefinidamente con uno que ya no es válido.
+window.olvidarPinPanelOM_ = function() {
+    try { localStorage.removeItem('panelPinOM'); } catch (err) { /* almacenamiento no disponible */ }
+};
+
 // Analítica de búsquedas (Fase 1 del documento técnico, ver
 // supabase/schema.sql) — proyecto Supabase propio, totalmente
 // independiente del Apps Script de arriba, para no compartir cuota ni
@@ -25433,7 +25458,7 @@ if (window.OM_PREPRODUCCION) {
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'actualizar_ficha_url', referencia: p.ref, url: url }),
+            body: JSON.stringify({ accion: 'actualizar_ficha_url', referencia: p.ref, url: url, pin: window.obtenerPinPanelOM_() }),
         })
         .then(res => res.json())
         .then(data => {
@@ -25584,6 +25609,7 @@ if (window.OM_PREPRODUCCION) {
                 referencia: p.ref,
                 visible_usuario_normal: visibleNormal,
                 visible_usuario_profesional: visibleProfesional,
+                pin: window.obtenerPinPanelOM_(),
             }),
         })
         .then(res => res.json())
@@ -27337,7 +27363,7 @@ if (window.OM_PREPRODUCCION) {
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'actualizar_subfamilia_producto', referencia: p.ref, subfamilia: subfamilia }),
+            body: JSON.stringify({ accion: 'actualizar_subfamilia_producto', referencia: p.ref, subfamilia: subfamilia, pin: window.obtenerPinPanelOM_() }),
         })
         .then(res => res.json())
         .then(data => {
@@ -27491,7 +27517,7 @@ if (window.OM_PREPRODUCCION) {
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'actualizar_envase_producto', referencia: p.ref, cantidad: cantidadStr, unidad: unidad, tipo: tipo }),
+            body: JSON.stringify({ accion: 'actualizar_envase_producto', referencia: p.ref, cantidad: cantidadStr, unidad: unidad, tipo: tipo, pin: window.obtenerPinPanelOM_() }),
         })
         .then(res => res.json())
         .then(data => {
@@ -27903,7 +27929,7 @@ if (window.OM_PREPRODUCCION) {
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'actualizar_info_adicional', referencia: p.ref, html: html }),
+            body: JSON.stringify({ accion: 'actualizar_info_adicional', referencia: p.ref, html: html, pin: window.obtenerPinPanelOM_() }),
         })
         .then(res => res.json())
         .then(data => {
@@ -28826,7 +28852,7 @@ if (window.OM_PREPRODUCCION) {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ accion: 'marcar_sin_imagen', referencia: p.ref })
+            body: JSON.stringify({ accion: 'marcar_sin_imagen', referencia: p.ref, pin: window.obtenerPinPanelOM_() })
         })
         .then(() => {
             p.img = '';
@@ -28976,7 +29002,8 @@ if (window.OM_PREPRODUCCION) {
                     nombre: productoActual.ref + '.jpg', // siempre .jpg: comprimirImagenParaSubida reconvierte a JPEG
                     tipo: 'image/jpeg',
                     datos: base64Data
-                }
+                },
+                pin: window.obtenerPinPanelOM_()
             };
 
             const url = window.GOOGLE_APPS_SCRIPT_URL;
@@ -29100,7 +29127,8 @@ if (window.OM_PREPRODUCCION) {
 
         const data = {
             accion: 'validar_imagen',
-            referencia: p.ref
+            referencia: p.ref,
+            pin: window.obtenerPinPanelOM_()
         };
 
         const url = window.GOOGLE_APPS_SCRIPT_URL;
@@ -29390,6 +29418,7 @@ if (window.OM_PREPRODUCCION) {
                 accion: 'actualizar_relacionados',
                 referencia: p.ref,
                 relacionados: relacionadosSeleccion,
+                pin: window.obtenerPinPanelOM_(),
             }),
         })
         .then(res => res.json())
@@ -30058,7 +30087,7 @@ if (window.OM_PREPRODUCCION) {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data),
+            body: JSON.stringify(Object.assign({ pin: window.obtenerPinPanelOM_() }, data)),
         });
     }
 
@@ -30464,7 +30493,7 @@ if (window.OM_PREPRODUCCION) {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ accion, referencia: p.ref })
+            body: JSON.stringify({ accion, referencia: p.ref, pin: window.obtenerPinPanelOM_() })
         })
         .then(() => {
             const ahoraTexto = new Date().toLocaleString('es-ES');
@@ -30510,7 +30539,7 @@ if (window.OM_PREPRODUCCION) {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ accion, referencia: p.ref })
+            body: JSON.stringify({ accion, referencia: p.ref, pin: window.obtenerPinPanelOM_() })
         })
         .then(() => {
             const nuevoValor = esDeshabilitar ? 'no' : 'si';
