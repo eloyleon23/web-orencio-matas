@@ -25462,7 +25462,15 @@ if (window.OM_PREPRODUCCION) {
         })
         .then(res => res.json())
         .then(data => {
-            if (!data.success) throw new Error(data.error || 'Error desconocido');
+            if (!data.success) {
+                // Si lo que falla es el PIN (incorrecto o caducado), se
+                // olvida el guardado en localStorage para que la PRÓXIMA
+                // acción vuelva a pedirlo — si no, se repetiría el mismo
+                // PIN erróneo indefinidamente sin que el usuario pudiera
+                // corregirlo sin borrar a mano el almacenamiento.
+                if (/pin/i.test(data.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(data.error || 'Error desconocido');
+            }
 
             // Reflejar el cambio al instante en la propia sesión, sin
             // esperar a la siguiente carga de productos.json.
@@ -25614,7 +25622,15 @@ if (window.OM_PREPRODUCCION) {
         })
         .then(res => res.json())
         .then(data => {
-            if (!data.success) throw new Error(data.error || 'Error desconocido');
+            if (!data.success) {
+                // Si lo que falla es el PIN (incorrecto o caducado), se
+                // olvida el guardado en localStorage para que la PRÓXIMA
+                // acción vuelva a pedirlo — si no, se repetiría el mismo
+                // PIN erróneo indefinidamente sin que el usuario pudiera
+                // corregirlo sin borrar a mano el almacenamiento.
+                if (/pin/i.test(data.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(data.error || 'Error desconocido');
+            }
 
             // Reflejar el cambio al instante en la propia sesión, sin
             // esperar a la siguiente carga de productos.
@@ -27367,7 +27383,15 @@ if (window.OM_PREPRODUCCION) {
         })
         .then(res => res.json())
         .then(data => {
-            if (!data.success) throw new Error(data.error || 'Error desconocido');
+            if (!data.success) {
+                // Si lo que falla es el PIN (incorrecto o caducado), se
+                // olvida el guardado en localStorage para que la PRÓXIMA
+                // acción vuelva a pedirlo — si no, se repetiría el mismo
+                // PIN erróneo indefinidamente sin que el usuario pudiera
+                // corregirlo sin borrar a mano el almacenamiento.
+                if (/pin/i.test(data.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(data.error || 'Error desconocido');
+            }
 
             // Reflejar el cambio al instante en la propia sesión, sin
             // esperar a la siguiente carga de productos.json.
@@ -27521,7 +27545,15 @@ if (window.OM_PREPRODUCCION) {
         })
         .then(res => res.json())
         .then(data => {
-            if (!data.success) throw new Error(data.error || 'Error desconocido');
+            if (!data.success) {
+                // Si lo que falla es el PIN (incorrecto o caducado), se
+                // olvida el guardado en localStorage para que la PRÓXIMA
+                // acción vuelva a pedirlo — si no, se repetiría el mismo
+                // PIN erróneo indefinidamente sin que el usuario pudiera
+                // corregirlo sin borrar a mano el almacenamiento.
+                if (/pin/i.test(data.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(data.error || 'Error desconocido');
+            }
 
             // Reflejar el cambio al instante en la propia sesión, sin
             // esperar a la siguiente carga de productos.json.
@@ -27933,7 +27965,15 @@ if (window.OM_PREPRODUCCION) {
         })
         .then(res => res.json())
         .then(data => {
-            if (!data.success) throw new Error(data.error || 'Error desconocido');
+            if (!data.success) {
+                // Si lo que falla es el PIN (incorrecto o caducado), se
+                // olvida el guardado en localStorage para que la PRÓXIMA
+                // acción vuelva a pedirlo — si no, se repetiría el mismo
+                // PIN erróneo indefinidamente sin que el usuario pudiera
+                // corregirlo sin borrar a mano el almacenamiento.
+                if (/pin/i.test(data.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(data.error || 'Error desconocido');
+            }
             p.info_adicional = data.info_adicional;
             configurarInfoAdicional(p);
             mostrarToast('✓ Información adicional actualizada correctamente.');
@@ -28833,12 +28873,19 @@ if (window.OM_PREPRODUCCION) {
         }
     });
 
-    // Igual que las demás acciones instantáneas (validar/baja/reactivar):
-    // el Web App responde en modo no-cors (respuesta opaca), así que se
-    // asume éxito si el fetch no falla a nivel de red. Se limpia tanto
-    // p.img como cualquier _imgLocalOverride previo (por si se acaba de
-    // subir una foto en la misma sesión) para que urlImagenProducto()
-    // caiga directamente en el fondo difuminado del logo de la empresa.
+    // Se limpia tanto p.img como cualquier _imgLocalOverride previo (por
+    // si se acaba de subir una foto en la misma sesión) para que
+    // urlImagenProducto() caiga directamente en el fondo difuminado del
+    // logo de la empresa.
+    //
+    // Seguridad (Fase 35, 13/12/2026): esta acción ahora exige PIN en el
+    // servidor — ya NO se puede llamar en modo no-cors (respuesta
+    // opaca), porque entonces un PIN incorrecto se vería exactamente
+    // igual que un éxito (el fetch no falla a nivel de red aunque el
+    // servidor rechace la petición). Se usa 'text/plain' en vez de
+    // 'application/json' solo para evitar el preflight OPTIONS —mismo
+    // truco que ya usan actualizar_relacionados/actualizar_ficha_url—,
+    // pero la respuesta ya se lee y se comprueba success de verdad.
     function marcarProductoSinImagen(p) {
         const url = window.GOOGLE_APPS_SCRIPT_URL;
         if (!url) {
@@ -28850,11 +28897,20 @@ if (window.OM_PREPRODUCCION) {
 
         fetch(url, {
             method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ accion: 'marcar_sin_imagen', referencia: p.ref, pin: window.obtenerPinPanelOM_() })
         })
-        .then(() => {
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                // Si lo que falla es el PIN (incorrecto o caducado), se
+                // olvida el guardado en localStorage para que la PRÓXIMA
+                // acción vuelva a pedirlo — si no, se repetiría el mismo
+                // PIN erróneo indefinidamente sin que el usuario pudiera
+                // corregirlo sin borrar a mano el almacenamiento.
+                if (/pin/i.test(data.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(data.error || 'Error desconocido');
+            }
             p.img = '';
             delete p._imgLocalOverride;
             const idx = TODOS.findIndex(x => x.ref === p.ref);
@@ -29014,15 +29070,24 @@ if (window.OM_PREPRODUCCION) {
                 return;
             }
 
+            // Seguridad (Fase 35, 13/12/2026): esta acción ahora exige PIN
+            // en el servidor — ya NO se puede llamar en modo no-cors
+            // (respuesta opaca), porque entonces un PIN incorrecto se
+            // vería exactamente igual que un éxito. 'text/plain' evita el
+            // preflight OPTIONS igual que en el resto de acciones nuevas.
             fetch(url, {
                 method: 'POST',
-                mode: 'no-cors',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'text/plain;charset=utf-8'
                 },
                 body: JSON.stringify(data)
             })
-            .then(() => {
+            .then(res => res.json())
+            .then(respuesta => {
+                if (!respuesta.success) {
+                    if (/pin/i.test(respuesta.error || '')) window.olvidarPinPanelOM_();
+                    throw new Error(respuesta.error || 'Error desconocido');
+                }
                 console.log('Imagen enviada correctamente');
 
                 // Capturar el producto ANTES de cerrar el modal: éste pone
@@ -29141,15 +29206,23 @@ if (window.OM_PREPRODUCCION) {
 
         mostrarToast('Validando imagen...');
 
+        // Seguridad (Fase 35, 13/12/2026): esta acción ahora exige PIN en
+        // el servidor — ya NO se puede llamar en modo no-cors (respuesta
+        // opaca), porque entonces un PIN incorrecto se vería exactamente
+        // igual que un éxito. 'text/plain' evita el preflight OPTIONS.
         fetch(url, {
             method: 'POST',
-            mode: 'no-cors',
             headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': 'text/plain;charset=utf-8'
             },
             body: JSON.stringify(data)
         })
-        .then(() => {
+        .then(res => res.json())
+        .then(respuesta => {
+            if (!respuesta.success) {
+                if (/pin/i.test(respuesta.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(respuesta.error || 'Error desconocido');
+            }
             console.log('Imagen validada correctamente');
             mostrarToast('✓ Imagen validada correctamente.');
             resincronizarVersionConocida(); // evita que el banner salte por este mismo cambio
@@ -29423,7 +29496,15 @@ if (window.OM_PREPRODUCCION) {
         })
         .then(res => res.json())
         .then(data => {
-            if (!data.success) throw new Error(data.error || 'Error desconocido');
+            if (!data.success) {
+                // Si lo que falla es el PIN (incorrecto o caducado), se
+                // olvida el guardado en localStorage para que la PRÓXIMA
+                // acción vuelva a pedirlo — si no, se repetiría el mismo
+                // PIN erróneo indefinidamente sin que el usuario pudiera
+                // corregirlo sin borrar a mano el almacenamiento.
+                if (/pin/i.test(data.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(data.error || 'Error desconocido');
+            }
 
             // Reflejar el cambio al instante en la propia sesión, sin
             // esperar a la siguiente carga de productos.json — mismo
@@ -30077,6 +30158,14 @@ if (window.OM_PREPRODUCCION) {
         renderizarAsistenteActual();
     }
 
+    // Seguridad (Fase 35, 13/12/2026): las tres acciones que pasan por
+    // aquí (actualizar_imagen/validar_imagen/marcar_sin_imagen) ahora
+    // exigen PIN en el servidor — ya NO se puede llamar en modo no-cors
+    // (respuesta opaca), porque entonces un PIN incorrecto se vería
+    // exactamente igual que un éxito. 'text/plain' evita el preflight
+    // OPTIONS. Los llamantes ya ignoraban el valor resuelto (solo usan
+    // .then(() => ...)), así que rechazar la promesa en caso de error
+    // basta para que sus propios .catch() lo recojan sin tocar nada más.
     function enviarAccionAsistente(data) {
         const url = window.GOOGLE_APPS_SCRIPT_URL;
         if (!url) {
@@ -30085,9 +30174,16 @@ if (window.OM_PREPRODUCCION) {
         }
         return fetch(url, {
             method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(Object.assign({ pin: window.obtenerPinPanelOM_() }, data)),
+        })
+        .then(res => res.json())
+        .then(respuesta => {
+            if (!respuesta.success) {
+                if (/pin/i.test(respuesta.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(respuesta.error || 'Error desconocido');
+            }
+            return respuesta;
         });
     }
 
@@ -30465,10 +30561,11 @@ if (window.OM_PREPRODUCCION) {
         pedirConfirmacionBaja(p, 'habilitar', () => ejecutarAccionDeshabilitarCatalogo(p, 'habilitar_producto_catalogo'));
     }
 
-    // Igual que ejecutarValidacion(): el Web App se llama con mode:'no-cors',
-    // así que la respuesta es opaca y no se puede leer success/error desde
-    // aquí — se asume éxito si el fetch no falla a nivel de red (mismo
-    // patrón ya usado en todo el proyecto para las llamadas a Apps Script).
+    // Seguridad (Fase 35, 13/12/2026): dar_baja_producto/reactivar_producto
+    // ahora exigen PIN en el servidor — ya NO se puede llamar en modo
+    // no-cors (respuesta opaca), porque entonces un PIN incorrecto se
+    // vería exactamente igual que un éxito. 'text/plain' evita el
+    // preflight OPTIONS y la respuesta se lee de verdad.
     function ejecutarAccionBajaReactivar(p, accion) {
         const btn = $('modal-producto-baja-reactivar');
         const estadoOriginal = btn.innerHTML;
@@ -30491,11 +30588,15 @@ if (window.OM_PREPRODUCCION) {
 
         fetch(url, {
             method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ accion, referencia: p.ref, pin: window.obtenerPinPanelOM_() })
         })
-        .then(() => {
+        .then(res => res.json())
+        .then(respuesta => {
+            if (!respuesta.success) {
+                if (/pin/i.test(respuesta.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(respuesta.error || 'Error desconocido');
+            }
             const ahoraTexto = new Date().toLocaleString('es-ES');
             p.fecha_baja = esBaja ? ahoraTexto : '';
             const idx = TODOS.findIndex(x => x.ref === p.ref);
@@ -30514,7 +30615,9 @@ if (window.OM_PREPRODUCCION) {
         });
     }
 
-    // Mismo patrón que ejecutarAccionBajaReactivar(), para incluir_en_catalogo.
+    // Mismo patrón que ejecutarAccionBajaReactivar(), para incluir_en_catalogo
+    // — incluida la lectura real de la respuesta (Fase 35, 13/12/2026: ya
+    // no vale no-cors ahora que estas acciones exigen PIN).
     function ejecutarAccionDeshabilitarCatalogo(p, accion) {
         const btn = $('modal-producto-deshabilitar-catalogo');
         const estadoOriginal = btn.innerHTML;
@@ -30537,11 +30640,15 @@ if (window.OM_PREPRODUCCION) {
 
         fetch(url, {
             method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ accion, referencia: p.ref, pin: window.obtenerPinPanelOM_() })
         })
-        .then(() => {
+        .then(res => res.json())
+        .then(respuesta => {
+            if (!respuesta.success) {
+                if (/pin/i.test(respuesta.error || '')) window.olvidarPinPanelOM_();
+                throw new Error(respuesta.error || 'Error desconocido');
+            }
             const nuevoValor = esDeshabilitar ? 'no' : 'si';
             p.incluir_en_catalogo = nuevoValor;
             const idx = TODOS.findIndex(x => x.ref === p.ref);
@@ -30583,11 +30690,11 @@ if (window.OM_PREPRODUCCION) {
     function urlImagenProducto(p, tamano) {
         // Vista previa local instantánea: justo después de subir una imagen
         // nueva, todavía no conocemos el ID de Drive definitivo (la
-        // respuesta del Web App es opaca por el modo no-cors), así que se
-        // usa el propio archivo que el usuario acaba de seleccionar como
-        // vista previa exacta, sin esperar ningún viaje de ida y vuelta al
-        // servidor. Se sobreescribe en cuanto se recarga la página con un
-        // productos.json ya actualizado (ver ejecutarActualizarImagen).
+        // respuesta del Web App no lo incluye), así que se usa el propio
+        // archivo que el usuario acaba de seleccionar como vista previa
+        // exacta, sin esperar ningún viaje de ida y vuelta al servidor. Se
+        // sobreescribe en cuanto se recarga la página con un productos.json
+        // ya actualizado (ver ejecutarActualizarImagen).
         if (p._imgLocalOverride) return p._imgLocalOverride;
         if (p.img) {
             // Los 4 catálogos estáticos de proveedor (Zaphiro/Besa/Glasurit/
