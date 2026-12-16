@@ -12,6 +12,35 @@ if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) {
     throw new Error('Falta assets/entorno.js (o no se cargó antes que supabase-client.js) — SUPABASE_URL/SUPABASE_ANON_KEY sin definir.');
 }
 
+// Botón de mostrar/ocultar contraseña — a petición de Eloy, en cualquier
+// campo type="password" del Área de Clientes. Se usa junto a la clase
+// .campo-con-ver-contrasena (ver estilos.css): envuelve el <input> en un
+// <div class="campo-con-ver-contrasena"> con este botón dentro, y se
+// llama una vez por campo con el id del input y el id del botón. No usa
+// Font Awesome (ninguna página del Área de Clientes lo carga) — iconos
+// SVG en línea, mismo estilo trazado que ICONO_MENU_/ICONO_CERRAR_MENU_
+// más abajo en este mismo archivo.
+const OM_ICONO_OJO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+const OM_ICONO_OJO_TACHADO_ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19m-3.27 2.6A10.94 10.94 0 0 1 12 18c-7 0-11-7-11-7a18.5 18.5 0 0 1 4.22-5.19"></path>' +
+    '<path d="M1 1l22 22"></path><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path></svg>';
+window.activarVerContrasena_ = function (idInput, idBoton) {
+    const input = document.getElementById(idInput);
+    const boton = document.getElementById(idBoton);
+    if (!input || !boton) return;
+    boton.innerHTML = OM_ICONO_OJO_;
+    boton.setAttribute('aria-label', 'Mostrar contraseña');
+    boton.title = 'Mostrar contraseña';
+    boton.addEventListener('click', function () {
+        const mostrando = input.type === 'text';
+        input.type = mostrando ? 'password' : 'text';
+        boton.innerHTML = mostrando ? OM_ICONO_OJO_ : OM_ICONO_OJO_TACHADO_;
+        boton.title = mostrando ? 'Mostrar contraseña' : 'Ocultar contraseña';
+        boton.setAttribute('aria-label', boton.title);
+    });
+};
+
 // Avisos flotantes (toast), compartidos por todas las páginas del área
 // de clientes — a petición de Eloy (4/12/2026): varios avisos de éxito
 // o error se pintaban en un <div> fijo de la página (p. ej.
@@ -140,6 +169,27 @@ window.exigirSesionAreaClientes_ = async function (rutaLogin) {
         const base = rutaLogin || 'index.html';
         const separador = base.indexOf('?') === -1 ? '?' : '&';
         window.location.href = base + separador + 'next=' + encodeURIComponent(window.location.href);
+        return null;
+    }
+
+    // Defensa en profundidad (Fase 31, bug real 4/12/2026): el enlace
+    // de invitación/recuperación de Supabase deja una sesión ACTIVA en
+    // cuanto se abre, antes de que la persona escriba ninguna
+    // contraseña (detectSessionInUrl, ver establecer-contrasena.html).
+    // Ninguna página de la aplicación debe fiarse de "hay sesión" a
+    // secas: hace falta además que esta cuenta haya fijado de verdad su
+    // contraseña, y que no esté desactivada.
+    const { data: perfil } = await cliente.from('profiles')
+        .select('activo, contrasena_establecida').eq('id', data.session.user.id).maybeSingle();
+    const dir = (rutaLogin || 'index.html').replace(/[^/]*$/, '');
+    if (perfil && perfil.activo === false) {
+        await cliente.auth.signOut();
+        window.location.href = dir + 'index.html';
+        return null;
+    }
+    if (perfil && perfil.contrasena_establecida === false) {
+        await cliente.auth.signOut();
+        window.location.href = dir + 'establecer-contrasena.html';
         return null;
     }
     return data.session;
