@@ -11,7 +11,7 @@
 // Viaja en la respuesta de obtener_productos (ver version_backend) para
 // que buscador.html pueda avisar si lo que ve en vivo no es lo último
 // que se desplegó — ver comprobarVersionBackend_ en buscador.html.
-const VERSION_BACKEND = '2026-12-13-seguridad-pin-catalogo';
+const VERSION_BACKEND = '2026-12-16-fix-falso-bloqueo-pin-profesional';
 
 // ── Configuración ──────────────────────────────────────────────────────────
 const GITHUB_TOKEN        = 'TU_GITHUB_TOKEN_AQUI';
@@ -12200,11 +12200,21 @@ function avisarPosibleAtaquePin_(tipoLegible, intentos) {
 }
 
 function verificarPin_(pin) {
+  // Bug real (16/12/2026): sin este corte, una petición SIN pin (""
+  // o undefined) llegaba hasta el "else" de más abajo y contaba como
+  // un intento fallido de fuerza bruta igual que un PIN realmente
+  // incorrecto — nunca pasa con esta función en concreto (solo la
+  // llaman acciones que YA exigen pin explícitamente), pero se deja el
+  // mismo corte que en verificarPinProfesional_ por coherencia y para
+  // no arrastrar el mismo fallo si en el futuro se usa en algún sitio
+  // donde el pin pueda faltar.
+  const pinTexto = (pin || '').toString().trim();
+  if (!pinTexto) return false;
   const pinCorrecto = PropertiesService.getScriptProperties().getProperty('PANEL_PIN');
   if (!pinCorrecto) return false; // sin PIN configurado, panel bloqueado por seguridad
   const clave = 'intentos_pin_panel';
   if (pinBloqueadoPorFuerzaBruta_(clave)) return false;
-  const ok = (pin || '').toString().trim() === pinCorrecto.toString().trim();
+  const ok = pinTexto === pinCorrecto.toString().trim();
   if (ok) CacheService.getScriptCache().remove(clave);
   else registrarIntentoPinFallido_('panel de administración', clave);
   return ok;
@@ -12222,11 +12232,27 @@ function verificarPin_(pin) {
 // de ejemplo citado por Eloy: 13005). Sin configurar, el acceso
 // profesional queda bloqueado por seguridad, igual que el panel.
 function verificarPinProfesional_(pin) {
+  // Bug real (16/12/2026, reportado por Eloy — "al acceder en modo
+  // profesional tarda mucho en validar... y luego tarda muchísimo en
+  // cargar las temporadas"): esta función se llama en CADA petición de
+  // obtener_productos, la acción más frecuente de toda la web — la
+  // llama cualquier visita, tenga o no PIN profesional. Sin este corte
+  // previo, una petición SIN pin (el caso normal, la inmensa mayoría
+  // del tráfico) llegaba igual hasta el "else" de abajo y
+  // registrarIntentoPinFallido_ la contaba como un intento fallido de
+  // verdad — con tráfico normal eso bastaba para disparar el bloqueo
+  // de fuerza bruta (pensado para alguien probando contraseñas a
+  // propósito) una y otra vez sobre el PIN profesional real, con avisos
+  // de "posible ataque" falsos incluidos. Ahora, sin pin en la
+  // petición, se sale aquí mismo: ni toca la caché ni cuenta como
+  // intento, exactamente igual que antes de esta fase de seguridad.
+  const pinTexto = (pin || '').toString().trim();
+  if (!pinTexto) return false;
   const pinCorrecto = PropertiesService.getScriptProperties().getProperty('PIN_PROFESIONAL');
   if (!pinCorrecto) return false;
   const clave = 'intentos_pin_profesional';
   if (pinBloqueadoPorFuerzaBruta_(clave)) return false;
-  const ok = (pin || '').toString().trim() === pinCorrecto.toString().trim();
+  const ok = pinTexto === pinCorrecto.toString().trim();
   if (ok) CacheService.getScriptCache().remove(clave);
   else registrarIntentoPinFallido_('acceso profesional', clave);
   return ok;
