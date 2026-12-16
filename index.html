@@ -1468,10 +1468,25 @@
         .modal-destacados-box h3 { margin: 0 0 14px; font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
         .modal-destacados-box h4 { margin: 18px 0 8px; font-size: 0.95rem; font-weight: 800; color: var(--dark); }
         .destacados-vista-pin { max-width: 340px; margin: 0 auto; text-align: center; }
-        .destacados-vista-pin input[type="password"] {
+        .destacados-vista-pin input[type="password"],
+        .destacados-vista-pin input[type="text"] {
             width: 100%; font-size: 1.1rem; text-align: center; letter-spacing: 3px;
             padding: 10px; border: 2px solid var(--border); border-radius: 8px; margin: 10px 0;
         }
+        /* Botón de mostrar/ocultar PIN — compartido por los 4 modales
+           que reutilizan .destacados-vista-pin (Destacados, "Sigue
+           explorando", Temporadas, Estadísticas), a petición de Eloy. */
+        .destacados-vista-pin .destacados-pin-wrap { position: relative; margin: 10px 0; }
+        .destacados-vista-pin .destacados-pin-wrap input[type="password"],
+        .destacados-vista-pin .destacados-pin-wrap input[type="text"] {
+            margin: 0; padding-right: 42px;
+        }
+        .destacados-ver-pin {
+            position: absolute; top: 50%; right: 10px; transform: translateY(-50%);
+            border: none; background: transparent; color: var(--muted); cursor: pointer;
+            padding: 6px; display: flex; align-items: center;
+        }
+        .destacados-ver-pin:hover { color: var(--dark); }
         .destacados-pin-recordar { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); justify-content: center; margin-bottom: 10px; }
         .destacados-pin-error { color: var(--red); font-size: 0.82rem; min-height: 18px; }
         .destacados-btn-primario, .destacados-btn-secundario {
@@ -6763,7 +6778,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </form>
             <button type="button" class="ap-modal-btn-enlace" id="ap-modal-btn-ir-solicitar">¿No tienes código de acceso? Solicítalo por email</button>
             <p style="margin:14px 0 0; padding-top:14px; border-top:1px dashed rgba(15,17,21,0.14); font-size:0.82rem; color:#374151; text-align:center;">
-                ¿Ya tienes cuenta en el <a href="https://clientes.orenciomatas.es/index.html" target="_blank" rel="noopener" style="color:var(--blue); font-weight:700; text-decoration:none;">Área de Clientes</a>?
+                ¿Ya tienes cuenta en el <a id="ap-modal-enlace-area-clientes" href="https://clientes.orenciomatas.es/index.html" target="_blank" rel="noopener" style="color:var(--blue); font-weight:700; text-decoration:none;">Área de Clientes</a>?
             </p>
         </div>
 
@@ -8955,7 +8970,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
         <div id="destacados-vista-pin" class="destacados-vista-pin">
             <p>Introduce el PIN de administración para gestionar la sección de Destacados.</p>
-            <input type="password" id="destacados-pin-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+            <div class="destacados-pin-wrap">
+                <input type="password" id="destacados-pin-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+                <button type="button" class="destacados-ver-pin" data-ver-pin-de="destacados-pin-input" aria-label="Mostrar PIN" title="Mostrar PIN"><i class="fa-solid fa-eye"></i></button>
+            </div>
             <label class="destacados-pin-recordar"><input type="checkbox" id="destacados-pin-recordar"> Recordar en este dispositivo</label>
             <p id="destacados-pin-error" class="destacados-pin-error"></p>
             <button type="button" id="destacados-pin-entrar" class="destacados-btn-primario">Entrar</button>
@@ -9050,7 +9068,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
         <div id="bc-vista-pin" class="destacados-vista-pin">
             <p>Introduce el PIN de administración para editar los bloques.</p>
-            <input type="password" id="bc-pin-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+            <div class="destacados-pin-wrap">
+                <input type="password" id="bc-pin-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+                <button type="button" class="destacados-ver-pin" data-ver-pin-de="bc-pin-input" aria-label="Mostrar PIN" title="Mostrar PIN"><i class="fa-solid fa-eye"></i></button>
+            </div>
             <label class="destacados-pin-recordar"><input type="checkbox" id="bc-pin-recordar"> Recordar en este dispositivo</label>
             <p id="bc-pin-error" class="destacados-pin-error"></p>
             <button type="button" id="bc-pin-entrar" class="destacados-btn-primario">Entrar</button>
@@ -9241,7 +9262,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
         <div id="temporadas-vista-pin" class="destacados-vista-pin">
             <p>Introduce el PIN de administración para gestionar los productos de temporada.</p>
-            <input type="password" id="temporadas-pin-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+            <div class="destacados-pin-wrap">
+                <input type="password" id="temporadas-pin-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+                <button type="button" class="destacados-ver-pin" data-ver-pin-de="temporadas-pin-input" aria-label="Mostrar PIN" title="Mostrar PIN"><i class="fa-solid fa-eye"></i></button>
+            </div>
             <label class="destacados-pin-recordar"><input type="checkbox" id="temporadas-pin-recordar"> Recordar en este dispositivo</label>
             <p id="temporadas-pin-error" class="destacados-pin-error"></p>
             <button type="button" id="temporadas-pin-entrar" class="destacados-btn-primario">Entrar</button>
@@ -9397,7 +9421,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
         <div id="pa-vista-pin" class="destacados-vista-pin">
             <p>Introduce el PIN de administración para ver las estadísticas.</p>
-            <input type="password" id="pa-pin-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+            <div class="destacados-pin-wrap">
+                <input type="password" id="pa-pin-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+                <button type="button" class="destacados-ver-pin" data-ver-pin-de="pa-pin-input" aria-label="Mostrar PIN" title="Mostrar PIN"><i class="fa-solid fa-eye"></i></button>
+            </div>
             <label class="destacados-pin-recordar"><input type="checkbox" id="pa-pin-recordar"> Recordar en este dispositivo</label>
             <p id="pa-pin-error" class="destacados-pin-error"></p>
             <button type="button" id="pa-pin-entrar" class="destacados-btn-primario">Entrar</button>
@@ -9725,6 +9752,22 @@ window.MOSTRAR_PANEL_ANALITICA = window.OM_PREPRODUCCION;
 
 // URL del web app de Google Apps Script para registrar productos y solicitudes de catálogos
 window.GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwqJOASK7XTqZ_XH2wt512Es5DlItsjIQn24JYGuuNMcuolzvi5P8L-m0N5Sf0oHzQ7/exec';
+window.URL_AREA_CLIENTES_ = (function () {
+    const host = window.location.hostname.replace(/^www\./, '');
+    if (host === 'orenciomatas.es') return 'https://clientes.orenciomatas.es/';
+    if (window.location.pathname.startsWith('/web-orencio-matas-preview/')) {
+        return 'https://clientes.orenciomatas.es/index.html';
+    }
+    if (window.location.pathname.startsWith('/web-orencio-matas/')) {
+        return 'https://eloyleon23.github.io/web-orencio-matas/area-clientes/index.html';
+    }
+    return 'https://eloyleon23.github.io/web-orencio-matas/area-clientes/index.html';
+})();
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.navbar__client, #ap-modal-enlace-area-clientes').forEach(function (enlace) {
+        enlace.href = window.URL_AREA_CLIENTES_;
+    });
+});
 
 // Seguridad: el backend de Apps Script ahora exige el mismo PIN del panel
 // (verificarPin_, ver apps_script_trigger.js) para las acciones que
@@ -21967,6 +22010,22 @@ if (window.OM_PREPRODUCCION) {
             boton.innerHTML = mostrando ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
             boton.title = mostrando ? 'Mostrar PIN' : 'Ocultar PIN';
             boton.setAttribute('aria-label', boton.title);
+        });
+
+        // Mismo botón de mostrar/ocultar PIN, para los 4 modales que
+        // reutilizan .destacados-vista-pin (Destacados, "Sigue
+        // explorando", Temporadas, Estadísticas) — a petición de Eloy.
+        // Un único listener delegado por botón (cada uno con su propio
+        // input vía data-ver-pin-de) en vez de repetir el bloque 4 veces.
+        document.querySelectorAll('.destacados-ver-pin').forEach((botonVerPin) => {
+            botonVerPin.addEventListener('click', () => {
+                const input = $(botonVerPin.dataset.verPinDe);
+                const mostrando = input.type === 'text';
+                input.type = mostrando ? 'password' : 'text';
+                botonVerPin.innerHTML = mostrando ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
+                botonVerPin.title = mostrando ? 'Mostrar PIN' : 'Ocultar PIN';
+                botonVerPin.setAttribute('aria-label', botonVerPin.title);
+            });
         });
         $('ap-modal-btn-ir-pin').addEventListener('click', mostrarPasoPin_);
 
