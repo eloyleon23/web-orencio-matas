@@ -218,6 +218,30 @@ input:focus, textarea:focus {
     outline-offset: 1px;
 }
 
+/* Botón de mostrar/ocultar contraseña — a petición de Eloy, en todos
+   los campos de contraseña del Área de Clientes (login, fijar/repetir
+   contraseña). Ver window.activarVerContrasena_ en supabase-client.js. */
+.campo-con-ver-contrasena { position: relative; }
+.campo-con-ver-contrasena input { padding-right: 42px; }
+.boton-ver-contrasena {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+}
+.boton-ver-contrasena:hover { color: var(--dark); }
+/* Bug real reportado por Eloy (16/12/2026): el SVG del icono no traía
+   width/height propios (solo viewBox) y, sin esto, el navegador lo
+   calculaba a 0x0 — el botón quedaba en el DOM, pero invisible. */
+.boton-ver-contrasena svg { width: 18px; height: 18px; }
+
 /* Un <input type="date"> vacío, en móvil, puede renderizar más alto
    que el resto de inputs de la misma fila (el hueco reservado para el
    icono nativo del calendario no se ajusta igual que el texto) y

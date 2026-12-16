@@ -7,7 +7,7 @@
 <link rel="icon" type="image/x-icon" href="assets/logos/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logos/favicon-16x16.png">
-<link rel="stylesheet" href="assets/estilos.css?v=20261202c">
+<link rel="stylesheet" href="assets/estilos.css?v=20261216b">
 </head>
 <body>
 <nav class="navbar-om">
@@ -23,10 +23,16 @@
 
     <form id="formContrasena" style="display:none;">
         <label for="password">Nueva contraseña</label>
-        <input id="password" type="password" minlength="8" autocomplete="new-password" required>
+        <div class="campo-con-ver-contrasena">
+            <input id="password" type="password" minlength="8" autocomplete="new-password" required>
+            <button type="button" class="boton-ver-contrasena" id="boton-ver-password"></button>
+        </div>
 
         <label for="password2">Repite la contraseña</label>
-        <input id="password2" type="password" minlength="8" autocomplete="new-password" required>
+        <div class="campo-con-ver-contrasena">
+            <input id="password2" type="password" minlength="8" autocomplete="new-password" required>
+            <button type="button" class="boton-ver-contrasena" id="boton-ver-password2"></button>
+        </div>
 
         <button type="submit" class="boton-principal" id="botonGuardar">Guardar y entrar</button>
     </form>
@@ -37,7 +43,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="assets/entorno.js?v=20261130a"></script>
-<script src="assets/supabase-client.js?v=20261130a"></script>
+<script src="assets/supabase-client.js?v=20261216a"></script>
 <script>
 (async function () {
     // El enlace del correo de invitación/recuperación de Supabase trae
@@ -48,6 +54,8 @@
     const ayuda = document.getElementById('ayuda');
     const form = document.getElementById('formContrasena');
     const avisoError = document.getElementById('avisoError');
+    window.activarVerContrasena_('password', 'boton-ver-password');
+    window.activarVerContrasena_('password2', 'boton-ver-password2');
 
     const { data } = await cliente.auth.getSession();
     if (!data.session) {
