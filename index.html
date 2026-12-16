@@ -217,6 +217,25 @@
         }
         .ap-modal-subtitulo { margin: 0 0 20px; font-size: 0.86rem; color: var(--muted); line-height: 1.5; }
         .ap-modal-campo { margin-bottom: 14px; }
+        /* Icono de "ver/ocultar PIN" — mismo patrón que cualquier campo
+           de contraseña habitual, a petición de Eloy: el PIN es
+           numérico y fácil de teclear mal sin poder comprobarlo. */
+        .ap-modal-campo-pin-wrap { position: relative; }
+        .ap-modal-campo-pin-wrap input { padding-right: 42px; }
+        .ap-modal-ver-pin {
+            position: absolute;
+            top: 50%;
+            right: 10px;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            padding: 6px;
+            display: flex;
+            align-items: center;
+        }
+        .ap-modal-ver-pin:hover { color: var(--dark); }
         .ap-modal-campo label {
             display: block;
             margin-bottom: 6px;
@@ -6729,7 +6748,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <form id="ap-modal-form-pin" autocomplete="off">
                 <div class="ap-modal-campo">
                     <label for="ap-modal-pin-input">PIN profesional</label>
-                    <input type="password" inputmode="numeric" id="ap-modal-pin-input" class="input-texto" placeholder="PIN profesional" required>
+                    <div class="ap-modal-campo-pin-wrap">
+                        <input type="password" inputmode="numeric" id="ap-modal-pin-input" class="input-texto" placeholder="PIN profesional" required>
+                        <button type="button" class="ap-modal-ver-pin" id="ap-modal-ver-pin" aria-label="Mostrar PIN" title="Mostrar PIN">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
                 </div>
                 <label class="ap-modal-recordar"><input type="checkbox" id="ap-modal-recordar"> Recordar PIN en este dispositivo</label>
                 <p id="ap-modal-pin-error" class="ap-modal-error"></p>
@@ -21931,6 +21955,19 @@ if (window.OM_PREPRODUCCION) {
         $('modal-acceso-profesional-cerrar').addEventListener('click', cerrarModal_);
         overlay.addEventListener('click', (e) => { if (e.target.id === 'modal-acceso-profesional-overlay') cerrarModal_(); });
         $('ap-modal-btn-ir-solicitar').addEventListener('click', mostrarPasoSolicitar_);
+
+        // Mostrar/ocultar el PIN mientras se teclea — a petición de
+        // Eloy, el PIN es numérico y fácil de equivocarse sin poder
+        // comprobarlo visualmente antes de enviarlo.
+        $('ap-modal-ver-pin').addEventListener('click', () => {
+            const input = $('ap-modal-pin-input');
+            const boton = $('ap-modal-ver-pin');
+            const mostrando = input.type === 'text';
+            input.type = mostrando ? 'password' : 'text';
+            boton.innerHTML = mostrando ? '<i class="fa-solid fa-eye"></i>' : '<i class="fa-solid fa-eye-slash"></i>';
+            boton.title = mostrando ? 'Mostrar PIN' : 'Ocultar PIN';
+            boton.setAttribute('aria-label', boton.title);
+        });
         $('ap-modal-btn-ir-pin').addEventListener('click', mostrarPasoPin_);
 
         $('ap-modal-form-pin').addEventListener('submit', async (ev) => {
