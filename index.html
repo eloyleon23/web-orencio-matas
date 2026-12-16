@@ -5834,6 +5834,49 @@
         #banner-actualizacion .btn-descartar { background: transparent; color: #cbd5e1; border: 1px solid #475569; }
         #banner-actualizacion .btn-descartar:hover { color: #fff; border-color: #64748b; }
 
+        /* Aviso de página desactualizada — mismo patrón visual que el
+           banner de arriba (franja superior, nunca modal), pero con
+           icono informativo en vez del triángulo de aviso: no es un
+           problema del usuario, solo una sugerencia. */
+        #banner-version-pagina {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 5000;
+            background: var(--dark);
+            color: #fff;
+            padding: 12px 18px;
+            box-shadow: 0 2px 10px rgba(0,0,0,.2);
+        }
+        #banner-version-pagina.activo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        #banner-version-pagina .texto {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+        }
+        #banner-version-pagina .texto i { color: var(--blue); }
+        #banner-version-pagina .acciones { display: flex; gap: 8px; }
+        #banner-version-pagina button {
+            border: none;
+            border-radius: 6px;
+            padding: 7px 14px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #banner-version-pagina .btn-actualizar { background: var(--blue); color: #fff; }
+        #banner-version-pagina .btn-descartar { background: transparent; color: #cbd5e1; border: 1px solid #475569; }
+        #banner-version-pagina .btn-descartar:hover { color: #fff; border-color: #64748b; }
+
         /* Botón flotante "subir arriba" */
         #btn-subir-arriba {
             display: none;
@@ -6448,6 +6491,25 @@
     <div class="acciones">
         <button class="btn-actualizar" id="banner-btn-actualizar">Actualizar ahora</button>
         <button class="btn-descartar" id="banner-btn-descartar">Ahora no</button>
+    </div>
+</div>
+<!-- Aviso (no alarmante, a diferencia de #banner-actualizacion) de que
+     esta pestaña lleva cargado un tiempo y puede que se le haya quedado
+     desactualizado el código de la propia página respecto al servidor
+     en vivo — ver comprobarValidezBackendProfesional_. Solo se muestra a
+     sesiones profesionales (es la única comprobación que existe hoy).
+     "Actualizar ahora" simplemente recarga la página con un parámetro
+     que fuerza traer el HTML más reciente (sin caché) — los filtros NO
+     se pierden porque ya se restauran solos al cargar, igual que si se
+     recargara la página a mano (ver restaurarFiltrosDesdeSesion_). -->
+<div id="banner-version-pagina">
+    <div class="texto">
+        <i class="fa-solid fa-circle-info"></i>
+        <span>Hay una versión más reciente de esta página disponible. Te recomendamos actualizar para asegurarte de ver todo correctamente (tus filtros no se perderán).</span>
+    </div>
+    <div class="acciones">
+        <button class="btn-actualizar" id="banner-version-btn-actualizar">Actualizar ahora</button>
+        <button class="btn-descartar" id="banner-version-btn-descartar">Ahora no</button>
     </div>
 </div>
 <button id="btn-subir-arriba" title="Subir arriba" aria-label="Subir arriba">
@@ -10119,7 +10181,26 @@ if (window.OM_PREPRODUCCION) {
                 'version_backend_desactualizada',
                 'Backend de Apps Script desactualizado: esperaba la versión "' + VERSION_BACKEND_ESPERADA_ + '", el servidor en vivo responde "' + datos.version_backend + '". Puede que el precio de mayor u otras validaciones recientes no estén activas todavía en producción.'
             );
+            // Aviso al propio usuario (Fase 36, 15/12/2026, a petición de
+            // Eloy): lo más probable, con el backend ya actualizado, es
+            // que sea ESTA pestaña la que lleva un rato abierta con una
+            // copia antigua de la página — se le sugiere actualizar, sin
+            // alarmar (no es un error suyo), ver mostrarBannerVersionPagina_.
+            mostrarBannerVersionPagina_();
         }
+    }
+
+    // Como mucho se insiste cada 3 horas en la misma pestaña/navegador —
+    // si el usuario ya dijo "Ahora no", no tiene sentido repetírselo en
+    // cada recarga mientras el desajuste siga sin corregirse.
+    const BANNER_VERSION_DESCARTE_CLAVE_ = 'om_banner_version_descartado_hasta_';
+    const BANNER_VERSION_DESCARTE_HORAS_ = 3;
+    function mostrarBannerVersionPagina_() {
+        try {
+            const descartadoHasta = parseInt(localStorage.getItem(BANNER_VERSION_DESCARTE_CLAVE_) || '0', 10);
+            if (Date.now() < descartadoHasta) return;
+        } catch (e) { /* localStorage no disponible: se muestra igual, no hay forma de recordar el descarte */ }
+        $('banner-version-pagina').classList.add('activo');
     }
 
     // Refs exactas a las que restringir el resultado cuando el filtro
@@ -12043,6 +12124,16 @@ if (window.OM_PREPRODUCCION) {
         if (window.om_splash_datosListos_) window.om_splash_datosListos_();
         iniciarComprobacionActualizaciones();
         aplicarFiltrosDesdeURL();
+        // Quita "_act" de la URL si viene de un clic en "Actualizar ahora"
+        // del banner de versión de página (ver más abajo) — ya ha cumplido
+        // su función (forzar la petición sin caché) nada más cargar.
+        const paramsActualizacion_ = new URLSearchParams(window.location.search);
+        if (paramsActualizacion_.has('_act')) {
+            paramsActualizacion_.delete('_act');
+            const qs_ = paramsActualizacion_.toString();
+            const limpia = window.location.origin + window.location.pathname + (qs_ ? '?' + qs_ : '') + window.location.hash;
+            window.history.replaceState({}, '', limpia);
+        }
         // "await": abrirProductoDesdeURL() espera a su vez a que las
         // campañas de escaparate hayan cargado antes de abrir el modal
         // (ver campanasEscaparateCargadas_) — hay que esperar aquí
@@ -12550,6 +12641,25 @@ if (window.OM_PREPRODUCCION) {
             boton.disabled = false;
             boton.textContent = textoOriginal;
         }
+    });
+
+    $('banner-version-btn-descartar').addEventListener('click', () => {
+        try { localStorage.setItem(BANNER_VERSION_DESCARTE_CLAVE_, (Date.now() + BANNER_VERSION_DESCARTE_HORAS_ * 3600000).toString()); } catch (e) { /* no crítico */ }
+        $('banner-version-pagina').classList.remove('activo');
+    });
+
+    // Recarga la página con un parámetro que cambia en cada clic, para
+    // forzar al navegador a pedir el HTML de verdad al servidor en vez
+    // de servir una copia de su propia caché — es justo el problema que
+    // este aviso intenta arreglar. Los filtros no se pierden: se
+    // restauran solos al volver a cargar (sessionStorage, ver
+    // guardarFiltrosEnSesion_/restaurarFiltrosDesdeSesion_, que ya se
+    // actualizan en cada cambio de filtro con independencia de este
+    // banner) — no hace falta guardar ni restaurar nada aquí a propósito.
+    $('banner-version-btn-actualizar').addEventListener('click', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('_act', Date.now().toString());
+        window.location.href = url.toString();
     });
 
     // Sustituye los datos y vuelve a pintar resultados conservando exactamente
