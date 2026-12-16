@@ -6778,7 +6778,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </form>
             <button type="button" class="ap-modal-btn-enlace" id="ap-modal-btn-ir-solicitar">¿No tienes código de acceso? Solicítalo por email</button>
             <p style="margin:14px 0 0; padding-top:14px; border-top:1px dashed rgba(15,17,21,0.14); font-size:0.82rem; color:#374151; text-align:center;">
-                ¿Ya tienes cuenta en el <a href="https://eloyleon23.github.io/web-orencio-matas-preview/area-clientes/index.html" target="_blank" rel="noopener" style="color:var(--blue); font-weight:700; text-decoration:none;">Área de Clientes</a>?
+                ¿Ya tienes cuenta en el <a id="ap-modal-enlace-area-clientes" href="https://eloyleon23.github.io/web-orencio-matas-preview/area-clientes/index.html" target="_blank" rel="noopener" style="color:var(--blue); font-weight:700; text-decoration:none;">Área de Clientes</a>?
             </p>
         </div>
 
@@ -9752,6 +9752,32 @@ window.MOSTRAR_PANEL_ANALITICA = window.OM_PREPRODUCCION;
 
 // URL del web app de Google Apps Script para registrar productos y solicitudes de catálogos
 window.GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwqJOASK7XTqZ_XH2wt512Es5DlItsjIQn24JYGuuNMcuolzvi5P8L-m0N5Sf0oHzQ7/exec';
+
+// Enlace a "Área de Clientes" — bug real reportado por Eloy (16/12/2026):
+// estaba fijo a la URL de PREVIEW en el propio HTML, así que en
+// preproducción (o en producción) el enlace llevaba igualmente a
+// preview en vez de al entorno en el que se estaba navegando. Se
+// decide en tiempo de ejecución, por el propio origen/ruta de esta
+// página — mismo criterio que ya usa el resto del archivo para
+// distinguir producción (window.location.hostname === 'orenciomatas.es').
+window.URL_AREA_CLIENTES_ = (function () {
+    const host = window.location.hostname.replace(/^www\./, '');
+    if (host === 'orenciomatas.es') return 'https://clientes.orenciomatas.es/';
+    if (window.location.pathname.startsWith('/web-orencio-matas-preview/')) {
+        return 'https://eloyleon23.github.io/web-orencio-matas-preview/area-clientes/index.html';
+    }
+    if (window.location.pathname.startsWith('/web-orencio-matas/')) {
+        return 'https://eloyleon23.github.io/web-orencio-matas/area-clientes/index.html';
+    }
+    // Entorno local (file:// o localhost) u otro no reconocido: se deja
+    // la de preproducción como valor por defecto más seguro para probar.
+    return 'https://eloyleon23.github.io/web-orencio-matas/area-clientes/index.html';
+})();
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.navbar__client, #ap-modal-enlace-area-clientes').forEach(function (enlace) {
+        enlace.href = window.URL_AREA_CLIENTES_;
+    });
+});
 
 // Seguridad: el backend de Apps Script ahora exige el mismo PIN del panel
 // (verificarPin_, ver apps_script_trigger.js) para las acciones que
