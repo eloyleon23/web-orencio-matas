@@ -3252,6 +3252,59 @@
         }
         .btn-ia-producto-cancelar:hover { background: #f1f5f9; }
 
+        /* Spinner ligero "buscando con IA" (foto) — ver comentario junto
+           al HTML de #spinner-foto-ia sobre por qué convive de momento
+           con el modal de toda la vida en vez de sustituirlo. Sin overlay
+           de fondo: flota sobre el contenido, que sigue siendo visible e
+           interactivo debajo (la propia petición en curso ya impide
+           lanzar una segunda búsqueda por foto mientras tanto). */
+        .spinner-foto-ia {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            background: #fff;
+            border-radius: 18px;
+            padding: 16px 22px;
+            box-shadow: 0 12px 32px rgba(15, 17, 21, 0.22);
+        }
+        .spinner-foto-ia-anillo {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: 3px solid rgba(25, 118, 210, 0.15);
+            border-top-color: var(--blue);
+            animation: spinner-foto-ia-girar 0.9s linear infinite;
+        }
+        @keyframes spinner-foto-ia-girar {
+            to { transform: translateX(-50%) rotate(360deg); }
+        }
+        .spinner-foto-ia-logo {
+            width: 2.6em;
+            height: 2.6em;
+            display: block;
+            animation: ia-producto-pulso 1.4s ease-in-out infinite;
+        }
+        .spinner-foto-ia-cancelar {
+            border: none;
+            background: none;
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+        .spinner-foto-ia-cancelar:hover { color: var(--dark); }
+
         .cargando-inicial {
             text-align: center;
             padding: 80px 20px;
@@ -7389,6 +7442,20 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 <p id="ia-producto-modal-texto"></p>
                 <button type="button" id="ia-producto-modal-cancelar" class="btn-ia-producto-cancelar">Cancelar</button>
             </div>
+        </div>
+
+        <!-- Spinner ligero de "buscando con IA", sin modal ni fondo
+             difuminado — a petición de Eloy (20/12/2026), de momento SOLO
+             para la búsqueda por foto: "que no diga 'Preguntando a la
+             IA' sino que solo aparezca el logo que haga de spinner con
+             algún efecto sin modal con el fondo difuminado". El resto de
+             búsquedas con IA (arriba) siguen con el modal de toda la vida
+             a propósito — está previsto sustituirlo también por este
+             mismo spinner una vez quede validado, pero no antes. -->
+        <div class="spinner-foto-ia" id="spinner-foto-ia" style="display:none;" role="status" aria-label="Buscando con inteligencia artificial">
+            <div class="spinner-foto-ia-anillo" aria-hidden="true"></div>
+            <img src="assets/logos/apple-touch-icon.png" alt="" class="spinner-foto-ia-logo">
+            <button type="button" id="spinner-foto-ia-cancelar" class="spinner-foto-ia-cancelar">Cancelar</button>
         </div>
 
 
@@ -13346,23 +13413,22 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
 
-        const modalOverlay = $('ia-producto-modal-overlay');
-        const modalTexto = $('ia-producto-modal-texto');
-        const modalCancelar = $('ia-producto-modal-cancelar');
-        modalOverlay.style.display = 'flex';
+        const spinner = $('spinner-foto-ia');
+        const spinnerCancelar = $('spinner-foto-ia-cancelar');
+        spinner.style.display = 'flex';
 
         let canceladoPorUsuario = false;
         const controlador = new AbortController();
         const limiteSeguridad = setTimeout(() => controlador.abort(), LIMITE_SEGURIDAD_ESPERA_MS);
-        const detenerMensajes = iniciarEsperaIA(modalTexto, modalCancelar, () => {
+        spinnerCancelar.onclick = () => {
             canceladoPorUsuario = true;
             controlador.abort();
-        });
+        };
         function finalizarEspera() {
             clearTimeout(limiteSeguridad);
-            detenerMensajes();
+            spinnerCancelar.onclick = null;
             cancelarPeticionIAProductoEnCurso = null;
-            modalOverlay.style.display = 'none';
+            spinner.style.display = 'none';
         }
         cancelarPeticionIAProductoEnCurso = () => { canceladoPorUsuario = true; controlador.abort(); };
 
