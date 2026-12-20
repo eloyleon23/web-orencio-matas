@@ -3311,12 +3311,6 @@
             display: block;
             animation: ia-producto-pulso 1.4s ease-in-out infinite;
         }
-        .spinner-foto-ia-contador {
-            margin: 0;
-            font-size: 0.78rem;
-            color: var(--muted);
-            font-variant-numeric: tabular-nums;
-        }
         .spinner-foto-ia-cancelar {
             border: none;
             background: none;
@@ -7484,7 +7478,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 </svg>
                 <img src="assets/logos/apple-touch-icon.png" alt="" class="spinner-foto-ia-logo">
             </div>
-            <p id="spinner-foto-ia-contador" class="spinner-foto-ia-contador"></p>
             <button type="button" id="spinner-foto-ia-cancelar" class="spinner-foto-ia-cancelar">Cancelar</button>
         </div>
 
@@ -13435,28 +13428,27 @@ if (window.OM_PREPRODUCCION) {
 
         const spinner = $('spinner-foto-ia');
         const spinnerCancelar = $('spinner-foto-ia-cancelar');
-        const spinnerContador = $('spinner-foto-ia-contador');
         const spinnerAnilloProgreso = $('spinner-foto-ia-anillo-progreso');
         spinner.style.display = 'flex';
 
-        // Cuenta atrás real, sincronizada con el límite de seguridad que
-        // cancela la petición sola si tarda demasiado (LIMITE_SEGURIDAD_
-        // ESPERA_MS) — a petición de Eloy (20/12/2026). El anillo se vacía
-        // en sentido horario a la vez que el texto cuenta los segundos que
-        // quedan hasta ese límite.
+        // Efecto de reloj de cuenta atrás, sincronizado con el límite de
+        // seguridad que cancela la petición sola si tarda demasiado
+        // (LIMITE_SEGURIDAD_ESPERA_MS) — a petición de Eloy (20/12/2026):
+        // solo el anillo vaciándose alrededor del logo, SIN mostrar el
+        // tiempo en segundos (da sensación de tardar mucho). El botón
+        // Cancelar sigue disponible en todo momento, sin esperar a que el
+        // anillo se vacíe del todo.
         const CIRCUNFERENCIA_ANILLO_ = 2 * Math.PI * 28;
         spinnerAnilloProgreso.style.strokeDasharray = String(CIRCUNFERENCIA_ANILLO_);
         spinnerAnilloProgreso.style.strokeDashoffset = '0';
         const inicioEsperaMs_ = Date.now();
-        function actualizarCuentaAtras_() {
+        function actualizarAnilloCuentaAtras_() {
             const transcurrido = Date.now() - inicioEsperaMs_;
-            const restanteSeg = Math.max(0, Math.ceil((LIMITE_SEGURIDAD_ESPERA_MS - transcurrido) / 1000));
             const fraccion = Math.min(1, transcurrido / LIMITE_SEGURIDAD_ESPERA_MS);
             spinnerAnilloProgreso.style.strokeDashoffset = String(CIRCUNFERENCIA_ANILLO_ * fraccion);
-            spinnerContador.textContent = restanteSeg > 0 ? ('Cancelando en ' + restanteSeg + ' s si no hay respuesta') : 'Cancelando…';
         }
-        actualizarCuentaAtras_();
-        const intervaloCuentaAtras_ = setInterval(actualizarCuentaAtras_, 250);
+        actualizarAnilloCuentaAtras_();
+        const intervaloCuentaAtras_ = setInterval(actualizarAnilloCuentaAtras_, 250);
 
         let canceladoPorUsuario = false;
         const controlador = new AbortController();
@@ -13468,7 +13460,6 @@ if (window.OM_PREPRODUCCION) {
         function finalizarEspera() {
             clearTimeout(limiteSeguridad);
             clearInterval(intervaloCuentaAtras_);
-            spinnerContador.textContent = '';
             spinnerCancelar.onclick = null;
             cancelarPeticionIAProductoEnCurso = null;
             spinner.style.display = 'none';
