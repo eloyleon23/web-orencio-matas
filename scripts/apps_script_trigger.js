@@ -11,7 +11,7 @@
 // Viaja en la respuesta de obtener_productos (ver version_backend) para
 // que buscador.html pueda avisar si lo que ve en vivo no es lo último
 // que se desplegó — ver comprobarVersionBackend_ en buscador.html.
-const VERSION_BACKEND = '2026-12-16-fix-falso-bloqueo-pin-profesional';
+const VERSION_BACKEND = '2026-12-20-busqueda-visual-por-foto';
 
 // ── Configuración ──────────────────────────────────────────────────────────
 const GITHUB_TOKEN        = 'TU_GITHUB_TOKEN_AQUI';
@@ -4834,6 +4834,11 @@ function doPost(e) {
     if (accion === 'sugerir_complementarios_ia') {
       console.log('Acción: sugerir_complementarios_ia');
       return procesarSugerirComplementariosIA(data);
+    }
+
+    if (accion === 'identificar_foto_producto_ia') {
+      console.log('Acción: identificar_foto_producto_ia');
+      return procesarIdentificarFotoProductoIA(data);
     }
 
     if (accion === 'sincronizar_cache_completo') {
@@ -9940,6 +9945,172 @@ function llamarGemini_(prompt, maxOutputTokens, conBusquedaWeb) {
     console.log('Grounding — búsquedas realizadas:', JSON.stringify((groundingMetadata || {}).webSearchQueries || []), '| fuentes:', fuentes.length);
   }
   return { ok: true, errorHttp: null, respuestaCruda: resp.getContentText(), texto: texto, fuentes: fuentes, searchEntryPointHtml: searchEntryPointHtml };
+}
+
+// Variante multimodal de llamarGemini_ (imagen + texto) — a petición de
+// Eloy: "que la opción de hacer una foto se utilice para buscar productos
+// similares a partir de la foto, y que se pueda incluir texto igual que el
+// buscador de Amazon" (20/12/2026). Nunca usa Grounding/Google Search (no
+// tiene sentido para identificar un producto de nuestro propio catálogo) y
+// por eso no devuelve fuentes/searchEntryPointHtml — mismo manejo de
+// errores y cuota que llamarGemini_ (429 -> marcarCuotaIAAgotada_()).
+function llamarGeminiConImagen_(prompt, imagenBase64, mimeType, maxOutputTokens) {
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + GEMINI_API_KEY;
+  const payload = {
+    contents: [{
+      parts: [
+        { text: prompt },
+        { inlineData: { mimeType: mimeType || 'image/jpeg', data: imagenBase64 } },
+      ],
+    }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: maxOutputTokens },
+    safetySettings: [
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
+      { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_ONLY_HIGH' },
+      { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_ONLY_HIGH' },
+    ],
+  };
+  const options = { method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true };
+
+  console.log('=== PETICIÓN A GEMINI (con imagen) ===');
+  console.log('Prompt completo enviado:', prompt);
+
+  let resp;
+  let codigo;
+  const INTENTOS_MAXIMOS = 2;
+  for (let intento = 1; intento <= INTENTOS_MAXIMOS; intento++) {
+    resp = UrlFetchApp.fetch(url, options);
+    codigo = resp.getResponseCode();
+    if (codigo !== 503 || intento === INTENTOS_MAXIMOS) break;
+    console.log('Gemini devolvió 503 (sobrecarga temporal) — reintento', intento, 'de', INTENTOS_MAXIMOS - 1);
+    Utilities.sleep(1000);
+  }
+  console.log('=== RESPUESTA DE GEMINI (con imagen) — código HTTP:', codigo, '===');
+  console.log('Respuesta completa (JSON en bruto):', resp.getContentText());
+
+  if (codigo !== 200) {
+    console.error('Error de Gemini (HTTP, con imagen):', codigo, resp.getContentText());
+    if (codigo === 429) marcarCuotaIAAgotada_();
+    return { ok: false, errorHttp: codigo, respuestaCruda: resp.getContentText(), texto: '' };
+  }
+
+  const json = JSON.parse(resp.getContentText());
+  if (!json.candidates || !json.candidates.length) {
+    console.error('Gemini (con imagen) NO devolvió candidatos (posible bloqueo de seguridad). promptFeedback:',
+      JSON.stringify(json.promptFeedback || {}), '| respuesta completa:', JSON.stringify(json));
+  }
+  const primerCandidato = (json.candidates || [])[0] || {};
+  const texto = ((primerCandidato.content || {}).parts || [{}])[0].text || '';
+  if (primerCandidato.finishReason && primerCandidato.finishReason !== 'STOP') {
+    console.error('Gemini (con imagen) terminó con finishReason inesperado:', primerCandidato.finishReason, '| texto parcial:', JSON.stringify(texto));
+  }
+  return { ok: true, errorHttp: null, respuestaCruda: resp.getContentText(), texto: texto };
+}
+
+// Búsqueda de producto a partir de una foto (botón de cámara del
+// buscador) — mismo contrato de salida EXACTO que procesarBuscarProductoIA
+// (success/fueraDeAlcance/mensaje/terminos/familias), a propósito: así el
+// cliente reutiliza sin cambios la misma lógica de validación de
+// familias/renderizado de resultados que ya existía para la búsqueda por
+// texto con IA. "consulta" es opcional (puede llegar vacío si el cliente
+// no había escrito nada antes de hacer la foto) — cuando llega, se trata
+// como contexto adicional del cliente sobre la propia foto (p.ej. una
+// marca o un detalle que la foto por sí sola no deja ver con claridad),
+// nunca como sustituto de mirar la imagen.
+function procesarIdentificarFotoProductoIA(data) {
+  try {
+    const imagenBase64 = (data.imagenBase64 || '').toString();
+    const mimeType = (data.mimeType || 'image/jpeg').toString();
+    const consulta = (data.consulta || '').toString().trim();
+    const taxonomia = Array.isArray(data.taxonomia) ? data.taxonomia : [];
+    if (!imagenBase64) throw new Error('Falta la imagen');
+    if (!GEMINI_API_KEY || GEMINI_API_KEY.indexOf('PON_AQUI') === 0) {
+      throw new Error('GEMINI_API_KEY no configurada — ver el comentario junto a su declaración arriba del todo');
+    }
+    if (!cuotaIADisponible_()) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false, errorTecnico: true, cuotaAgotada: true, fueraDeAlcance: false, mensaje: '', terminos: [], familias: [],
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const listadoTaxonomia = taxonomia.length ? taxonomia.join('\n') : '(sin categorías disponibles)';
+    const bloqueConsulta = consulta
+      ? '\nAdemás, el cliente ha escrito este texto junto con la foto (puede aclarar una marca, un detalle o lo que busca exactamente — tenlo en cuenta junto con lo que veas en la imagen, no lo ignores): "' + consulta + '"\n'
+      : '';
+    const prompt = 'Eres el motor de búsqueda de productos de Orencio Matas y Hermanos, ' +
+      'una tienda de droguería, perfumería, pinturas y suministros para talleres y carrocerías.\n' +
+      'Un cliente ha hecho una foto de un producto (o de algo relacionado con lo que busca) para encontrar productos parecidos en nuestro catálogo.\n' +
+      bloqueConsulta + '\n' +
+      'Estas son TODAS las categorías reales de nuestro catálogo (formato "área > familia" — y solo estas, no existen otras):\n' + listadoTaxonomia + '\n\n' +
+      'IMPORTANTE — no alucines: tus TERMINOS deben describir el tipo de producto real que se ve en la foto (o el que pide el texto del cliente si lo hay), ' +
+      'usando SIEMPRE el vocabulario de un catálogo de droguería/perfumería/pintura/talleres — nunca marques o modelos que no puedas distinguir con certeza en una foto de este tipo.\n\n' +
+      'Responde EXACTAMENTE con estas líneas, sin nada más:\n' +
+      'FUERA_DE_ALCANCE: SI o NO. SI si la foto (y el texto, si lo hay) no tiene relación alguna con droguería, perfumería, pintura/decoración, limpieza del hogar/jardín/piscina, o vehículos/talleres/carrocerías, o si el contenido no sería apropiado en la web de un comercio familiar. NO en cualquier otro caso, incluido cuando la foto sea borrosa o ambigua pero sugiera razonablemente alguna de esas categorías.\n' +
+      'MENSAJE_FUERA_ALCANCE: solo si FUERA_DE_ALCANCE=SI. Un mensaje breve y amable (1-2 frases) explicando que no se ha podido relacionar la foto con el catálogo. Si NO, deja vacío.\n' +
+      'TERMINOS: solo si FUERA_DE_ALCANCE=NO. 2 a 5 palabras clave en ESPAÑOL FORMAL que describan el producto de la foto tal como aparecerían en el nombre real de un producto de tienda (p.ej. si ves un bote de líquido de color con un pincel al lado, "pintura plástica" o "esmalte sintético" según lo que distingas; si ves un paquete de bolsas de basura, "bolsa basura"). Si de verdad no distingues ningún producto reconocible, deja vacío.\n' +
+      'FAMILIAS: solo si FUERA_DE_ALCANCE=NO. 1 a 3 categorías copiadas EXACTAMENTE de la lista de categorías reales de arriba (formato "área > familia") que de verdad contendrían el tipo de producto de la foto. Deja vacío solo si de verdad ninguna categoría real encaja.';
+
+    const r = llamarGeminiConImagen_(prompt, imagenBase64, mimeType, 150);
+    if (!r.ok) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false, errorTecnico: true, fueraDeAlcance: false, mensaje: '', terminos: [], familias: [],
+        _debug: { promptEnviado: prompt, errorHttp: r.errorHttp, respuestaCrudaGemini: r.respuestaCruda },
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    let fueraDeAlcance = false;
+    let mensajeFueraAlcance = '';
+    let terminos = [];
+    let familiasPropuestas = [];
+    let seccionActual = null;
+    r.texto.split('\n').forEach(function (linea) {
+      const l = linea.trim();
+      if (/^FUERA_DE_ALCANCE:/i.test(l)) {
+        fueraDeAlcance = /si/i.test(l.replace(/^FUERA_DE_ALCANCE:/i, '').trim());
+        seccionActual = null;
+      } else if (/^MENSAJE_FUERA_ALCANCE:/i.test(l)) {
+        mensajeFueraAlcance = l.replace(/^MENSAJE_FUERA_ALCANCE:/i, '').trim();
+        seccionActual = 'mensajeFueraAlcance';
+      } else if (/^TERMINOS:/i.test(l)) {
+        const resto = l.replace(/^TERMINOS:/i, '').trim();
+        terminos = resto ? resto.split(',').map(function (t) { return t.trim(); }).filter(Boolean) : [];
+        seccionActual = null;
+      } else if (/^FAMILIAS:/i.test(l)) {
+        const resto = l.replace(/^FAMILIAS:/i, '').trim();
+        familiasPropuestas = resto ? resto.split(';').map(function (t) { return t.trim(); }).filter(Boolean) : [];
+        seccionActual = null;
+      } else if (seccionActual === 'mensajeFueraAlcance' && l) {
+        mensajeFueraAlcance = (mensajeFueraAlcance + ' ' + l).trim();
+      }
+    });
+
+    if (fueraDeAlcance) {
+      const mensajeFinal = mensajeFueraAlcance ||
+        'No hemos podido relacionar esta foto con nuestro catálogo de droguería, perfumería, pintura, limpieza del hogar o talleres/carrocerías.';
+      console.log('Búsqueda por foto — FUERA DE ALCANCE — mensaje:', JSON.stringify(mensajeFinal));
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true, fueraDeAlcance: true, mensaje: mensajeFinal, terminos: [], familias: [],
+        _debug: { promptEnviado: prompt, respuestaCrudaGemini: r.texto },
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const familiasValidas = familiasPropuestas.filter(function (f) { return taxonomia.indexOf(f) !== -1; });
+    console.log('Búsqueda por foto — términos:', JSON.stringify(terminos), '| familias:', JSON.stringify(familiasValidas));
+
+    return ContentService.createTextOutput(JSON.stringify({
+      success: true,
+      fueraDeAlcance: false,
+      mensaje: '',
+      terminos: terminos,
+      familias: familiasValidas,
+      _debug: { promptEnviado: prompt, respuestaCrudaGemini: r.texto },
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    console.error('Error en procesarIdentificarFotoProductoIA:', err);
+    return ContentService.createTextOutput(JSON.stringify({ success: false, errorTecnico: true, fueraDeAlcance: false, mensaje: '', terminos: [], familias: [], error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
 }
 
 // Búsqueda inteligente con IA (Centro de Soluciones) — ver detalle
