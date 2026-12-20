@@ -6583,7 +6583,7 @@
             <ul>
                 <li>Escribe el nombre, la referencia o el código de barras (EAN) del producto.</li>
                 <li>Reconoce sinónimos y abreviaturas habituales, y tolera pequeños errores de escritura.</li>
-                <li>Puedes escanear el código de barras con la cámara, o buscar a partir de una foto.</li>
+                <li>Puedes escanear el código de barras en vivo con la cámara, o hacer/subir una foto del producto para que busquemos algo parecido en el catálogo (puedes añadir también texto para afinar, como marca o color).</li>
             </ul>
         </div>
 
@@ -6869,7 +6869,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     <button type="button" id="btn-limpiar-texto" class="btn-limpiar-texto" aria-label="Borrar búsqueda y limpiar filtros">
                         <i class="fa-solid fa-circle-xmark"></i>
                     </button>
-                    <button type="button" id="btn-buscar-por-imagen" class="btn-buscar-por-imagen visible" aria-label="Buscar a partir de una foto del código de barras">
+                    <button type="button" id="btn-buscar-por-imagen" class="btn-buscar-por-imagen visible" aria-label="Buscar productos parecidos a partir de una foto" title="Buscar productos parecidos a partir de una foto">
                         <i class="fa-solid fa-camera"></i>
                     </button>
                     <input type="file" id="input-imagen-busqueda" accept="image/*" capture="environment" style="display:none;">
@@ -7427,11 +7427,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
     <div class="scanner-estado" id="scanner-estado">Enfoca el código de barras del producto</div>
 </div>
-
-<!-- Contenedor requerido por la librería para el escaneo de imágenes de
-     archivo (no de vídeo en vivo) — instancia separada del escáner en
-     vivo, nunca visible, solo decodifica la imagen que se le pasa. -->
-<div id="scanner-archivo-wrap" style="position:absolute; left:-9999px; top:-9999px; width:2000px; height:2000px;"></div>
 
 <!-- Modal detalle de producto — z-index explícito por encima del resto de
      modales de base (1000, como el de "ver todos" de temporada/destacados):
@@ -10193,7 +10188,7 @@ if (window.OM_PREPRODUCCION) {
     // profesional nunca llegó a validarse de verdad en el Web App en
     // vivo, sin ningún error visible: el precio de mayor simplemente no
     // aparecía, como si el profesional no tuviera sesión.
-    const VERSION_BACKEND_ESPERADA_ = '2026-12-16-fix-falso-bloqueo-pin-profesional';
+    const VERSION_BACKEND_ESPERADA_ = '2026-12-20-busqueda-visual-por-foto';
 
     // Se llama una sola vez, justo tras la primera respuesta EN VIVO de
     // Apps Script (ver cargarProductosPrincipales) — comprueba dos cosas
@@ -13251,31 +13246,27 @@ if (window.OM_PREPRODUCCION) {
     }
 
     // ── Buscar a partir de una foto (galería o cámara) ──
-    // Instancia de Html5Qrcode dedicada a decodificar imágenes de archivo,
-    // separada de la del escáner en vivo (la librería no permite usar
-    // ambos modos a la vez sobre la misma instancia).
-    let html5QrCodeArchivo = null;
-
-    // Carga el módulo de ZBar-WASM (motor C/ZBar real compilado a
-    // WebAssembly, cargado por CDN — no requiere ninguna herramienta de
-    // compilación). Se carga una sola vez y se reutiliza.
-    let zbarWasmModulo = null;
-    async function cargarZbarWasm() {
-        if (!zbarWasmModulo) {
-            // NOTA: dist/index.js (el que indica la documentación oficial)
-            // no exporta correctamente las funciones al importarlo como
-            // módulo ES en la práctica — comprobado tanto localmente como
-            // con el error real del navegador ("scanImageData is not a
-            // function"). dist/index.mjs sí las expone correctamente.
-            zbarWasmModulo = import('https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.mjs');
-        }
-        const modulo = await zbarWasmModulo;
-        if (typeof modulo.scanImageData !== 'function') {
-            zbarWasmModulo = null; // no guardar un módulo roto para la próxima vez
-            throw new Error('el módulo cargó pero scanImageData no está disponible');
-        }
-        return modulo;
-    }
+    // Hasta el 20/12/2026 este botón solo decodificaba códigos de barras
+    // (ZBar-WASM/ZXing) de la foto. A petición explícita de Eloy: "que la
+    // opción de hacer una foto se utilice para buscar productos similares
+    // a partir de la foto, y que se pueda incluir texto igual que el
+    // buscador de Amazon". El escaneo de código de barras EN VIVO
+    // (btn-escanear, cámara abierta todo el rato) sigue intacto — lo que
+    // cambia es solo este botón de "foto" (galería o una sola captura),
+    // que ahora identifica el producto con IA (Gemini, vía la acción
+    // identificar_foto_producto_ia de Apps Script) en vez de leer un
+    // código. No es una similitud visual real pixel a pixel (eso exigiría
+    // mantener un índice de huellas visuales de las ~7.300 fotos del
+    // catálogo, que no existe hoy): la IA describe lo que ve en la foto y
+    // lo traduce a términos de búsqueda reales de nuestro catálogo, con el
+    // mismo mecanismo ya probado para la búsqueda por texto con IA
+    // (mismo contrato de salida que procesarBuscarProductoIA — ver
+    // buscarProductosConTerminosIA). Si el cliente ya había escrito algo
+    // en el buscador antes de hacer la foto, ese texto viaja como
+    // contexto adicional para la IA Y además se conserva en el resultado
+    // final (se combina con los términos que identifique en la foto),
+    // para poder seguir afinando la búsqueda a mano después, igual que en
+    // el buscador de Amazon.
 
     // Carga el archivo UNA SOLA VEZ y lo reduce a un tamaño manejable en un
     // único canvas base. Comprobado con fotos reales: el archivo original
@@ -13306,54 +13297,18 @@ if (window.OM_PREPRODUCCION) {
         });
     }
 
-    // Deriva un ImageData (para ZBar-WASM) a partir del canvas base ya
-    // reducido — barato, no vuelve a tocar el archivo original.
-    function canvasAImageData(canvasBase, binarizar, umbral = 120) {
-        const canvas = document.createElement('canvas');
-        canvas.width = canvasBase.width;
-        canvas.height = canvasBase.height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(canvasBase, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        if (binarizar) {
-            const datos = imageData.data;
-            for (let i = 0; i < datos.length; i += 4) {
-                const gris = 0.299 * datos[i] + 0.587 * datos[i + 1] + 0.114 * datos[i + 2];
-                const valor = gris < umbral ? 0 : 255;
-                datos[i] = datos[i + 1] = datos[i + 2] = valor;
-            }
-        }
-        return imageData;
+    // Deriva un data URL JPEG (para enviar a Gemini) a partir del canvas
+    // base ya reducido.
+    function canvasABase64Jpeg_(canvasBase) {
+        return canvasBase.toDataURL('image/jpeg', 0.85).split(',')[1];
     }
 
-    // Deriva un File (para ZXing/html5-qrcode, que solo acepta File) a
-    // partir del mismo canvas base ya reducido.
-    function canvasAFile(canvasBase, binarizar, nombreArchivo, umbral = 120) {
-        return new Promise((resolve) => {
-            const canvas = document.createElement('canvas');
-            canvas.width = canvasBase.width;
-            canvas.height = canvasBase.height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(canvasBase, 0, 0);
-            if (binarizar) {
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const datos = imageData.data;
-                for (let i = 0; i < datos.length; i += 4) {
-                    const gris = 0.299 * datos[i] + 0.587 * datos[i + 1] + 0.114 * datos[i + 2];
-                    const valor = gris < umbral ? 0 : 255;
-                    datos[i] = datos[i + 1] = datos[i + 2] = valor;
-                }
-                ctx.putImageData(imageData, 0, 0);
-            }
-            canvas.toBlob((blob) => {
-                resolve(blob ? new File([blob], nombreArchivo, { type: 'image/jpeg' }) : null);
-            }, 'image/jpeg', 0.92);
-        });
-    }
-
-    // Aplica el resultado de una decodificación exitosa (usado tanto por
-    // ZBar-WASM como por el respaldo de ZXing/html5-qrcode).
-    function aplicarResultadoEscaneoFoto(texto) {
+    // Aplica el texto final de una búsqueda por foto (términos que
+    // identificó la IA, ya combinados con lo que el cliente hubiera
+    // escrito antes) — mismo patrón que cualquier búsqueda de texto
+    // normal, para que a partir de aquí el cliente pueda seguir editando
+    // el texto a mano con total normalidad.
+    function aplicarTextoDesdeBusquedaPorFoto_(texto, mensajeToast) {
         refsMarcaActiva_ = null;
         $('f-texto').value = texto;
         revelarCabeceraResultados();
@@ -13361,93 +13316,97 @@ if (window.OM_PREPRODUCCION) {
         ocultarSugerencias();
         resetPaginacion();
         aplicarFiltros();
-        mostrarToast('Código encontrado: ' + texto, 'success');
+        mostrarToast(mensajeToast, 'success');
     }
 
-    async function buscarPorImagenSeleccionada(e) {
-        const archivo = e.target.files && e.target.files[0];
-        e.target.value = ''; // permite volver a elegir la misma imagen después
-        if (!archivo) return;
-
-        console.log('[buscar-por-imagen] archivo:', archivo.name, archivo.type, (archivo.size / 1024).toFixed(0) + ' KB');
-
-        // El diagnóstico de AMBOS motores se acumula aquí, para que si al
-        // final no se encuentra nada, el propio aviso explique qué pasó en
-        // cada uno — sin depender de la consola del navegador (nada fácil
-        // de mirar en un móvil sin herramientas de desarrollador).
-        const diagnostico = [];
+    // Busca productos parecidos a partir de una foto, combinando (si lo
+    // hay) el texto que el cliente ya tuviera escrito en el buscador —
+    // ver el porqué completo en el comentario de cabecera de esta sección.
+    async function buscarPorFotoIA_(archivo) {
+        if (window.IADisponibilidad && !window.IADisponibilidad.estaDisponible()) {
+            mostrarToast('⚠️ El asistente de IA no está disponible en este momento. Vuelve a intentarlo más tarde.', 'error');
+            return;
+        }
 
         let canvasBase;
         try {
-            canvasBase = await cargarCanvasBase(archivo, 1400);
-            console.log('[buscar-por-imagen] imagen reducida a', canvasBase.width + 'x' + canvasBase.height);
+            canvasBase = await cargarCanvasBase(archivo, 1000);
         } catch (err) {
             mostrarToast('No se ha podido abrir esa imagen: ' + (err && err.message ? err.message : err), 'error');
             return;
         }
 
-        // ── Intento 1: ZBar-WASM (motor verificado como más fiable con
-        //    fotos reales de códigos con poco contraste o mala resolución) ──
-        try {
-            const zbarWasm = await cargarZbarWasm();
-            let encontrado = false;
-            for (const binarizar of [false, true]) {
-                const imageData = canvasAImageData(canvasBase, binarizar);
-                console.log(`[buscar-por-imagen] ZBar-WASM probando (binarizado=${binarizar})...`);
-                const simbolos = await zbarWasm.scanImageData(imageData);
-                if (simbolos && simbolos.length > 0) {
-                    aplicarResultadoEscaneoFoto(simbolos[0].decode());
-                    encontrado = true;
-                    break;
-                }
-            }
-            if (encontrado) return;
-            diagnostico.push('ZBar: sin coincidencias');
-        } catch (err) {
-            console.log('[buscar-por-imagen] ZBar-WASM falló:', err);
-            diagnostico.push('ZBar: ' + (err && err.message ? err.message : String(err)));
-        }
+        const modalOverlay = $('ia-producto-modal-overlay');
+        const modalTexto = $('ia-producto-modal-texto');
+        const modalCancelar = $('ia-producto-modal-cancelar');
+        modalOverlay.style.display = 'flex';
 
-        // ── Intento 2 (respaldo): ZXing vía html5-qrcode, sobre la MISMA
-        //    imagen ya reducida (no se recarga el archivo original) ──
-        if (!html5QrCodeArchivo && typeof Html5Qrcode === 'undefined') {
-            try {
-                await cargarScriptExterno_('https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js');
-            } catch (e) { diagnostico.push('ZXing: no se pudo cargar el lector'); }
+        let canceladoPorUsuario = false;
+        const controlador = new AbortController();
+        const limiteSeguridad = setTimeout(() => controlador.abort(), LIMITE_SEGURIDAD_ESPERA_MS);
+        const detenerMensajes = iniciarEsperaIA(modalTexto, modalCancelar, () => {
+            canceladoPorUsuario = true;
+            controlador.abort();
+        });
+        function finalizarEspera() {
+            clearTimeout(limiteSeguridad);
+            detenerMensajes();
+            cancelarPeticionIAProductoEnCurso = null;
+            modalOverlay.style.display = 'none';
         }
-        if (!html5QrCodeArchivo && typeof Html5Qrcode !== 'undefined') {
-            html5QrCodeArchivo = new Html5Qrcode('scanner-archivo-wrap', {
-                formatsToSupport: [
-                    Html5QrcodeSupportedFormats.EAN_13,
-                    Html5QrcodeSupportedFormats.EAN_8,
-                    Html5QrcodeSupportedFormats.UPC_A,
-                    Html5QrcodeSupportedFormats.UPC_E,
-                    Html5QrcodeSupportedFormats.CODE_128,
-                    Html5QrcodeSupportedFormats.CODE_39,
-                    Html5QrcodeSupportedFormats.QR_CODE,
-                ],
-            });
-        }
-        try {
-            if (!html5QrCodeArchivo) throw new Error('lector no disponible');
-            let encontrado = false;
-            for (const binarizar of [false, true]) {
-                const version = await canvasAFile(canvasBase, binarizar, archivo.name);
-                if (!version) continue;
-                console.log(`[buscar-por-imagen] ZXing probando (binarizado=${binarizar})...`);
-                const decodedText = await html5QrCodeArchivo.scanFile(version, true);
-                aplicarResultadoEscaneoFoto(decodedText);
-                encontrado = true;
-                break;
-            }
-            if (encontrado) return;
-        } catch (err) {
-            console.log('[buscar-por-imagen] ZXing falló:', err);
-            diagnostico.push('ZXing: ' + (err && err.message ? err.message : String(err)));
-        }
+        cancelarPeticionIAProductoEnCurso = () => { canceladoPorUsuario = true; controlador.abort(); };
 
-        console.error('[buscar-por-imagen] fallo total:', diagnostico);
-        mostrarToast('No se ha podido leer el código. ' + diagnostico.join(' | '), 'error');
+        const textoPrevio = $('f-texto').value.trim();
+        const url = window.GOOGLE_APPS_SCRIPT_URL;
+
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita el preflight OPTIONS
+            body: JSON.stringify({
+                accion: 'identificar_foto_producto_ia',
+                consulta: textoPrevio,
+                imagenBase64: canvasABase64Jpeg_(canvasBase),
+                mimeType: 'image/jpeg',
+                taxonomia: calcularTaxonomiaProductos(),
+            }),
+            signal: controlador.signal,
+        })
+          .then(res => res.json())
+          .then(data => {
+              finalizarEspera();
+              if (!data || !data.success) {
+                  if (data && data.cuotaAgotada && window.IADisponibilidad) window.IADisponibilidad.marcarNoDisponible();
+                  mostrarToast('⚠️ Ha habido un problema al analizar la foto. Vuelve a intentarlo en unos segundos.', 'error');
+                  return;
+              }
+              if (data.fueraDeAlcance) {
+                  mostrarToast('⚠️ ' + (data.mensaje || 'No hemos podido relacionar esta foto con nuestro catálogo.'), 'error');
+                  return;
+              }
+              const terminos = (data.terminos || []).join(' ');
+              const textoCombinado = (textoPrevio ? (textoPrevio + ' ' + terminos) : terminos).trim();
+              if (!textoCombinado) {
+                  mostrarToast('La IA no ha identificado ningún producto reconocible en la foto.', 'error');
+                  return;
+              }
+              aplicarTextoDesdeBusquedaPorFoto_(textoCombinado, 'Buscando productos parecidos a tu foto…');
+          })
+          .catch(err => {
+              finalizarEspera();
+              if (canceladoPorUsuario) {
+                  mostrarToast('Búsqueda cancelada. Puedes intentarlo de nuevo cuando quieras.', 'info');
+                  return;
+              }
+              console.error('Error en buscarPorFotoIA_ (se continúa sin resultado):', err);
+              mostrarToast('⚠️ Ha habido un problema al analizar la foto. Vuelve a intentarlo en unos segundos.', 'error');
+          });
+    }
+
+    function buscarPorImagenSeleccionada(e) {
+        const archivo = e.target.files && e.target.files[0];
+        e.target.value = ''; // permite volver a elegir la misma imagen después
+        if (!archivo) return;
+        buscarPorFotoIA_(archivo);
     }
 
     function cerrarEscaner() {
