@@ -3254,39 +3254,42 @@
 
         /* Spinner ligero "buscando con IA" (foto) — ver comentario junto
            al HTML de #spinner-foto-ia sobre por qué convive de momento
-           con el modal de toda la vida en vez de sustituirlo. Sin overlay
-           de fondo: flota sobre el contenido, que sigue siendo visible e
-           interactivo debajo (la propia petición en curso ya impide
-           lanzar una segunda búsqueda por foto mientras tanto). */
+           con el modal de toda la vida en vez de sustituirlo. A petición
+           de Eloy (20/12/2026): nada de caja/tarjeta de modal — el fondo
+           se difumina (backdrop-filter) a pantalla completa y encima solo
+           flota el logo con el anillo girando, sin ningún rectángulo
+           blanco alrededor. */
         .spinner-foto-ia {
             position: fixed;
-            top: 100px;
-            left: 50%;
-            transform: translateX(-50%);
+            inset: 0;
             z-index: 1000;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 6px;
-            background: #fff;
-            border-radius: 18px;
-            padding: 16px 22px;
-            box-shadow: 0 12px 32px rgba(15, 17, 21, 0.22);
+            justify-content: center;
+            gap: 14px;
+            background: rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .spinner-foto-ia-centro {
+            position: relative;
+            width: 64px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         .spinner-foto-ia-anillo {
             position: absolute;
-            top: 14px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 52px;
-            height: 52px;
+            inset: 0;
             border-radius: 50%;
-            border: 3px solid rgba(25, 118, 210, 0.15);
+            border: 3px solid rgba(25, 118, 210, 0.2);
             border-top-color: var(--blue);
             animation: spinner-foto-ia-girar 0.9s linear infinite;
         }
         @keyframes spinner-foto-ia-girar {
-            to { transform: translateX(-50%) rotate(360deg); }
+            to { transform: rotate(360deg); }
         }
         .spinner-foto-ia-logo {
             width: 2.6em;
@@ -3297,13 +3300,14 @@
         .spinner-foto-ia-cancelar {
             border: none;
             background: none;
-            color: var(--muted);
-            font-size: 0.78rem;
+            color: var(--dark);
+            font-size: 0.85rem;
             font-weight: 600;
             cursor: pointer;
-            padding: 2px 6px;
+            padding: 4px 10px;
+            text-decoration: underline;
         }
-        .spinner-foto-ia-cancelar:hover { color: var(--dark); }
+        .spinner-foto-ia-cancelar:hover { opacity: 0.7; }
 
         .cargando-inicial {
             text-align: center;
@@ -7453,8 +7457,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
              a propósito — está previsto sustituirlo también por este
              mismo spinner una vez quede validado, pero no antes. -->
         <div class="spinner-foto-ia" id="spinner-foto-ia" style="display:none;" role="status" aria-label="Buscando con inteligencia artificial">
-            <div class="spinner-foto-ia-anillo" aria-hidden="true"></div>
-            <img src="assets/logos/apple-touch-icon.png" alt="" class="spinner-foto-ia-logo">
+            <div class="spinner-foto-ia-centro">
+                <div class="spinner-foto-ia-anillo" aria-hidden="true"></div>
+                <img src="assets/logos/apple-touch-icon.png" alt="" class="spinner-foto-ia-logo">
+            </div>
             <button type="button" id="spinner-foto-ia-cancelar" class="spinner-foto-ia-cancelar">Cancelar</button>
         </div>
 
