@@ -4019,8 +4019,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     const c = activeId ? findCampaign(activeId) : null;
     if(!c) return [];
     // Mismo conjunto de referencias que ya se ve en el estante de la
-    // página — solo las que de verdad tienen datos de producto cargados.
-    return c.productos.filter(ref => PRODUCTS[ref]);
+    // página — solo las que de verdad tienen datos de producto cargados
+    // Y tienen foto (petición explícita de Eloy, 21/12/2026: en el estante
+    // normal un producto sin foto se ve bien con el icono de respaldo,
+    // pero a pantalla completa en el modo presentación queda muy pobre —
+    // se excluyen SOLO de este ciclo, sin tocar el estante ni nada más).
+    return c.productos.filter(ref => PRODUCTS[ref] && PRODUCTS[ref].img);
   }
 
   function elegirProductosPresentacion(pool){
