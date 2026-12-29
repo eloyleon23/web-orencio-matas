@@ -7481,6 +7481,35 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <button type="button" id="spinner-foto-ia-cancelar" class="spinner-foto-ia-cancelar">Cancelar</button>
         </div>
 
+        <!-- Modal genérico para pedir el PIN de administración antes de una
+             acción puntual sobre un producto (ficha técnica, subfamilia,
+             envase, info adicional, imagen, relacionados, baja/reactivar,
+             deshabilitar/habilitar en catálogo...). Sustituye al antiguo
+             window.prompt() nativo — a petición de Eloy (29/12/2026): "ni
+             siquiera se ve bien desde el móvil". Mismo aspecto que el resto
+             de modales de PIN de esta página (reutiliza las clases de
+             ".destacados-vista-pin") y la misma clave de localStorage
+             ("panelPinOM") que ya usan panel_admin.html y esos otros
+             modales: si ya se introdujo en cualquiera de ellos, no se
+             vuelve a pedir aquí. Ver window.obtenerPinPanelOM_ más abajo. -->
+        <div class="modal-overlay" id="modal-pin-generico-overlay">
+            <div class="modal-producto-box" role="dialog" aria-modal="true" aria-labelledby="pin-generico-titulo" style="max-width: 400px; padding: 28px;">
+                <button class="modal-producto-cerrar" id="pin-generico-cerrar" aria-label="Cancelar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <h3 id="pin-generico-titulo" style="text-align:center; margin-bottom:6px;"><i class="fa-solid fa-lock"></i> PIN de administración</h3>
+                <div class="destacados-vista-pin">
+                    <p>Introduce el PIN de administración para continuar con esta acción.</p>
+                    <div class="destacados-pin-wrap">
+                        <input type="password" id="pin-generico-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+                        <button type="button" class="destacados-ver-pin" data-ver-pin-de="pin-generico-input" aria-label="Mostrar PIN" title="Mostrar PIN"><i class="fa-solid fa-eye"></i></button>
+                    </div>
+                    <p id="pin-generico-error" class="destacados-pin-error"></p>
+                    <button type="button" id="pin-generico-entrar" class="destacados-btn-primario">Aceptar</button>
+                </div>
+            </div>
+        </div>
+
 
         <button class="btn-cargar-mas" id="btn-cargar-mas" style="display:none;">Cargar más productos</button>
     </section>
@@ -9873,14 +9902,60 @@ document.addEventListener('DOMContentLoaded', function () {
 // pública modificar el catálogo sin permiso. Reutiliza la misma clave de
 // localStorage que panel_admin.html ("panelPinOM"), así que si ya se ha
 // iniciado sesión ahí no hace falta volver a introducirlo aquí.
+//
+// Hasta el 29/12/2026 esto pedía el PIN con window.prompt() nativo — a
+// petición de Eloy ("ni siquiera se ve bien desde el móvil"), se sustituye
+// por el modal #modal-pin-generico-overlay, con el mismo aspecto que el
+// resto de modales de PIN de esta página. Como pedir el PIN por modal
+// necesita esperar a que la persona lo escriba, window.obtenerPinPanelOM_
+// pasa de devolver el PIN directamente a devolver una Promesa — todos sus
+// llamantes (ejecutarGuardarFichaTecnica, ejecutarAccionBajaReactivar,
+// etc.) hacen "await" antes de construir la petición. Si ya hay un PIN
+// guardado, la promesa se resuelve al instante sin mostrar nada.
+let resolverPinGenerico_ = null;
+function abrirModalPinGenerico_() {
+    const overlay = document.getElementById('modal-pin-generico-overlay');
+    const input = document.getElementById('pin-generico-input');
+    const error = document.getElementById('pin-generico-error');
+    input.value = '';
+    error.textContent = '';
+    overlay.classList.add('activo');
+    setTimeout(() => input.focus(), 50);
+}
+function cerrarModalPinGenerico_(pinResuelto) {
+    document.getElementById('modal-pin-generico-overlay').classList.remove('activo');
+    if (resolverPinGenerico_) {
+        const resolver = resolverPinGenerico_;
+        resolverPinGenerico_ = null;
+        resolver(pinResuelto || '');
+    }
+}
+function confirmarPinGenerico_() {
+    const pin = document.getElementById('pin-generico-input').value.trim();
+    if (!pin) {
+        document.getElementById('pin-generico-error').textContent = 'Introduce el PIN.';
+        return;
+    }
+    try { localStorage.setItem('panelPinOM', pin); } catch (err) { /* almacenamiento no disponible */ }
+    cerrarModalPinGenerico_(pin);
+}
+document.getElementById('pin-generico-entrar').addEventListener('click', confirmarPinGenerico_);
+document.getElementById('pin-generico-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') confirmarPinGenerico_();
+});
+document.getElementById('pin-generico-cerrar').addEventListener('click', function () { cerrarModalPinGenerico_(''); });
+document.getElementById('modal-pin-generico-overlay').addEventListener('click', function (e) {
+    if (e.target.id === 'modal-pin-generico-overlay') cerrarModalPinGenerico_('');
+});
+
 window.obtenerPinPanelOM_ = function() {
     let pin = '';
     try { pin = localStorage.getItem('panelPinOM') || ''; } catch (err) { /* almacenamiento no disponible */ }
-    if (!pin) {
-        pin = window.prompt('Introduce el PIN del panel para continuar con esta acción:') || '';
-        if (pin) { try { localStorage.setItem('panelPinOM', pin); } catch (err) { /* almacenamiento no disponible */ } }
-    }
-    return pin;
+    if (pin) return Promise.resolve(pin);
+    return new Promise(function (resolve) {
+        resolverPinGenerico_ = resolve;
+        abrirModalPinGenerico_();
+    });
 };
 // Si el backend rechaza el PIN guardado (p. ej. porque cambió), hay que
 // olvidarlo para que la próxima acción vuelva a pedirlo en vez de
@@ -25690,7 +25765,7 @@ if (window.OM_PREPRODUCCION) {
         urlFichaConfirmada_ = null;
     }
 
-    function ejecutarGuardarFichaTecnica() {
+    async function ejecutarGuardarFichaTecnica() {
         const p = productoEditarFichaActual;
         if (!p) return;
 
@@ -25740,10 +25815,13 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btn.disabled = false; btn.textContent = estadoOriginal; return; }
+
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'actualizar_ficha_url', referencia: p.ref, url: url, pin: window.obtenerPinPanelOM_() }),
+            body: JSON.stringify({ accion: 'actualizar_ficha_url', referencia: p.ref, url: url, pin: pin }),
         })
         .then(res => res.json())
         .then(data => {
@@ -25875,7 +25953,7 @@ if (window.OM_PREPRODUCCION) {
         $('modal-editar-visibilidad-aviso').style.display = ningunoVisible ? 'block' : 'none';
     }
 
-    function ejecutarGuardarVisibilidad() {
+    async function ejecutarGuardarVisibilidad() {
         const p = productoEditarVisibilidadActual;
         if (!p) return;
 
@@ -25894,6 +25972,9 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btn.disabled = false; btn.textContent = 'Guardar'; return; }
+
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -25902,7 +25983,7 @@ if (window.OM_PREPRODUCCION) {
                 referencia: p.ref,
                 visible_usuario_normal: visibleNormal,
                 visible_usuario_profesional: visibleProfesional,
-                pin: window.obtenerPinPanelOM_(),
+                pin: pin,
             }),
         })
         .then(res => res.json())
@@ -27639,7 +27720,7 @@ if (window.OM_PREPRODUCCION) {
         productoEditarSubfamiliaActual_ = null;
     }
 
-    function ejecutarGuardarSubfamilia() {
+    async function ejecutarGuardarSubfamilia() {
         const p = productoEditarSubfamiliaActual_;
         if (!p) return;
 
@@ -27661,10 +27742,13 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btn.disabled = false; btn.textContent = estadoOriginal; return; }
+
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'actualizar_subfamilia_producto', referencia: p.ref, subfamilia: subfamilia, pin: window.obtenerPinPanelOM_() }),
+            body: JSON.stringify({ accion: 'actualizar_subfamilia_producto', referencia: p.ref, subfamilia: subfamilia, pin: pin }),
         })
         .then(res => res.json())
         .then(data => {
@@ -27776,7 +27860,7 @@ if (window.OM_PREPRODUCCION) {
         productoEditarEnvaseActual_ = null;
     }
 
-    function ejecutarGuardarEnvase() {
+    async function ejecutarGuardarEnvase() {
         const p = productoEditarEnvaseActual_;
         if (!p) return;
 
@@ -27823,10 +27907,13 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btn.disabled = false; btn.textContent = estadoOriginal; return; }
+
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'actualizar_envase_producto', referencia: p.ref, cantidad: cantidadStr, unidad: unidad, tipo: tipo, pin: window.obtenerPinPanelOM_() }),
+            body: JSON.stringify({ accion: 'actualizar_envase_producto', referencia: p.ref, cantidad: cantidadStr, unidad: unidad, tipo: tipo, pin: pin }),
         })
         .then(res => res.json())
         .then(data => {
@@ -28213,7 +28300,7 @@ if (window.OM_PREPRODUCCION) {
         });
     }
 
-    function ejecutarGuardarInfoAdicional() {
+    async function ejecutarGuardarInfoAdicional() {
         const p = productoEditarInfoActual_;
         if (!p) return;
         const editable = $('modal-editar-info-editable');
@@ -28243,10 +28330,13 @@ if (window.OM_PREPRODUCCION) {
         btn.disabled = true;
         btn.textContent = 'Guardando...';
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btn.disabled = false; btn.textContent = original; return; }
+
         fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'actualizar_info_adicional', referencia: p.ref, html: html, pin: window.obtenerPinPanelOM_() }),
+            body: JSON.stringify({ accion: 'actualizar_info_adicional', referencia: p.ref, html: html, pin: pin }),
         })
         .then(res => res.json())
         .then(data => {
@@ -29171,19 +29261,22 @@ if (window.OM_PREPRODUCCION) {
     // 'application/json' solo para evitar el preflight OPTIONS —mismo
     // truco que ya usan actualizar_relacionados/actualizar_ficha_url—,
     // pero la respuesta ya se lee y se comprueba success de verdad.
-    function marcarProductoSinImagen(p) {
+    async function marcarProductoSinImagen(p) {
         const url = window.GOOGLE_APPS_SCRIPT_URL;
         if (!url) {
             mostrarToast('Error: No se ha configurado la URL del web app de Google Apps Script.', 'error');
             return;
         }
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) return;
+
         mostrarToast('Marcando el producto sin imagen...');
 
         fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion: 'marcar_sin_imagen', referencia: p.ref, pin: window.obtenerPinPanelOM_() })
+            body: JSON.stringify({ accion: 'marcar_sin_imagen', referencia: p.ref, pin: pin })
         })
         .then(res => res.json())
         .then(data => {
@@ -29330,8 +29423,19 @@ if (window.OM_PREPRODUCCION) {
         // Convertir el blob YA COMPRIMIDO a base64 (no el archivo original,
         // que puede pesar varios MB sin comprimir — ver comprimirImagenParaSubida)
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = async function(e) {
             const base64Data = e.target.result.split(',')[1];
+
+            const url = window.GOOGLE_APPS_SCRIPT_URL;
+            if (!url) {
+                mostrarToast('Error: No se ha configurado la URL del web app de Google Apps Script.', 'error');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                return;
+            }
+
+            const pin = await window.obtenerPinPanelOM_();
+            if (!pin) { btn.innerHTML = originalText; btn.disabled = false; return; }
 
             const data = {
                 accion: 'actualizar_imagen',
@@ -29344,16 +29448,8 @@ if (window.OM_PREPRODUCCION) {
                     tipo: 'image/jpeg',
                     datos: base64Data
                 },
-                pin: window.obtenerPinPanelOM_()
+                pin: pin
             };
-
-            const url = window.GOOGLE_APPS_SCRIPT_URL;
-            if (!url) {
-                mostrarToast('Error: No se ha configurado la URL del web app de Google Apps Script.', 'error');
-                btn.innerHTML = originalText;
-                btn.disabled = false;
-                return;
-            }
 
             // Seguridad (Fase 35, 13/12/2026): esta acción ahora exige PIN
             // en el servidor — ya NO se puede llamar en modo no-cors
@@ -29467,19 +29563,13 @@ if (window.OM_PREPRODUCCION) {
         abrirBusquedaGoogleImagenes_(p.ref);
     }
 
-    function ejecutarValidacion(p) {
+    async function ejecutarValidacion(p) {
         const btnValidar = $('modal-producto-validar-imagen');
         const estadoOriginal = btnValidar.innerHTML;
-        
+
         // Bloquear botón y mostrar carga
         btnValidar.disabled = true;
         btnValidar.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Validando...';
-
-        const data = {
-            accion: 'validar_imagen',
-            referencia: p.ref,
-            pin: window.obtenerPinPanelOM_()
-        };
 
         const url = window.GOOGLE_APPS_SCRIPT_URL;
         if (!url) {
@@ -29488,6 +29578,15 @@ if (window.OM_PREPRODUCCION) {
             btnValidar.innerHTML = estadoOriginal;
             return;
         }
+
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btnValidar.disabled = false; btnValidar.innerHTML = estadoOriginal; return; }
+
+        const data = {
+            accion: 'validar_imagen',
+            referencia: p.ref,
+            pin: pin
+        };
 
         mostrarToast('Validando imagen...');
 
@@ -29752,7 +29851,7 @@ if (window.OM_PREPRODUCCION) {
         }
     }
 
-    function ejecutarActualizarRelacionados() {
+    async function ejecutarActualizarRelacionados() {
         const p = productoRelacionadosActual;
         if (!p) return;
 
@@ -29769,6 +29868,9 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btn.disabled = false; btn.innerHTML = estadoOriginal; return; }
+
         fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita el preflight OPTIONS, igual que en el resto de acciones nuevas
@@ -29776,7 +29878,7 @@ if (window.OM_PREPRODUCCION) {
                 accion: 'actualizar_relacionados',
                 referencia: p.ref,
                 relacionados: relacionadosSeleccion,
-                pin: window.obtenerPinPanelOM_(),
+                pin: pin,
             }),
         })
         .then(res => res.json())
@@ -30451,16 +30553,18 @@ if (window.OM_PREPRODUCCION) {
     // OPTIONS. Los llamantes ya ignoraban el valor resuelto (solo usan
     // .then(() => ...)), así que rechazar la promesa en caso de error
     // basta para que sus propios .catch() lo recojan sin tocar nada más.
-    function enviarAccionAsistente(data) {
+    async function enviarAccionAsistente(data) {
         const url = window.GOOGLE_APPS_SCRIPT_URL;
         if (!url) {
             mostrarToast('Error: No se ha configurado la URL del web app de Google Apps Script.', 'error');
             return Promise.reject(new Error('Sin URL configurada'));
         }
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) return Promise.reject(new Error('Cancelado: PIN no introducido'));
         return fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(Object.assign({ pin: window.obtenerPinPanelOM_() }, data)),
+            body: JSON.stringify(Object.assign({ pin: pin }, data)),
         })
         .then(res => res.json())
         .then(respuesta => {
@@ -30851,7 +30955,7 @@ if (window.OM_PREPRODUCCION) {
     // no-cors (respuesta opaca), porque entonces un PIN incorrecto se
     // vería exactamente igual que un éxito. 'text/plain' evita el
     // preflight OPTIONS y la respuesta se lee de verdad.
-    function ejecutarAccionBajaReactivar(p, accion) {
+    async function ejecutarAccionBajaReactivar(p, accion) {
         const btn = $('modal-producto-baja-reactivar');
         const estadoOriginal = btn.innerHTML;
         const esBaja = accion === 'dar_baja_producto';
@@ -30869,12 +30973,15 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btn.disabled = false; btn.innerHTML = estadoOriginal; return; }
+
         mostrarToast(esBaja ? 'Dando de baja el producto...' : 'Reactivando el producto...');
 
         fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion, referencia: p.ref, pin: window.obtenerPinPanelOM_() })
+            body: JSON.stringify({ accion, referencia: p.ref, pin: pin })
         })
         .then(res => res.json())
         .then(respuesta => {
@@ -30903,7 +31010,7 @@ if (window.OM_PREPRODUCCION) {
     // Mismo patrón que ejecutarAccionBajaReactivar(), para incluir_en_catalogo
     // — incluida la lectura real de la respuesta (Fase 35, 13/12/2026: ya
     // no vale no-cors ahora que estas acciones exigen PIN).
-    function ejecutarAccionDeshabilitarCatalogo(p, accion) {
+    async function ejecutarAccionDeshabilitarCatalogo(p, accion) {
         const btn = $('modal-producto-deshabilitar-catalogo');
         const estadoOriginal = btn.innerHTML;
         const esDeshabilitar = accion === 'deshabilitar_producto_catalogo';
@@ -30921,12 +31028,15 @@ if (window.OM_PREPRODUCCION) {
             return;
         }
 
+        const pin = await window.obtenerPinPanelOM_();
+        if (!pin) { btn.disabled = false; btn.innerHTML = estadoOriginal; return; }
+
         mostrarToast(esDeshabilitar ? 'Deshabilitando el producto...' : 'Habilitando el producto...');
 
         fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ accion, referencia: p.ref, pin: window.obtenerPinPanelOM_() })
+            body: JSON.stringify({ accion, referencia: p.ref, pin: pin })
         })
         .then(res => res.json())
         .then(respuesta => {
