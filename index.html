@@ -7481,38 +7481,48 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <button type="button" id="spinner-foto-ia-cancelar" class="spinner-foto-ia-cancelar">Cancelar</button>
         </div>
 
-        <!-- Modal genérico para pedir el PIN de administración antes de una
-             acción puntual sobre un producto (ficha técnica, subfamilia,
-             envase, info adicional, imagen, relacionados, baja/reactivar,
-             deshabilitar/habilitar en catálogo...). Sustituye al antiguo
-             window.prompt() nativo — a petición de Eloy (29/12/2026): "ni
-             siquiera se ve bien desde el móvil". Mismo aspecto que el resto
-             de modales de PIN de esta página (reutiliza las clases de
-             ".destacados-vista-pin") y la misma clave de localStorage
-             ("panelPinOM") que ya usan panel_admin.html y esos otros
-             modales: si ya se introdujo en cualquiera de ellos, no se
-             vuelve a pedir aquí. Ver window.obtenerPinPanelOM_ más abajo. -->
-        <div class="modal-overlay" id="modal-pin-generico-overlay">
-            <div class="modal-producto-box" role="dialog" aria-modal="true" aria-labelledby="pin-generico-titulo" style="max-width: 400px; padding: 28px;">
-                <button class="modal-producto-cerrar" id="pin-generico-cerrar" aria-label="Cancelar">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-                <h3 id="pin-generico-titulo" style="text-align:center; margin-bottom:6px;"><i class="fa-solid fa-lock"></i> PIN de administración</h3>
-                <div class="destacados-vista-pin">
-                    <p>Introduce el PIN de administración para continuar con esta acción.</p>
-                    <div class="destacados-pin-wrap">
-                        <input type="password" id="pin-generico-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
-                        <button type="button" class="destacados-ver-pin" data-ver-pin-de="pin-generico-input" aria-label="Mostrar PIN" title="Mostrar PIN"><i class="fa-solid fa-eye"></i></button>
-                    </div>
-                    <p id="pin-generico-error" class="destacados-pin-error"></p>
-                    <button type="button" id="pin-generico-entrar" class="destacados-btn-primario">Aceptar</button>
-                </div>
-            </div>
-        </div>
-
-
         <button class="btn-cargar-mas" id="btn-cargar-mas" style="display:none;">Cargar más productos</button>
     </section>
+
+    <!-- Modal genérico para pedir el PIN de administración antes de una
+         acción puntual sobre un producto (ficha técnica, subfamilia,
+         envase, info adicional, imagen, relacionados, baja/reactivar,
+         deshabilitar/habilitar en catálogo...). Sustituye al antiguo
+         window.prompt() nativo — a petición de Eloy (29/12/2026): "ni
+         siquiera se ve bien desde el móvil". Mismo aspecto que el resto de
+         modales de PIN de esta página (reutiliza las clases de
+         ".destacados-vista-pin") y la misma clave de localStorage
+         ("panelPinOM") que ya usan panel_admin.html y esos otros modales:
+         si ya se introdujo en cualquiera de ellos, no se vuelve a pedir
+         aquí. Ver window.obtenerPinPanelOM_ más abajo.
+         IMPORTANTE — va FUERA de la <section> de resultados a propósito
+         (bug real reportado por Eloy: "no me aparece la modal... desde el
+         Asistente de imágenes o editar algún detalle"): esa <section>
+         tiene su propio "position:relative; z-index:0" (".layout > section",
+         ver comentario junto a esa regla), lo que crea un contexto de
+         apilamiento propio — cualquier z-index puesto DENTRO de ella, por
+         alto que sea, queda atrapado a ese nivel 0 frente a hermanos de
+         fuera como #modal-asistente-imagenes-overlay (z-index 6100, FUERA
+         de la section). Por eso este modal, que se abre siempre ENCIMA de
+         otro modal ya abierto, tiene que vivir fuera de esa section para
+         que su z-index (10200) compare de verdad contra el resto. -->
+    <div class="modal-overlay" id="modal-pin-generico-overlay" style="z-index: 10200;">
+        <div class="modal-producto-box" role="dialog" aria-modal="true" aria-labelledby="pin-generico-titulo" style="max-width: 400px; padding: 28px;">
+            <button class="modal-producto-cerrar" id="pin-generico-cerrar" aria-label="Cancelar">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 id="pin-generico-titulo" style="text-align:center; margin-bottom:6px;"><i class="fa-solid fa-lock"></i> PIN de administración</h3>
+            <div class="destacados-vista-pin">
+                <p>Introduce el PIN de administración para continuar con esta acción.</p>
+                <div class="destacados-pin-wrap">
+                    <input type="password" id="pin-generico-input" inputmode="numeric" autocomplete="off" placeholder="PIN">
+                    <button type="button" class="destacados-ver-pin" data-ver-pin-de="pin-generico-input" aria-label="Mostrar PIN" title="Mostrar PIN"><i class="fa-solid fa-eye"></i></button>
+                </div>
+                <p id="pin-generico-error" class="destacados-pin-error"></p>
+                <button type="button" id="pin-generico-entrar" class="destacados-btn-primario">Aceptar</button>
+            </div>
+        </div>
+    </div>
 
 </main>
 
